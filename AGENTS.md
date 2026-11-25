@@ -1,4 +1,4 @@
-# قواعد العمل — برج السراب (Sandspire)
+# قواعد العمل — Sandspire
 
 كل من يعمل على المشروع وكيل ذكاء اصطناعي، وخالد المالك والمراجع النهائي (غير مبرمج).
 
@@ -37,7 +37,7 @@ T01–T10، E01–E28، M01–M10، B01–B10، L/F/I/D/S01–08، SYN01–12، 
 - «تم الإصلاح» بدون دليل = غير مقبول.
 
 ## البناء على جهاز Suknana
-- المتغيرات: MIRAGE_SDK / MIRAGE_NDK / MIRAGE_JDK تشير لأدوات Unity المضمّنة في AndroidPlayer.
+- المتغيرات: SANDSPIRE_SDK / SANDSPIRE_NDK / SANDSPIRE_JDK تشير لأدوات Unity المضمّنة في AndroidPlayer.
 - `JAVA_TOOL_OPTIONS` و`SDKMANAGER_OPTS` = `-Duser.language=en -Duser.country=US -Duser.region=US` (لغة النظام العربية تكسر sdkmanager).
 - المحاكي للاختبار الوظيفي فقط (1–15 إطار)؛ الأداء يُقاس على هاتف حقيقي.
 - Android: IL2CPP، ARM64، min SDK 25، target 36، Portrait.

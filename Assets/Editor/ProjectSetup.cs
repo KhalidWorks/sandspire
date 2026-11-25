@@ -17,7 +17,7 @@ public static class ProjectSetup
     public static void SetupHeroImport()
     {
         var imp = AssetImporter.GetAtPath(HeroGlb);
-        if (imp == null) { Debug.LogError("MIRAGE: hero glb missing"); return; }
+        if (imp == null) { Debug.LogError("SANDSPIRE: hero glb missing"); return; }
         var so = new SerializedObject(imp);
         var it = so.GetIterator();
         bool changed = false;
@@ -25,7 +25,7 @@ public static class ProjectSetup
         {
             if (it.name == "animationMethod" && it.propertyType == SerializedPropertyType.Enum)
             {
-                Debug.Log($"MIRAGE: animationMethod was {it.enumValueIndex} options={string.Join(",", it.enumNames)}");
+                Debug.Log($"SANDSPIRE: animationMethod was {it.enumValueIndex} options={string.Join(",", it.enumNames)}");
                 int legacy = System.Array.IndexOf(it.enumNames, "Legacy");
                 if (legacy >= 0 && it.enumValueIndex != legacy) { it.enumValueIndex = legacy; changed = true; }
             }
@@ -34,7 +34,7 @@ public static class ProjectSetup
         {
             so.ApplyModifiedPropertiesWithoutUndo();
             imp.SaveAndReimport();
-            Debug.Log("MIRAGE: hero import set to Legacy animation");
+            Debug.Log("SANDSPIRE: hero import set to Legacy animation");
         }
     }
 
@@ -115,7 +115,7 @@ public static class ProjectSetup
             FitHeight(model.transform, settings.heroHeight);
             foreach (var r in model.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = ShadowCastingMode.On;
             var anim = model.GetComponentInChildren<Animation>();
-            Debug.Log($"MIRAGE: hero animation component={(anim != null)} clips={(anim ? anim.GetClipCount() : 0)} animator={(model.GetComponentInChildren<Animator>() != null)}");
+            Debug.Log($"SANDSPIRE: hero animation component={(anim != null)} clips={(anim ? anim.GetClipCount() : 0)} animator={(model.GetComponentInChildren<Animator>() != null)}");
             var hv = visGo.AddComponent<HeroVisual>();
             hv.model = model.transform;
             hv.anim = anim;
@@ -123,7 +123,7 @@ public static class ProjectSetup
             hc.visual = hv;
             AddSwordTrail(model.transform, fx);
         }
-        else Debug.LogError("MIRAGE: hero asset failed to load");
+        else Debug.LogError("SANDSPIRE: hero asset failed to load");
 
         // targets: two on an up-right line, third above the ledge (reverse in the air)
         MakeTarget("Target1", new Vector3(1.5f, 4.0f, 0), shard, gold, fx);
@@ -169,7 +169,7 @@ public static class ProjectSetup
         EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
         ConfigurePlayer();
         AssetDatabase.SaveAssets();
-        Debug.Log("MIRAGE: Ascent room built");
+        Debug.Log("SANDSPIRE: Ascent room built");
     }
 
     public static void ConfigurePlayer()
@@ -185,7 +185,7 @@ public static class ProjectSetup
         PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
         PlayerSettings.Android.androidTargetDevices = AndroidTargetDevices.AllDevices;
         PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64 | AndroidArchitecture.X86_64;
-        Debug.Log("MIRAGE: archs=" + PlayerSettings.Android.targetArchitectures);
+        Debug.Log("SANDSPIRE: archs=" + PlayerSettings.Android.targetArchitectures);
         PlayerSettings.colorSpace = ColorSpace.Linear;
         PlayerSettings.SplashScreen.show = false;
         EditorUserBuildSettings.buildAppBundle = false;
@@ -198,7 +198,7 @@ public static class ProjectSetup
         Renderer sword = null;
         foreach (var r in model.GetComponentsInChildren<Renderer>(true))
             if (r.name.ToLowerInvariant().Contains("sword")) { sword = r; break; }
-        if (sword == null) { Debug.LogWarning("MIRAGE: sword renderer not found, no trail"); return; }
+        if (sword == null) { Debug.LogWarning("SANDSPIRE: sword renderer not found, no trail"); return; }
         Mesh mesh = sword is SkinnedMeshRenderer smr ? smr.sharedMesh : sword.GetComponent<MeshFilter>()?.sharedMesh;
         if (mesh == null) return;
         Bounds b = mesh.bounds;
@@ -222,7 +222,7 @@ public static class ProjectSetup
         tr.shadowCastingMode = ShadowCastingMode.Off;
         var st = model.gameObject.AddComponent<SwordTrail>();
         st.trail = tr;
-        Debug.Log($"MIRAGE: sword trail on {sword.name} axis {axis} tip {tip.localPosition}");
+        Debug.Log($"SANDSPIRE: sword trail on {sword.name} axis {axis} tip {tip.localPosition}");
     }
 
     static Material Mat(string name, Color c, Color? emission = null)
@@ -284,7 +284,7 @@ public static class ProjectSetup
         b = rs[0].bounds;
         foreach (var r in rs) b.Encapsulate(r.bounds);
         model.position += new Vector3(-b.center.x, -b.min.y, -b.center.z);
-        Debug.Log($"MIRAGE: hero scaled x{k:0.###}, bounds {b.size}");
+        Debug.Log($"SANDSPIRE: hero scaled x{k:0.###}, bounds {b.size}");
     }
 
     static void MakeTarget(string name, Vector3 pos, Material shard, Material gold, Material fx)

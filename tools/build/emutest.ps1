@@ -23,5 +23,5 @@ Shot 't5'
 & $adb shell input tap 540 942
 Start-Sleep 3
 Shot 't6'
-& $adb logcat -d -s Unity:* | Select-String 'Exception|MIRAGE' | Select -Last 25
+& $adb logcat -d -s Unity:* | Select-String 'Exception|SANDSPIRE' | Select -Last 25
 'done'

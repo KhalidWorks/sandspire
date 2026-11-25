@@ -94,7 +94,7 @@ public class Metrics : MonoBehaviour
     public string SaveReport()
     {
         string r = Report();
-        Debug.Log("MIRAGE REPORT\n" + r);
+        Debug.Log("SANDSPIRE REPORT\n" + r);
         try
         {
             string path = Path.Combine(Application.persistentDataPath, $"report-{System.DateTime.Now:yyyyMMdd-HHmmss}.txt");

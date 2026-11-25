@@ -36,7 +36,7 @@ public static class Haptics
             }
             else vibrator.Call("vibrate", ms);
         }
-        catch (System.Exception e) { broken = true; Debug.Log("MIRAGE haptics off: " + e.Message); }
+        catch (System.Exception e) { broken = true; Debug.Log("SANDSPIRE haptics off: " + e.Message); }
 #endif
     }
 
