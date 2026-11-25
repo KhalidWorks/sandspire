@@ -1,0 +1,290 @@
+# ملخص لخالد
+
+- هذا العقد يحدد ترتيب المحاكاة ومسؤولية كل نظام قبل بدء التنفيذ، ويحتاج اعتمادك.
+- تبقى السحبة أثناء توقف الضربة محفوظة وتُنفذ عند أول فرصة متاحة.
+- القتال يملك القلوب والحصانة والحاجز؛ الحركة تملك الموضع والسرعة والاندفاع.
+- تُحسب الأخطار والضرر قبل نتيجة الغرفة؛ موت اللاعب ينهي الجولة حتى لو اكتمل الهدف في الخطوة نفسها.
+- المكافآت والمشتريات تُسجل مع الرصيد في حفظ ذري، ولا تظهر مكافأة قبل نجاحه.
+- الاستئناف يعيد الغرفة النشطة من بدايتها، ويواصل بين الغرف مع حفظ المكافأة والاختيارات.
+- قرارات التطبيق المطلوب اعتمادها أو رفضها موجودة في آخر الوثيقة.
+
+# ADR-0001 — Unified contracts
+
+Status: Proposed · Date: 2026-11-26
+
+Scope: Tower 1 and the foundations needed to implement it; Architecture §§3–10.1,
+GDD §§4, 5.3, 8, 13, 14, 15.6–15.7. Khalid's approval is required before TASK-0001.
+Configuration values below are initial GDD values, not hard-coded constants.
+
+## 1. Simulation and time
+
+- A single simulation clock advances in fixed 1/120 s steps. The frame driver
+  accumulates elapsed frame time, executes whole steps, and interpolates presentation
+  between the previous and current completed snapshots; interpolation never changes state.
+- Admit at most 50 ms of elapsed time per frame and execute at most 6 steps per
+  frame. Retain any fractional remainder; time above the admission limit is discarded
+  and reported as `simulation_overrun`, never silently hidden. At 60 FPS expect 2
+  steps, at 30 FPS 4. A sustained overload slows simulated time relative to real
+  time; do not enlarge the step or skip simulated steps to catch up.
+- Combat requests hit-stop by direct call to the clock after a resolved hit. Hit-stop
+  uses unscaled elapsed time; overlapping requests use the maximum of remaining stop
+  time and the new request, never add durations. A hit requests 60 ms, a killing hit
+  100 ms (initial values). The current step completes; all pending whole steps and the fractional remainder
+  already in the accumulator are retained. While stopped, admit no time to the
+  accumulator and freeze simulation timers. Consume stop time using the full unscaled
+  elapsed frame time, without the normal admission clamp. If stop expires mid-frame,
+  process only the leftover frame time under the normal clamp and slow-motion rules;
+  retained steps execute before newly admitted steps, subject to the per-frame step cap.
+  The input adapter captures releases during the stop in arrival order, including their
+  aim data; enqueue and record them for the first resumed step, then DashModel retains
+  each until eligible under normal buffering rules. No stopped time is simulated.
+- Aiming slow motion is ×0.5 initially, with a 2.0 s budget replenished by 1 s
+  per 3 s (GDD §4.1). On each frame outside hit-stop and pause, first clamp unscaled
+  elapsed time to 50 ms; use that admitted unscaled time to drain the budget while
+  slow motion is active, or refill it otherwise, capped at its maximum. Split a frame
+  at budget exhaustion: scale only the portion with budget, then admit the remainder
+  at normal speed. Scale after clamping, before adding to the accumulator. Neither
+  discarded time nor stopped/paused time drains or refills the budget.
+- Each step, in order: **input → movement/dash (including swept collision) → combat (including
+  synchronous skill modifiers) → enemies → bosses → projectiles → hazards → rooms → runs → events flush**.
+  Enemy and boss systems advance their own AI and attack timers, enqueueing projectile
+  spawns before the projectile phase. Combat advances all projectiles, including new
+  spawns, and resolves impacts before hazards. Rooms owns hazard state and
+  advances hazards through its contract; Composition wires other producers to Combat.
+  Every damage or kill from skills, enemies, bosses, projectiles or hazards calls
+  CombatResolver synchronously, completing its consequences before continuing. Combat
+  synchronously invokes modifiers, resolves deaths and kill charge restoration before
+  hazards and room evaluation. No event listener decides combat. If player death and
+  room clear coincide, death takes precedence: Runs fails the run and Rooms does not
+  commit a clear or its reward for that step.
+- Use swept collision over the whole movement/sword path, not just the endpoint;
+  respect walls and moving targets. Order simultaneous candidates by time of impact,
+  then stable `entity_id`; one direct sword hit per target per `dash_id`.
+- Resolve: candidate → validity → deduplication → direct damage and skill modifiers
+  → caps → apply → hit/death → kill effects → combo and charge restoration → enqueue
+  notifications. Secondary effects retain the original dash ID and cannot retrigger
+  themselves. Merge effects from the same source in CombatResolver. Charge restoration
+  on kill is a direct part of combat flow, not an event listener.
+- Direct damage is `base × permanent multiplier × min(3, 1 + sum(skill bonuses))`;
+  indirect damage is capped at 50% of direct damage per target per dash. Other caps:
+  one barrier, 4 charges, recharge interval at least 0.8 s, normal enemy freeze at most
+  0.8 s per activation, no boss freeze, burn/cold marks 3 each and electric marks 2.
+  Boss marks become weakness capped at +15% in exposed windows. Burn refreshes rather
+  than stacks; synergies do not automatically duplicate effects (GDD §8).
+- Dash initially consumes one charge on release, not on aim or rejected input; start
+  with 2, recover one every 1.2 s and one per kill up to the cap. Initial distance is
+  1.5–6.5 units at 26 units/s. These and other movement values come from balance data.
+- `DeterministicRng` has a specified, versioned algorithm and independently derived
+  streams for room templates, enemies, skills and rewards, seeded from the run seed.
+  Presentation cannot access these streams. Simulation code must not use
+  `UnityEngine.Random`, `System.Random`, `System.Guid.NewGuid`, wall-clock APIs
+  (`DateTime.Now`, `DateTime.UtcNow`, `DateTimeOffset.Now`, `DateTimeOffset.UtcNow`,
+  `Environment.TickCount`, `Environment.TickCount64`, `Stopwatch`). Never use runtime
+  hash values (`GetHashCode`/`HashCode`) for ordering or outcomes; equality and
+  `GetHashCode` overrides for value types are allowed. Do not enumerate `Dictionary` or
+  `HashSet` directly or through their key/value collections in simulation; copy and
+  sort by a stable key first. Presentation callbacks cannot decide outcomes.
+  Proposed Roslyn enforcement belongs in PR-005, subject to updating PR_PLAN in an
+  approved change; it does not yet exist. Scope: Mirage.Foundation, Mirage.Movement,
+  Mirage.Contracts, Mirage.Combat, Mirage.Skills, Mirage.Enemies, Mirage.Bosses,
+  Mirage.Rooms, Mirage.Runs, Mirage.Economy and Mirage.Progression. It rejects the
+  banned random, ID and clock APIs and hash use for ordering or outcomes and direct `foreach`/LINQ enumeration of
+  `Dictionary`/`HashSet` or their key/value collections; tests cover indirect cases
+  and stable tie breaks. Dependency checks reject Presentation references from sim.
+- Determinism inputs include initial state, run seed, content, balance, generator and
+  RNG versions, ordered commands and admitted timing, including stop and pause. The
+  reference environment uses repository-pinned Unity and packages, the same OS,
+  architecture, scripting backend and build configuration; no cross-platform parity
+  is assumed. Defer replay trace format to the replay task. TASK-0002 compares the
+  state and outcomes exposed by both 0.2 and the port under the same inputs and
+  reference environment for Architecture §10.1's five golden scenarios.
+- Stable steps, dashes, hits and event dispatch allocate 0 B; budget ≤1.5 ms CPU per
+  step and ≤3 ms/frame at 60 FPS. Initial combat queue capacity is 128 events/step,
+  room queue 512, secondary-effect depth 4. Overflow is a critical test failure; never
+  silently drop damage or death. High-level AI runs at 10–20 Hz, target search at
+  5–10 Hz, while movement, collision and combat timers run at 120 Hz.
+
+## 2. State ownership and identifiers
+
+One owner mutates each state; readers receive readonly views/snapshots. Requests are
+explicit calls through Contracts interfaces or orchestrated by Runs/Composition, not
+shared mutable references. Application → Profile → Run → Room → Entity scopes end
+in that order of containment; references and subscriptions cannot outlive their scope.
+
+| Mutable state | Owner (module/type) | Readers | Change request |
+| --- | --- | --- | --- |
+| Simulation clock, accumulator, hit-stop and slow-motion budget | Foundation / FixedStepClock and time driver | Movement, Combat, Runs, Presentation | Frame driver supplies elapsed time, pause and aim; Combat directly requests hit-stop |
+| RNG stream states | Foundation / DeterministicRng streams | Rooms, Enemies, Skills, Economy | Owners request draws from their assigned stream; Runs supplies seed |
+| Player hearts, alive state, invulnerability and barrier | Combat / PlayerState | Movement, Rooms, Runs, Presentation, UI | CombatResolver applies damage/heal and defense changes through player contract |
+| Player position and velocity | Movement / PlayerMotor | Combat, Enemies, Bosses, Rooms, Runs, Presentation, UI | Input, collision and movement commands |
+| Aim, dash, charges and recharge | Movement / DashModel | Combat, Skills, Runs, Presentation, UI | Input commands; Combat directly requests kill restoration; Skills supplies movement modifiers through a Contracts interface wired by Composition when needed |
+| Player last safe point | Movement / PlayerMotor | Combat, Rooms, Runs | Motor records collision-validated safe positions; Rooms initializes the entry point; Combat or Rooms requests return through Contracts after pit damage or re-center |
+| Enemy position, velocity, AI state and attack timers | Enemies / EnemyState | Combat, Skills, Rooms, Presentation | Enemy logic advances state; Combat or Skills requests collision-checked displacement through Contracts |
+| Boss position, velocity, AI state and attack timers | Bosses / BossState | Combat, Skills, Rooms, Presentation | Boss logic advances state; Combat or Skills requests collision-checked displacement through Contracts, subject to boss immunity |
+| Enemy health, status and life | Enemies / EnemyState | Combat, Skills, Rooms, Presentation | Combat applies resolved damage/status through enemy contract |
+| Boss health, status and phase | Bosses / BossState | Combat, Rooms, Presentation | Combat applies resolved damage/status; boss logic requests phase transitions |
+| Hazards and their state | Rooms / hazard system | Combat, Runs, Presentation | Room plan creates them; hazard system advances them and calls Combat for damage |
+| Projectile state | Combat / projectile system | Enemies, Bosses, Skills, Rooms, Presentation | Producers request spawn through Contracts; Combat advances and resolves impact |
+| Entity spawn sequence | Foundation / per-attempt entity allocator | Movement, Combat, Enemies, Bosses, Skills, Rooms | All spawners request IDs through Contracts in deterministic order; reset at attempt start |
+| Simulation event queue and event sequence | Runs / typed event bus behind a Contracts interface | All publishers and subscribers | Publishers enqueue through Contracts; bus assigns sequence and flushes in order |
+| Hit registry, damage and combo resolution | Combat / CombatResolver | Skills, Runs, Presentation, UI | ApplyHit or hazard request; registered modifiers via contract |
+| Skill levels and active effects | Skills / SkillSystem | Combat, Runs, UI | Run selection or Combat effect request |
+| Room plan, objective and completion | Rooms / RoomManager | Runs, Presentation, UI | Run starts room; direct combat outcome/objective calls |
+| Run phase, seed and choices | Runs / RunManager | Rooms, Skills, UI, Infrastructure | Explicit start, choice, pause and outcome commands |
+| Currency balances | Economy / EconomyService | Progression, Runs, UI, Infrastructure | Ledger-authorized credit/debit; no direct balance writes |
+| Reward and purchase transaction records | Economy / RewardLedger | Economy, Runs, Infrastructure, UI via Contracts readonly view | Grant/purchase with stable idempotency key; duplicate returns prior result |
+| Permanent progression | Progression / ProgressionService | Runs, UI, Infrastructure | Explicit unlock/upgrade request; purchases through ledger |
+| Durable profile and save bytes | Infrastructure / SaveRepository | Run/progression via save contract | Atomic durable commit or load through Contracts; acknowledge only after success |
+
+| ID | Format and scope | Lifetime and generator |
+| --- | --- | --- |
+| `content_id` | Stable uppercase documented ID, e.g. `E01`; unique across catalog | Permanent; authored in source JSON, never derived from display name |
+| `run_id` | Opaque unique ID | One run and its persisted records; requested once at run creation from `IIdGenerator`, recorded in replay/save |
+| `room_instance_id` | `(run_id, room_index)` | One room visit; Runs derives from persisted run and room sequence index |
+| `room_attempt_id` | `(room_instance_id, attempt_id)` | Runs requests a fresh opaque unique attempt ID from `IIdGenerator` at each room start or restart; records it in trace and save before play |
+| `entity_id` | `(room_attempt_id, spawn_sequence)` | Per-attempt entity allocator assigns in deterministic order; sequence resets each attempt, IDs never reused |
+| `dash_id` | `(room_attempt_id, dash_sequence)` | DashModel increments per accepted dash; sequence resets on room restart |
+| `event_id` | `(room_attempt_id, step_index, event_sequence)` | Clock resets step index on each attempt; Runs event bus resets sequence each step and assigns in enqueue order |
+| `transaction_id` | Opaque unique record ID | Ledger requests from `IIdGenerator` once for a new record and persists it; retries return the existing record ID |
+| `reward_key` | Typed entitlement key, unique within profile | Initiator derives and reuses on retry; ledger enforces uniqueness durably |
+| `operation_id` | Opaque unique ID | Initiator requests from `IIdGenerator` for an out-of-step operation and reuses on retry |
+| `save_request_id` | Opaque unique ID | Save caller requests from `IIdGenerator` per logical save request and reuses on retry |
+
+`IIdGenerator` is declared in Contracts, implemented by Infrastructure outside the
+scanned assemblies, and injected by Composition into callers including Runs and Economy. Its opaque IDs are unique;
+they are recorded inputs, never derived from simulation state or used to decide outcomes.
+
+IDs are value types in Contracts/Foundation; tuple components are encoded without
+ambiguity and compared ordinally. IDs are not reused for pooled objects. Reward keys
+identify entitlements independently of transaction IDs. Canonical encoding uses
+colon-separated, percent-encoded UTF-8 components (including percent and colon):
+`<run_id>:<tower_id>:<room_index>:<reward_kind>` for room and boss rewards, and
+`first:<tower_id>` for first clear. Encode the persisted room sequence index as
+unsigned decimal ASCII with no leading zeroes (zero as `0`), without an `R` prefix.
+Use the GDD §13.5 values `room_reward`, `mini_boss_reward`, and `boss_reward` as
+`reward_kind`; `first:<tower_id>` identifies `first_clear_reward`. A restart reuses
+the key. Other entitlement key policies are deferred to their implementation tasks.
+
+For shield knockback Combat requests player displacement from PlayerMotor through
+Contracts; the motor collision-checks the path and prevents a pit fall. For S03 Skills
+requests displacement from the enemy owner through Contracts; boss immunity applies.
+A pit applies damage through Combat before Rooms requests a safe-point return if the
+player survives. Re-center requests the same return through Rooms. Owners alone mutate
+positions, and the return uses the motor's last collision-validated safe point.
+
+**Resume (GDD §§5.3, 13.4):** Runs requests a durable room-entry snapshot before
+play: run and tower IDs, room index, template and seed, entry hearts and charges,
+skills, equipment, branch choices, reward state, content, balance, generator and RNG
+algorithm/versions, and RNG stream states. A room-clear commit atomically records
+completion, committed reward state or a pending grant with its stable key, next phase
+and room, hearts, charges and RNG states. Do not advance durably past a clear without
+this record; retry a pending grant idempotently. Persist offers and pending or confirmed
+branch choices before display or application, with their RNG states.
+
+Resume a saved active room or boss encounter from its entry snapshot and entry RNG
+states; resume a saved cleared/between-room phase at its next phase and room, never
+replay the cleared room. Resume skill selection with the same saved offer, branch
+selection with the same pending or confirmed choice, and an ended run as ended. A
+confirmed choice resumes its recorded next phase. Infrastructure commits each snapshot
+atomically through Contracts; Runs resumes only from a successful commit.
+
+On resolved death Combat synchronously tells Runs, which marks the run ended in memory
+and immediately hands an immutable death record to Infrastructure for an asynchronous
+atomic durable commit; no file I/O blocks a simulation step. Do not acknowledge a
+completed death save or allow a new run until commit succeeds; report failure and retry.
+A crash between resolution and durable commit cannot be distinguished from an earlier
+closure using this snapshot alone. The guarantee that closure never undoes death needs
+the recovery policy in the open questions; do not claim this gap is solved.
+
+Economy owns balances and ledger decisions; Infrastructure owns durable bytes.
+The Contracts commit boundary makes balance changes and ledger records atomic; only
+committed rewards are exposed or shown, and retries with the same key cannot grant
+twice. Eligibility and nonnegative balances remain invariants (GDD §§13.2, 13.5).
+Save and economy tasks specify storage mechanics, failure handling and recovery.
+
+## 3. Content contract
+
+- JSON is the source of truth; ScriptableObjects/catalogs are generated derivatives,
+  never mutable run state. Under `Assets/_MirageTower/Content/Data/`, use
+  `Towers/`, `Enemies/`, `Skills/`, `Bosses/`, `Rooms/`, `Balance/`, `Economy/`;
+  add other content-type directories when needed. Each definition file is named
+  `<ID>_<snake_case>.json`, e.g. `E01_sword_qarin.json`. Balance/manifest files
+  are named for their data, not given invented content IDs.
+- IDs are unique and stable: T01–T10, E01–E28, M01–M10, B01–B10,
+  L/F/I/D/S01–08, SYN01–12, W01–W06, ARM00–ARM03, C01–C06, A01–A36.
+  Proposed room template IDs follow GDD §6.6, e.g. `T01-01`; §13.3 is a save
+  example, not a format definition. Existing CI accepts `T03-R05-07` instead, and
+  AGENTS.md lists neither. Do not author templates until Khalid decides below and
+  the ID list and CI are aligned in an approved change.
+  References use IDs, never localized names; content text uses localization keys.
+- Place one JSON Schema per data type in `Assets/_MirageTower/Content/Schemas/`.
+  Reject unknown properties (`additionalProperties: false`), invalid types, ranges,
+  IDs and required fields. CI validates all JSON with the approved pinned validator,
+  then checks uniqueness, references and room reachability/solvability. Schemas and
+  semantic checks evolve with the content types; no runtime schema validation.
+- Editor `ContentCatalogGenerator` validates then sorts by ID and emits deterministic
+  catalog and behavior manifests under `Assets/_MirageTower/Generated/`. Preserve
+  GUIDs, stable ordering and bytes; omit timestamps and random values. Two consecutive
+  generations from identical inputs must produce zero Git diff. Do not hand-edit output;
+  runtime discovery via reflection, `Type.GetType` or `Activator.CreateInstance` is
+  forbidden. CI checks validation and regeneration drift when generators exist.
+- `content-manifest.json` records file fingerprints and five independent versions:
+  `schema_version` (JSON shape), `content_version` (definitions), `balance_version`
+  (tuning), `generator_version` (generator behavior), `save_schema_version` (save
+  format). Record relevant versions with saves and traces; never silently reinterpret
+  old data with a new version.
+- Version migrations are explicit and one-way; unsupported versions fail visibly,
+  and the original is retained until migration commits (GDD §13.2). Migration tasks
+  define their fixtures and tests.
+
+## 4. Events
+
+Calls requiring a result or changing combat state are direct calls. Typed events only
+notify facts already committed; they are `readonly struct`, synchronous at the ordered
+flush, allocation-free and reflection-free. The composition root wires an explicit
+listener order and subscriptions end with their scope. At most 5 listeners per sim
+event and 30 sim event types; listeners cannot synchronously republish. A listener
+requests later work through an explicit command, never mutates combat during dispatch.
+Within a step flush in enqueue order; each event's consumers run in the table order,
+omitting absent consumers. Save completion is an infrastructure notification outside
+simulation; it cannot change a completed simulation step. All out-of-step events
+are dispatched on the main thread between simulation steps, after their operation
+completes; they never interrupt a step.
+
+| Event | Single publisher | Consumers in order | Payload fields | Raised when |
+| --- | --- | --- | --- | --- |
+| DashStarted | Movement / DashModel | Presentation, UI, Infrastructure / LocalAnalyticsService | event_id, dash_id, player entity_id | Accepted dash starts and charge decision commits |
+| HitResolved | Combat / CombatResolver | Presentation, UI, Infrastructure / LocalAnalyticsService | event_id, dash_id if present, target entity_id, applied damage | A valid hit has been applied |
+| EnemyKilled | Combat / CombatResolver | Presentation, UI, Infrastructure / LocalAnalyticsService | event_id, dash_id if present, enemy entity_id | Death and kill consequences commit |
+| PlayerDamaged | Combat / CombatResolver | Presentation, UI, Infrastructure / LocalAnalyticsService | event_id, player entity_id, source entity_id if present, applied damage, remaining health | Damage is applied after defenses |
+| PlayerDied | Combat / CombatResolver | Presentation, UI, Infrastructure / LocalAnalyticsService | event_id, player entity_id | Player death commits |
+| RoomCleared | Rooms / RoomManager | Presentation, UI, Infrastructure / LocalAnalyticsService | event_id, room_instance_id | Objective completes, after combat/hazards |
+| RewardGranted | Economy / RewardLedger | Presentation, UI, Infrastructure / LocalAnalyticsService | operation_id, transaction_id, reward_key, reward and amount | A new entitlement is committed once; retry emits no new grant |
+| RunEnded | Runs / RunManager | Presentation, UI, Infrastructure / LocalAnalyticsService | event_id for in-step ending or operation_id for out-of-step ending, run_id, outcome | Run completes, fails, or withdrawal is confirmed |
+| SaveCompleted | Infrastructure / SaveRepository | UI, Infrastructure / LocalAnalyticsService | save_request_id | Durable save succeeds |
+
+Room, run and economy transitions that affect gameplay are direct orchestration calls;
+notifications are not the mechanism for objective progress, charge restoration or
+persistence. Grant requests arising in a step are handed off after the step; Economy
+commits outside simulation and publishes RewardGranted with an operation_id only after
+durable success. Failure returns to the caller as a typed result outside the step.
+
+## Open questions for Khalid
+
+1. هل توافق أم ترفض اعتماد استعادة شحنة القتل باستدعاء مباشر من القتال، وفق
+   Architecture §4، بدل المثال المعتمد على الأحداث في GDD §14.4؟
+2. هل توافق أم ترفض اعتماد تنظيم الميزات ورسم التجميعات في Architecture §§2–3
+   عند اختلافهما مع الرسم التوضيحي في GDD §§14.3–14.4؟
+3. هل توافق أم ترفض تطبيق حدود الملفات وسياسة الاختبارات في Architecture §§1 و10.1
+   عند اختلافها مع الأمثلة والأهداف العددية في GDD §§14.9 و14.12؟
+4. هل توافق أم ترفض قواعد التطبيق المقترحة أعلاه لتداخل توقف الضربة، وساعة رصيد
+   الإبطاء، وأولوية الموت على إكمال الغرفة في الخطوة نفسها؟
+
+5. هل توافق أم ترفض اعتماد صيغة GDD §6.6 مثل `T01-01` لقوالب الغرف، ثم تحديث
+   قائمة AGENTS.md وفحص CI في تغيير معتمد؟ الرفض يبقي الصيغة معلّقة لقرار بديل.
+6. هل توافق أم ترفض إسناد فحص الحتمية أعلاه إلى PR-005 للوحدات Foundation،
+   Contracts، Movement، Combat، Skills، Enemies، Bosses، Rooms، Runs، Economy،
+   Progression وتحديث PR_PLAN في تغيير معتمد؟ إلى حين ذلك لا يُعد الفحص موجودًا.
+7. هل توافق أم ترفض معاملة أي إغلاق غير نظيف أثناء غرفة نشطة كخسارة عند الاستعادة
+   لضمان عدم التراجع عن موت لم يكتمل حفظه؟ هذا يتعارض مع استئناف الإغلاق أثناء
+   القتال في GDD §13.4؛ الرفض يتطلب قرارًا آخر يحقق الشرطين قبل تنفيذ الاستئناف.
