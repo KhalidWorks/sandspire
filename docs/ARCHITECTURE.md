@@ -73,24 +73,25 @@ A → B تعني A تعتمد على B. لا مرجع غير مذكور هنا �
 |---|---|---|---|
 | 1 | Mirage.Foundation | — | لا |
 | 2 | Mirage.Contracts | Foundation | لا |
-| 3 | Mirage.Movement | Contracts | لا |
-| 4 | Mirage.Combat | Contracts, Movement | لا |
-| 5 | Mirage.Skills | Contracts, Combat | لا |
-| 6 | Mirage.Enemies | Contracts, Combat | لا |
-| 7 | Mirage.Bosses | Contracts, Combat | لا |
-| 8 | Mirage.Rooms | Contracts | لا |
-| 9 | Mirage.Economy | Contracts | لا |
-| 10 | Mirage.Progression | Contracts, Economy | لا |
-| 11 | Mirage.Runs | Contracts (+ حتى 5 ميزات، **Orchestrator بحد 6**، ويفضّل واجهات Contracts) | لا |
-| 12 | Mirage.Content | Contracts | لا (المستوردات في Editor) |
-| 13 | Mirage.Gameplay.Unity | الميزات + Content + Contracts | نعم |
-| 14 | Mirage.Presentation | Contracts | نعم |
-| 15 | Mirage.UI | Contracts | نعم |
-| 16 | Mirage.Infrastructure | Contracts, Economy | نعم |
-| 17 | Mirage.Composition | الكل (مستثنى) | نعم |
-| 18 | Mirage.Editor | الكل (Editor فقط) | نعم |
-| 19–21 | Mirage.Tests.Core / PlayMode / Editor | الوحدة المختبرة | حسب النوع |
+| 3 | Mirage.Movement | Foundation, Contracts | لا |
+| 4 | Mirage.Combat | Foundation, Contracts, Movement | لا |
+| 5 | Mirage.Skills | Foundation, Contracts, Combat | لا |
+| 6 | Mirage.Enemies | Foundation, Contracts, Combat | لا |
+| 7 | Mirage.Bosses | Foundation, Contracts, Combat | لا |
+| 8 | Mirage.Rooms | Foundation, Contracts | لا |
+| 9 | Mirage.Economy | Foundation, Contracts | لا |
+| 10 | Mirage.Progression | Foundation, Contracts, Economy | لا |
+| 11 | Mirage.Runs | Foundation, Contracts (+ حتى 5 ميزات، **Orchestrator بحد 6**، ويفضّل واجهات Contracts) | لا |
+| 12 | Mirage.Content | Foundation, Contracts | لا (المستوردات في Editor) |
+| 13 | Mirage.Gameplay.Unity | Foundation + الميزات + Content + Contracts | نعم |
+| 14 | Mirage.Presentation | Foundation, Contracts | نعم |
+| 15 | Mirage.UI | Foundation, Contracts | نعم |
+| 16 | Mirage.Infrastructure | Foundation, Contracts, Economy | نعم |
+| 17 | Mirage.Composition | Foundation + الكل (مستثنى) | نعم |
+| 18 | Mirage.Editor | Foundation + الكل (Editor فقط) | نعم |
+| 19–21 | Mirage.Tests.Core / PlayMode / Editor | Foundation + الوحدة المختبرة | حسب النوع |
 
+- وفق ADR-0001، يجوز لكل assembly الاعتماد على Foundation؛ اعتُمد من خالد 2026-11-26.
 - حد المراجع الداخلية المباشرة (غير Foundation وContracts): **4** للوحدات المنطقية، **6** لـRuns وPresentation وUI وInfrastructure، **10** لـGameplay.Unity لأنه طبقة الربط لكل الميزات، وComposition وEditor مستثنيان.
 - الوحدات المنطقية (1–12) تفعّل `noEngineReferences`.
 - **عكس التبعية:** Combat لا يعرف Skills. Combat يعرّف `IHitModifier` في Contracts، وSkills تنفذها، والربط في Composition Root.
