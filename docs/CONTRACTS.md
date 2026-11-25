@@ -5,7 +5,7 @@
 - القتال يملك القلوب والحصانة والحاجز؛ الحركة تملك الموضع والسرعة والاندفاع.
 - تُحسب الأخطار والضرر قبل نتيجة الغرفة؛ موت اللاعب ينهي الجولة حتى لو اكتمل الهدف في الخطوة نفسها.
 - المكافآت والمشتريات تُسجل مع الرصيد في حفظ ذري، ولا تظهر مكافأة قبل نجاحه.
-- إغلاق التطبيق أثناء القتال يعيد الغرفة من حالة دخولها، والموت المسجل لا يُلغى؛ أي إغلاق ينهي محاولة التحدي اليومي المصنّفة.
+- إغلاق التطبيق أو إرساله للخلفية أثناء القتال يعيد الغرفة من حالة دخولها؛ الإيقاف اليدوي يحفظ الحالة. الموت المسجل لا يُلغى؛ وأثر الخلفية على التحدي اليومي سؤال مفتوح.
 - إذا أُغلق التطبيق بعد وقوع الموت وقبل تأكيد حفظه الدائم، تبقى فجوة يجب أن يغلقها PR-048 وPR-067 قبل ضمان عدم التراجع عن الموت.
 - قرارات التطبيق المطلوب اعتمادها أو رفضها موجودة في آخر الوثيقة.
 
@@ -28,7 +28,7 @@ Configuration values below are initial GDD values, not hard-coded constants.
   steps, at 30 FPS 4. A sustained overload slows simulated time relative to real time; do not enlarge the step or skip simulated steps to catch up.
 - Combat requests hit-stop through `IHitStopRequester` in Contracts, implemented by Runs and wired by Composition. Resolved direct sword hits request hit-stop, including killing sword hits; boss defeat requests hit-stop regardless of damage source (GDD §4.8). Other burn ticks, indirect damage, hazards and damage to the player do not request it. Hit-stop
   uses unscaled elapsed time; overlapping requests use the maximum of remaining stop time and the new request, never add durations. A hit requests 60 ms, a killing hit
-  100 ms (initial values). The current step completes; all pending whole steps and the fractional remainder
+  100 ms (initial values); boss defeat uses the existing killing-hit value. The current step completes; all pending whole steps and the fractional remainder
   already in the accumulator are retained. While stopped, admit no time to the accumulator and freeze simulation timers. Consume stop time using the full unscaled
   elapsed frame time, without the normal admission clamp. If stop expires mid-frame, process only the leftover frame time under the normal clamp and slow-motion rules;
   retained steps execute before newly admitted steps; whole steps beyond the per-frame cap are dropped and reported as `simulation_overrun`. Pause freezes the accumulator and
@@ -40,8 +40,8 @@ Configuration values below are initial GDD values, not hard-coded constants.
   at budget exhaustion: scale only the portion with budget, then admit the remainder at normal speed. Scale after clamping, before adding to the accumulator. Neither
   discarded time nor stopped/paused time drains or refills the budget.
 - `Runs.SimulationHost` executes each step, in order: **input → movement/dash (including swept collision) → combat (including synchronous skill modifiers) → enemies → bosses → projectiles → hazards → rooms → runs → events flush**.
-  At the start of combat, CombatResolver calls each target owner in stable entity_id order to advance status and defense timers, including burn ticks, mark/freeze expiry and
-  invulnerability; burn damage resolves synchronously before other combat actions. Enemy and boss systems advance their own AI and attack timers, enqueueing projectile
+  At the start of combat, Combat calls `ISkillRuntime.Tick(step)` through Contracts: Skills advances all skill runtime timers and skill-created area effects, including trails, applying their damage through Combat in stable order. Then CombatResolver calls each target owner in stable entity_id order to advance status and defense timers, including burn ticks, mark/freeze expiry and
+  invulnerability; burn damage resolves synchronously before the remaining combat actions. Enemy and boss systems advance their own AI and attack timers, enqueueing projectile
   spawns before the projectile phase. Combat advances all projectiles, including new spawns, and resolves impacts before hazards. Rooms owns hazard state and
   advances hazards through its contract; Composition wires other producers to Combat. Every damage or kill from skills, enemies, bosses, projectiles or hazards calls
   CombatResolver synchronously, completing its consequences before continuing. Combat synchronously invokes modifiers, resolves deaths and kill charge restoration before
@@ -50,14 +50,14 @@ Configuration values below are initial GDD values, not hard-coded constants.
 - Use swept collision over the whole movement/sword path, not just the endpoint; respect walls and moving targets. Order simultaneous candidates by time of impact,
   then stable `entity_id`; one direct sword hit per target per `dash_id`.
 - Resolve: candidate → validity → deduplication → direct damage and skill modifiers → caps → apply → hit/death → kill effects → combo and charge restoration → enqueue
-  notifications. Secondary effects retain the original dash ID and cannot retrigger themselves. Merge effects from the same source in CombatResolver. Charge restoration
+  notifications. `IHitModifier` implementations and secondary effects execute in ordinal order of their skill `content_id`. Secondary effects retain the original dash ID and cannot retrigger themselves. Merge effects from the same source in CombatResolver. Charge restoration
   on kill is a direct part of combat flow, not an event listener.
 - Direct damage is `base × permanent multiplier × min(3, 1 + sum(skill bonuses))`; indirect damage is capped at 50% of direct damage per target per dash. Other caps:
   one barrier, 4 charges, recharge interval at least 0.8 s, normal enemy freeze at most 0.8 s per activation, no boss freeze, burn/cold marks 3 each and electric marks 2.
   Boss marks become weakness capped at +15% in exposed windows. Burn refreshes rather than stacks; synergies do not automatically duplicate effects (GDD §8).
 - Dash initially consumes one charge on release, not on aim or rejected input; start with 2, recover one every 1.2 s and one per kill up to the cap. Initial distance is
   1.5–6.5 units at 26 units/s. These and other movement values come from balance data.
-- `DeterministicRng` has a specified, versioned algorithm. Runs records the run seed at run creation in save and replay. At room entry it derives `room_seed` from (run seed, room_index), saves it, and derives each stream from (`room_seed`, stream name): collectively (run seed, room_index, stream name). All four streams are room-scoped; no run-scoped stream exists. On resume, validate the saved `room_seed` against run seed and room_index, report any mismatch and do not silently continue; re-derive the streams from the saved `room_seed`. Rooms restart from entry on resume; no mid-room draws or actions are replayed. Given the same inputs and draw order, a restarted room produces the same draws as its original attempt. Presentation cannot access these streams.
+- `DeterministicRng` has a specified, versioned algorithm. The run seed is a recorded input supplied from outside simulation as `RunStartRequest.seed`; Runs records it at run creation in save and replay. Daily seed derivation is deferred. At room entry it derives `room_seed` from (run seed, room_index), saves it, and derives each stream from (`room_seed`, stream name): collectively (run seed, room_index, stream name). All four streams are room-scoped; no run-scoped stream exists. On resume, validate the saved `room_seed` against run seed and room_index, report any mismatch and do not silently continue; re-derive the streams from the saved `room_seed`. Rooms restart from entry on resume; no mid-room draws or actions are replayed. Given the same inputs and draw order, a restarted room produces the same draws as its original attempt. Presentation cannot access these streams.
 
   | Stream | Scope | Sole drawing consumer and mutator during the room |
   | --- | --- | --- |
@@ -110,7 +110,7 @@ in that order of containment; references and subscriptions cannot outlive their 
 | Entity spawn sequence | Runs / SimulationHost per-attempt allocator state | Movement, Combat, Enemies, Bosses, Skills, Rooms | Runs implements `IEntityIdAllocator` in Contracts; Composition wires it to spawners, which request IDs in deterministic order; reset at attempt start |
 | Simulation event bus partitions and event sequence | Contracts / TypedEventBus owns both partitions; Runs / SimulationHost manages their simulation lifecycle | All publishers and subscribers | Composition supplies the one app-lifetime bus to Runs and out-of-run systems; publishers enqueue through Contracts; bus assigns sequence and flushes in order |
 | Hit registry, damage and combo resolution | Combat / CombatResolver | Skills, Runs, Presentation, UI | ApplyHit or hazard request; registered modifiers via contract |
-| Player skill levels and skill runtime state | Skills / SkillSystem | Combat, Runs, UI | Run selection or skill runtime request |
+| Player skill levels and all skill runtime state, including timed buffs and skill-created area effects | Skills / SkillSystem | Combat, Runs, UI | Run selection; Combat calls `ISkillRuntime.Tick(step)` through Contracts at the start of combat |
 | Room plan, objective and completion | Rooms / RoomManager | Runs, Presentation, UI | Run starts room; direct combat outcome/objective calls |
 | Run phase, seed and choices | Runs / RunManager | Rooms, Skills, UI, Infrastructure | Explicit start, choice, pause and outcome commands |
 | Currency balances | Economy / EconomyService | Progression, Runs, UI, Infrastructure | Ledger-authorized credit/debit; no direct balance writes |
@@ -144,10 +144,10 @@ they are recorded inputs, never derived from simulation state or used to decide 
 Composition; its UTC values are recorded inputs for ledger timestamps and daily mission
 day selection. Foundation implements no Contracts interface.
 
-IDs are value types in Contracts/Foundation; tuple components are encoded without
+Typed ID value types are defined in `Mirage.Foundation` (PR-010); tuple components are encoded without
 ambiguity. Compare numeric components numerically and string components ordinally.
 IDs are not reused for pooled objects. Effects and marks on a target belong to that
-target's state owner; Skills owns only player skill levels and skill runtime state.
+target's state owner; Skills owns player skill levels and all skill runtime state, including timed buffs and skill-created area effects.
 Reward keys identify entitlements independently of transaction IDs, are unique and
 are reused on retry or room restart. `room_index` is 1-based; first-clear keys use
 `first:<tower_id>`. Encoding details are deferred to PR-063; GDD §13.5 shows the
@@ -162,17 +162,16 @@ positions, and the return uses the motor's last collision-validated safe point.
 
 **Resume (GDD §§5.3, 13.4):** Runs owns resume decisions and requests an
 atomic durable room-entry save before play. Any closure between rooms resumes at the
-next room; any closure during combat or a boss encounter restarts that room or
-encounter from its saved entry state, including `health_at_entry` and
-`charges_at_entry`. Skill selection restores the same three saved cards; a fork
+next room; any closure or app backgrounding during combat or a boss encounter restarts that room or
+encounter on return from its saved entry state, including `health_at_entry` and
+`charges_at_entry`. Manual pause is separate and retains the current state. Skill selection restores the same three saved cards; a fork
 restores the same choice or the committed path. An ended run remains ended. Rewarded
-revive is deferred to a later ADR (GDD §13.1.1). In the ranked Daily Challenge,
-any closure ends the ranked attempt.
+revive is deferred to a later ADR (GDD §13.1.1). For the ranked Daily Challenge, whether leaving the app, including backgrounding or closure, ends the ranked attempt remains open below.
 
 Combat reports death synchronously to Runs through Contracts in the step where it
-occurs. Immediately after that step Runs hands the death record to Infrastructure
+occurs. Runs publishes `RunEnded` with `run_id` in the same step as `PlayerDied`; both flush during that step. Immediately after that step Runs hands the death record to Infrastructure
 outside simulation and waits for durable acknowledgement before another step or an
-end-of-run transition; disk I/O never blocks inside the step. Once acknowledged,
+end-of-run screen; disk I/O never blocks inside the step. Save failure is shown visibly and retried; PR-048 and PR-067 own the mechanics. Once acknowledged,
 closing the app cannot undo death. An abrupt closure before acknowledgement remains
 a durability gap: PR-048 and PR-067 must specify and verify recovery that meets GDD
 §13.4, including this window, before claiming that guarantee. Infrastructure owns
@@ -191,7 +190,7 @@ Save and economy tasks specify storage mechanics, failure handling and recovery.
 
 - JSON is the source of truth; ScriptableObjects/catalogs are generated derivatives, never mutable run state. Under `Assets/_MirageTower/Content/Data/`, use
   `Towers/`, `Enemies/`, `Skills/`, `Bosses/`, `Rooms/`, `Balance/`, `Economy/`; add other content-type directories when needed. Each definition file is named
-  `<ID>_<snake_case>.json`, e.g. `E01_sword_qarin.json`. Balance/manifest files are named for their data, not given invented content IDs.
+  `<ID>_<snake_case>.json`, e.g. `E01_sword_qarin.json`. Each definition stores its `content_id` in the `"id"` property, required by its schema. Balance/manifest files are named for their data, not given invented content IDs.
 - IDs are unique and stable: T01–T10, E01–E28, M01–M10, B01–B10, L/F/I/D/S01–08, SYN01–12, W01–W06, ARM00–ARM03, C01–C06, A01–A36.
   Proposed room template IDs follow GDD §6.6, e.g. `T01-01`; §13.3 is a save example, not a format definition. Existing CI accepts `T03-R05-07` instead, and
   AGENTS.md lists neither. Do not author templates until Khalid decides below and the ID list and CI are aligned in an approved change.
@@ -224,15 +223,15 @@ Within a step flush in enqueue order; each event's consumers run in the table or
 omitting absent consumers. Save completion is an infrastructure notification outside
 simulation; it cannot change a completed simulation step. All out-of-step events
 are dispatched on the main thread between simulation steps, after their operation
-completes; they never interrupt a step.
+completes; they never interrupt a step. Payload fields are values copied at publish time, not references to mutable or pooled entities.
 
 | Event | Single publisher | Consumers in order | Payload fields | Raised when |
 | --- | --- | --- | --- | --- |
 | DashStarted | Movement / DashModel | Presentation, UI, Infrastructure / LocalAnalyticsService | event_id, dash_id, player entity_id | Accepted dash starts and charge decision commits |
 | HitResolved | Combat / CombatResolver | Presentation, UI, Infrastructure / LocalAnalyticsService | event_id, dash_id if present, target entity_id, applied damage | A valid hit has been applied |
-| EnemyKilled | Combat / CombatResolver | Presentation, UI, Infrastructure / LocalAnalyticsService | event_id, dash_id if present, enemy entity_id | Death and kill consequences commit |
-| PlayerDamaged | Combat / CombatResolver | Presentation, UI, Infrastructure / LocalAnalyticsService | event_id, player entity_id, source entity_id if present, applied damage, remaining health | Damage is applied after defenses |
-| PlayerDied | Combat / CombatResolver | Presentation, UI, Infrastructure / LocalAnalyticsService | event_id, player entity_id | Player death commits |
+| EnemyKilled | Combat / CombatResolver | Presentation, UI, Infrastructure / LocalAnalyticsService | event_id, dash_id if present, enemy entity_id, enemy content_id | Death and kill consequences commit |
+| PlayerDamaged | Combat / CombatResolver | Presentation, UI, Infrastructure / LocalAnalyticsService | event_id, player entity_id, source type, source content_id, source entity_id if present, applied damage, remaining health | Damage is applied after defenses |
+| PlayerDied | Combat / CombatResolver | Presentation, UI, Infrastructure / LocalAnalyticsService | event_id, player entity_id, source type, source content_id | Player death commits |
 | RoomCleared | Rooms / RoomManager | Presentation, UI, Infrastructure / LocalAnalyticsService | event_id, room_instance_id | Objective completes, after combat/hazards |
 | RewardGranted | Economy / RewardLedger | Presentation, UI, Infrastructure / LocalAnalyticsService | operation_id, transaction_id, reward_key, reward and amount | A new entitlement is committed once; retry emits no new grant |
 | RunEnded | Runs / RunManager | Presentation, UI, Infrastructure / LocalAnalyticsService | event_id for in-step ending or operation_id for out-of-step ending, run_id, outcome | Run completes, fails, or withdrawal is confirmed |
@@ -252,6 +251,8 @@ durable success. Failure returns to the caller as a typed result outside the ste
 4. هل توافق على توقف الضربة لضربات السيف المباشرة فقط، بما فيها القاضية، مع استثناء هزيمة الزعيم التي توقف الضربة مهما كان مصدر الضرر، ودون سائر الحرق والضرر غير المباشر والأخطار وضرر اللاعب، وعلى قواعد تداخله ورصيد الإبطاء وأولوية الموت على إكمال الغرفة المذكورة أعلاه؟ (توصية: موافقة)
 5. هل توافق على صيغة قوالب الغرف في GDD §6.6 مثل `T01-01`، وتحديث قائمة AGENTS.md وفحص CI بتغيير معتمد؟ يبقى القرار معلّقًا عند الرفض. (توصية: موافقة)
 6. هل توافق على إضافة فحص الحتمية المذكور أعلاه إلى PR-005، بما يشمل Content، ومراجعة محولات Gameplay.Unity المتصلة بالمحاكاة، وتحديث PR_PLAN بتغيير معتمد؟ الفحص غير موجود بعد. (توصية: موافقة)
-7. هل توافق على إضافة PR صغير من P0 بعنوان Runs: minimal SimulationHost إلى PR_PLAN بعد PR-012 وPR-013 وقبل PR-020 لامتلاك الساعة وتيارات العشوائية وتنفيذ IHitStopRequester وIEntityIdAllocator، وتنفيذ ترتيب الخطوة وتغذية الساعة، ثم توسيع Runs في PR-048؟ عند الرفض تبقى صفوف الملكية معلّقة، وتتولى أول PR لـRuns مهام SimulationHost. (توصية: موافقة)
+7. هل توافق على إضافة PR صغير من P0 بعنوان Runs: minimal SimulationHost إلى PR_PLAN بعد PR-012 وPR-013 وقبل PR-020 لامتلاك الساعة وتيارات العشوائية وتنفيذ IHitStopRequester وIEntityIdAllocator، وتنفيذ ترتيب الخطوة وتغذية الساعة، ثم توسيع Runs في PR-048؟ عند الرفض تتقدم أول PR لـRuns على PR-020 وتتولى مهام SimulationHost، بما فيها الساعة وتيارات العشوائية وIHitStopRequester وIEntityIdAllocator. (توصية: موافقة)
 
 8. هل تؤكد أن PR-011 (Foundation utilities) يملك تنفيذ `Mirage.Foundation.Ordered.CopyKeys` وتحديث PR_PLAN بذلك؟ (توصية: موافقة)
+
+9. هل خروج اللاعب من التطبيق أثناء التحدي اليومي ينهي المحاولة المصنفة؟ (توصية: نعم، تنتهي)
