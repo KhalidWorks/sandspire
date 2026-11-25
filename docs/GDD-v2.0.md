@@ -1726,7 +1726,7 @@ t = رقم البرج (1–10)، r = رقم الغرفة (1–12)، M = مضاع
 ### 14.3 هيكل المشروع
 
 ```text
-Assets/_MirageShards/
+Assets/_MirageTower/
   Core/Runtime/        Simulation, Movement, Combat, Skills, Progression,
                        Economy, Generation, Objectives, Contracts
   Gameplay/Runtime/    Player, Enemies, Bosses, Rooms, Hazards, Interactions, RunFlow

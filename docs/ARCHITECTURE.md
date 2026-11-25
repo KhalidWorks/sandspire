@@ -41,7 +41,7 @@
 ## 2. التنظيم: Feature-first داخل طبقات
 
 ```
-Assets/_MirageShards/
+Assets/_MirageTower/
   Runtime/
     Foundation/            ← أدوات C# نقية (RNG حتمي، Vec2، Ids، Buffers)
     Contracts/             ← واجهات وأحداث وأشكال بيانات مشتركة فقط
