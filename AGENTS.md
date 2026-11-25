@@ -1,0 +1,50 @@
+# قواعد العمل — شظايا السراب
+
+كل من يعمل على المشروع وكيل ذكاء اصطناعي، وخالد المالك والمراجع النهائي (غير مبرمج).
+
+**اقرأ بالترتيب:** هذا الملف ← `docs/ARCHITECTURE.md` (كيف نبني: الوحدات والملكية والفحوص) ← ملف مهمتك في `docs/tasks/` ← أقسام `docs/GDD-v2.0.md` المذكورة في المهمة. لا تحتاج قراءة المشروع كله.
+
+عند التعارض: GDD يحدد ماذا نبني، وARCHITECTURE يحدد كيف.
+
+## مبادئ ثابتة
+1. فصل المحاكاة عن العرض: المنطق يحسم الضربة والقتل، والأنيميشن عرض فقط (GDD 14.2).
+2. مصدر واحد للحقيقة لكل قيمة: PlayerState، DashModel، EnemyState، CombatResolver، EconomyService، RewardLedger، RunManager.
+3. المحتوى بيانات (ScriptableObjects)، لا نسخ أنظمة.
+4. لا ملف C# فوق **600 سطر** (المفضّل 150–350).
+5. لا تبعيات دائرية: Core لا يعرف UI/VFX/Audio/Save.
+6. محاكاة ثابتة 120Hz مع Interpolation. لا `UnityEngine.Random` متفرق؛ مولّد مستقل بـ Seed.
+7. كل مكافأة أو شراء عبر RewardLedger بمفتاح فريد (Idempotent).
+8. لا تغيير صامت للتوازن؛ القيم في ملفات إعدادات، وأي تغيير لقاعدة معتمدة = ADR في `docs/ADR/`.
+
+## الهيكل المستهدف (GDD 14.3–14.4)
+```
+Assets/_MirageShards/
+  Core/ (Mirage.Core)            Gameplay/ (Mirage.Gameplay)
+  Presentation/ (Mirage.Presentation)   UI/ (Mirage.UI)
+  Infrastructure/ (Mirage.Infrastructure)  Content/ (Definitions + assets)
+  Scenes/ Bootstrap, MainMenu, Gameplay   Editor/   Tests/
+```
+النموذج 0.2 الحالي في `Assets/Scripts/`؛ نقله للهيكل المستهدف مهمة مستقلة في P0 (بدون تغيير سلوك، والاختبارات تبقى خضراء).
+
+## المعرّفات الثابتة
+T01–T10، E01–E28، M01–M10، B01–B10، L/F/I/D/S01–08، SYN01–12، W01–W06، ARM00–ARM03، C01–C06، A01–A36. لا تتغير بتغيّر الاسم الظاهر.
+
+## قبل أي PR شغّل
+`python tools/ci/run_all.py` ويجب أن ينجح كله.
+
+## شروط كل PR
+- نطاق صغير مرتبط ببند في الوثيقة (اذكر رقم القسم).
+- اختبارات للمنطق المتغير، وكلها ناجحة.
+- تقرير: الملفات، الاختبارات ونتائجها، المشاكل المتبقية، ودليل تشغيل Android عند الحاجة.
+- لقطة أو فيديو لأي تغيير بصري (أنيميشن، مؤثرات، واجهة).
+- مراجعة مستقلة قبل الدمج، ولا دمج مع P0/P1 مفتوحة (GDD 15.6).
+- «تم الإصلاح» بدون دليل = غير مقبول.
+
+## البناء على جهاز Suknana
+- المتغيرات: MIRAGE_SDK / MIRAGE_NDK / MIRAGE_JDK تشير لأدوات Unity المضمّنة في AndroidPlayer.
+- `JAVA_TOOL_OPTIONS` و`SDKMANAGER_OPTS` = `-Duser.language=en -Duser.country=US -Duser.region=US` (لغة النظام العربية تكسر sdkmanager).
+- المحاكي للاختبار الوظيفي فقط (1–15 إطار)؛ الأداء يُقاس على هاتف حقيقي.
+- Android: IL2CPP، ARM64، min SDK 25، target 36، Portrait.
+
+## اللغة
+الواجهة عربية RTL أساسية + إنجليزية. عالم اللعب واتجاه السحب ومواضع HUD لا تنعكس.

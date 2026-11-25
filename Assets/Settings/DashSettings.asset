@@ -1,0 +1,35 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7f7eabc049db8dc4d9b200ad69fea412, type: 3}
+  m_Name: DashSettings
+  m_EditorClassIdentifier: Assembly-CSharp::DashSettings
+  tuning:
+    dashSpeed: 26
+    dashDuration: 0.2
+    carryAfterDash: 0.25
+    gravity: 35
+    maxFall: 20
+    maxCharges: 2
+    unlimited: 0
+    refundOnHit: 1
+    slashTime: 0.22
+    minSwipe: 0.04
+    hitStop: 0.07
+    hitStopScale: 0.05
+    heroRadius: 0.45
+    hitReach: 0.35
+  heroHeight: 1.8
+  cameraOrthoSize: 7.5
+  heroScreenPos: {x: 0, y: 0.2}
+  cameraDamping: 0.25
+  threeQuarterYaw: 30
+  dashTiltFactor: 0.6
