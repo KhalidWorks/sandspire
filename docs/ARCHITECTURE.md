@@ -1,220 +1,204 @@
-# بنية المشروع لوكلاء الذكاء الاصطناعي — شظايا السراب
+# بنية المشروع لوكلاء الذكاء الاصطناعي — شظايا السراب (v2)
 
-كل من يعمل على هذا المشروع وكيل ذكاء اصطناعي (Claude Code، Codex، وغيرهما)، وخالد هو المالك والمراجع النهائي وليس مبرمجًا. لذلك البنية مصممة بحيث:
+كل من يعمل على المشروع وكيل ذكاء اصطناعي (Claude Code وCodex)، وخالد هو المالك والمعتمد النهائي (غير مبرمج). هذه البنية اتُّفق عليها بين Claude وسول (ChatGPT) في جولتي نقاش، وهي ملزمة. GDD يحدد **ماذا** نبني، وهذا الملف يحدد **كيف**، و`docs/DEPENDENCIES.md` يحدد **بأي مكتبات**.
 
-1. **يفهم الوكيل أي جزء من ملفاته وحدها**، بدون أن يقرأ المشروع كله.
-2. **لا يتصادم وكيلان**: لكل مجلد مالك واحد، وحدود واضحة.
-3. **الآلة تفرض القواعد** لا الذاكرة: سكربتات فحص تمنع الدمج عند المخالفة.
-4. **كل شيء نصي وقابل للمقارنة (diff)**: المحتوى في ملفات JSON لا في واجهة محرر Unity.
-5. **كل مهمة لها ملف** بمعايير قبول قابلة للتحقق، وتقرير تسليم بصيغة ثابتة.
-
-المرجع التصميمي: `docs/GDD-v2.0.md`. هذا الملف يحدد **كيف** نبني، والوثيقة تحدد **ماذا** نبني.
+**الاختبار العملي لنجاح البنية:** إضافة العدو E29 أو الغرفة 121 لا تتطلب تعديل DashModel أو CombatResolver أو CompositionRoot، ما دام المحتوى يستخدم قدرات منفذة مسبقًا.
 
 ---
 
-## 1. القواعد الذهبية للوكلاء
+## 1. حدود الأحجام (يفرضها CI)
 
-| # | القاعدة | كيف تُفرض |
+| النوع | المفضّل | الحد الصارم |
 |---|---|---|
-| R1 | ملف C# ≤ 600 سطر (المفضّل 150–350) | `tools/ci/check_line_limit.py` |
-| R2 | كل وحدة (Module) = مجلد = ملف `.asmdef` واحد = دور مالك واحد | `tools/ci/check_asmdef_deps.py` |
-| R3 | التبعيات تتبع جدول القسم 3 فقط؛ لا تبعيات دائرية | `check_asmdef_deps.py` |
-| R4 | كل مجلد وحدة فيه `README.md` (الغرض، الواجهة العامة، التبعيات، المالك، الاختبارات) | `tools/ci/check_module_readme.py` |
-| R5 | العقود (`Contracts/`) لا تتغير إلا بـ ADR في `docs/ADR/` | مراجعة + `CODEOWNERS` |
-| R6 | المحتوى (أبراج، غرف، أعداء، مهارات، اقتصاد) في `Content/Data/*.json`؛ لا قيم توازن مكتوبة داخل الكود | `tools/ci/check_magic_numbers.py` على `Core/` |
-| R7 | المعرّفات ثابتة وفريدة (T01، E01، L01، ARM00، C01، A01…) | `tools/ci/check_content_ids.py` |
-| R8 | لا `UnityEngine.Random` ولا `Time.deltaTime` داخل `Core/`؛ المحاكاة تأخذ الزمن والبذرة كمدخلات | فحص نصي في CI |
-| R9 | `Core/` C# نقي بلا `UnityEngine` (عدا أنواع رياضية مسموحة عبر `Contracts/Math`) | `check_asmdef_deps.py` (noEngineReferences) |
-| R10 | PR واحد = مهمة واحدة = وحدة واحدة (إلا إذا نصّت المهمة على غير ذلك) | قالب PR + مراجعة |
-| R11 | لا PASS بدون تشغيل الاختبارات فعليًا وإرفاق الناتج | تقرير التسليم |
-| R12 | الوكيل لا يعدّل ملفات خارج نطاق مهمته، ولو رأى خطأ يفتح مهمة جديدة | مراجعة |
+| C# منطق (الميزات النقية) | 100–250 سطر | **350** |
+| C# MonoBehaviour / Unity Adapter | 80–180 | **250** |
+| C# Composition | 80–200 | 300 |
+| C# Editor Tools | 100–250 | 350 |
+| C# اختبار | 100–300 | 400 |
+| C# مولَّد (`*.g.cs`) | — | 600 (المولّد يقسم ما فوقه) |
+| JSON تعريف عدو/مهارة/زعيم | 20–120 | 200 |
+| JSON قالب غرفة | 30–180 | 300 |
+| JSON توازن | 50–200 | 300 |
+| UXML / USS | 50–200 / 80–250 | 300 / 400 |
+| وثيقة عقد | 50–200 | 300 |
 
----
-
-## 2. خريطة المستودع
-
-```
-/
-├─ AGENTS.md / CLAUDE.md        ← نقطة الدخول لأي وكيل (اقرأها أولًا)
-├─ docs/
-│  ├─ GDD-v2.0.md               ← ماذا نبني
-│  ├─ ARCHITECTURE.md           ← هذا الملف: كيف نبني
-│  ├─ ADR/                      ← قرارات تغيّر قاعدة معتمدة
-│  ├─ tasks/                    ← مهمة لكل ملف: TASK-0001-*.md
-│  ├─ reports/                  ← تقارير التسليم والقياسات لكل APK
-│  └─ contracts/                ← شرح العقود وأمثلة الأحداث
-├─ tools/
-│  ├─ ci/                       ← سكربتات الفحص (Python) تعمل محليًا وفي GitHub Actions
-│  └─ build/                    ← build.ps1، emutest.ps1، webp2png.mjs
-├─ Assets/_MirageShards/        ← كل كود اللعبة وأصولها (القسم 3)
-├─ Packages/ ProjectSettings/   ← Unity
-└─ .github/                     ← قوالب PR والمهام وسير العمل
-```
-
----
-
-## 3. الوحدات والملكية والتبعيات
-
-| الوحدة (asmdef) | المجلد | المالك (دور الوكيل) | يعتمد على | Unity؟ |
-|---|---|---|---|---|
-| `Mirage.Contracts` | `Contracts/` | Architect | — | لا |
-| `Mirage.Core` | `Core/` | Gameplay (الحركة والقتال)، Systems (الاقتصاد والتوليد) | Contracts | لا |
-| `Mirage.Content` | `Content/` | Content | Contracts | نعم (Importers فقط في Editor) |
-| `Mirage.Gameplay` | `Gameplay/` | Gameplay، EnemyAI | Core، Contracts، Content | نعم |
-| `Mirage.Presentation` | `Presentation/` | Art Pipeline / VFX | Contracts | نعم |
-| `Mirage.UI` | `UI/` | UI/Localization | Contracts | نعم |
-| `Mirage.Infrastructure` | `Infrastructure/` | Infrastructure | Core، Contracts | نعم |
-| `Mirage.Composition` | `Composition/` | Architect | الجميع | نعم |
-| `Mirage.Editor` | `Editor/` | Tools | الجميع (Editor فقط) | نعم |
-| `Mirage.Tests.*` | `Tests/` | QA + مالك الوحدة | الوحدة المختبرة | حسب النوع |
-
-**التواصل بين الوحدات يكون بالأحداث والعقود فقط.** مثال: `CombatResolver` (Core) يصدر `EnemyDefeated`، و`Presentation` يستمع ويعرض التحطم، و`Economy` يسجل الاستحقاق. لا وحدة تستدعي تنفيذ وحدة أخرى مباشرة إلا عبر واجهة في `Contracts/`.
-
-مجلد واحد = مالك واحد في أي وقت. إذا احتاجت مهمة تعديل وحدتين، تُقسم إلى مهمتين أو يُذكر ذلك صراحة في ملف المهمة.
-
----
-
-## 4. خطة الملفات (الإطلاق الأول للبرج الأول: P0–P2)
-
-القائمة التالية هي الملفات المخطط لها حتى Gate 2. كل ملف له مسؤولية واحدة. الأرقام تقدير أولي للأسطر.
-
-### Contracts/ (Architect)
-| الملف | المسؤولية | ~أسطر |
-|---|---|---|
-| `Ids/ContentId.cs` | نوع معرّف ثابت (T01، E01…) مع التحقق | 80 |
-| `Math/Vec2.cs` | متجه رياضي بلا Unity لاستخدام Core | 120 |
-| `Events/CombatEvents.cs` | DashStarted، SwordHit، EnemyDefeated، PlayerDamaged… | 150 |
-| `Events/RunEvents.cs` | RoomStarted، RoomCompleted، RunFailed، SkillOffered… | 120 |
-| `Events/IEventBus.cs` | ناقل أحداث بسيط ومتزامن | 60 |
-| `Services/ISaveService.cs`، `IAnalyticsService.cs`، `IAdService.cs`، `IHapticsService.cs`، `IAudioService.cs` | واجهات الخدمات | 30–60 لكل |
-| `Data/*.cs` | أشكال بيانات المحتوى (TowerDef، RoomTemplateDef، EnemyDef، SkillDef…) | 60–150 لكل |
-
-### Core/ (C# نقي)
-| الملف | المسؤولية | ~أسطر |
-|---|---|---|
-| `Simulation/FixedStepClock.cs` | مراكم 120Hz، سقف 6 خطوات، تسجيل overrun | 120 |
-| `Simulation/DeterministicRng.cs` | مولّد عشوائي ببذرة وتيارات منفصلة | 120 |
-| `Movement/DashModel.cs` | السحبة، المدى، الشحنات، التجدد (موجود في 0.2، يُنقل) | 250 |
-| `Movement/PlayerMotor.cs` | الموضع، الجاذبية، الهبوط، الجدران | 350 |
-| `Movement/SweptCollision.cs` | التصادم على المسار | 250 |
-| `Combat/CombatResolver.cs` | تنسيق دورة الضربة | 300 |
-| `Combat/DamageCalculator.cs` | المعادلة والسقوف (GDD 8.5) | 200 |
-| `Combat/HitRegistry.cs` | إصابة واحدة لكل (dash_id, enemy_id) | 100 |
-| `Combat/ComboTracker.cs` | السلاسل والمضاعف | 150 |
-| `Combat/StatusEffects.cs` | الحرق، البرودة، الكهرباء، التجمد | 300 |
-| `Skills/SkillCatalog.cs`، `SkillDraft.cs`، `SkillEffects.cs`، `Synergies.cs` | المهارات والسحب والتركيبات | 200–400 لكل |
-| `Run/RunState.cs`، `RunFlow.cs` | حالة الجولة وانتقالاتها | 250–350 |
-| `Generation/RoomGenerator.cs`، `RoomValidator.cs` | التوليد والتحقق | 350–500 |
-| `Economy/RewardLedger.cs`، `RewardCalculator.cs`، `Wallet.cs` | المكافآت والمعاملات | 150–300 |
-
-### Gameplay/ (ربط بـUnity)
-`Player/HeroController.cs` (مدخلات + تشغيل Core)، `Player/TouchInput.cs`، `Enemies/EnemyAgent.cs`، `Enemies/Behaviors/*.cs` (مكوّن لكل سلوك: Telegraph، Projectile، Shield، Summon…)، `Bosses/BossStateMachine.cs`، `Rooms/RoomBuilder.cs`، `RunFlow/RunDirector.cs`.
-
-### Presentation/
-`Characters/HeroVisual.cs`، `Animation/AnimatorBridge.cs`، `Camera/CameraRig.cs`، `VFX/ShatterPool.cs`، `VFX/SwordTrail.cs`، `Audio/AudioService.cs`، `Haptics/HapticsService.cs`.
-
-### UI/
-`Screens/*` (MainMenu، TowerSelect، SkillPick، Branch، Result، Settings، Armory، Shop) كل شاشة = `UXML + USS + Controller.cs`، و`HUD/HudView.cs`، و`Localization/Strings.ar.json` و`Strings.en.json`.
-
-### Infrastructure/
-`Save/SaveService.cs`، `Save/Migrations/*.cs`، `Analytics/LocalAnalytics.cs`، `Ads/AdService.cs` (P7)، `Purchases/IapService.cs` (P7)، `Bootstrap/Bootstrap.cs`.
-
-### Content/
-```
-Content/Data/
-  towers/T01.json …            ← تعريف البرج
-  rooms/T01/T01-R01-01.json …  ← قالب غرفة (هندسة نصية + أعداء + أخطار + هدف)
-  enemies/E01.json …
-  bosses/M01.json، B01.json …
-  skills/L01.json …، synergies/SYN01.json …
-  economy/rewards.json، upgrades.json، weapons.json، equipment.json
-  balance/combat.json          ← كل أرقام القسم 4 (سرعة، جاذبية، hit-stop…)
-```
-المحرر يحوّلها تلقائيًا إلى ScriptableObjects عبر `Editor/Importers/`. **الوكيل يكتب JSON فقط ولا يلمس ملفات .asset يدويًا.**
-
----
-
-## 5. الغرف كنص (مهم للوكلاء)
-
-قوالب الغرف تُكتب بشبكة نصية يقرؤها الوكيل ويكتبها بسهولة، ويحولها المستورد إلى منصات وأعداء:
-
-```json
-{
-  "id": "T01-R03-02",
-  "tower": "T01",
-  "grid": [
-    "#..........#",
-    "#....E1....#",
-    "#..====....#",
-    "#.........B#",
-    "#.P........#",
-    "############"
-  ],
-  "legend": { "#": "wall", "=": "platform", "B": "breakable_wall", "P": "player_spawn", "E1": "E01" },
-  "objective": "defeat_all",
-  "tags": ["teaches_breakable"]
-}
-```
-
-المدقق (`RoomValidator`) يشغّل كل قالب آليًا ويرفض غير القابل للاجتياز قبل أن يصل لأي إنسان.
-
----
-
-## 6. المهام والتسليم
-
-### ملف المهمة `docs/tasks/TASK-0001-<slug>.md`
-```
-# TASK-0001: نقل نموذج 0.2 إلى الهيكل المستهدف
-- الدور: Architect
-- الوحدات المسموح تعديلها: Assets/_MirageShards/** , Assets/Scripts/** (حذف بعد النقل)
-- بند GDD: 14.3، 14.4
-- يعتمد على: —
-## المطلوب
-## معايير القبول (قابلة للتحقق آليًا قدر الإمكان)
-- [ ] كل الاختبارات الحالية (8) ناجحة بدون تعديل منطقها
-- [ ] check_asmdef_deps.py ناجح
-- [ ] بناء Android ناجح وAPK يعمل على المحاكي
-## خارج النطاق
-```
-
-### تقرير التسليم (يُلصق في PR وفي `docs/reports/`)
-```
-TASK: TASK-0001     BRANCH: agent/architect/task-0001     COMMIT: <sha>
-FILES CHANGED: <قائمة>
-TESTS: EditMode 8/8 PASS (مرفق الناتج)   PlayMode n/a
-CI CHECKS: line_limit PASS · asmdef PASS · ids PASS · readme PASS
-BUILD: Android PASS (APK 42MB)   EMULATOR: PASS (لقطات مرفقة)
-OPEN ISSUES: —
-STATUS: PASS | BLOCKED | INCOMPLETE
-```
-لا يُكتب PASS إلا إذا شُغّلت كل الفحوص فعليًا.
-
-### تسمية الفروع
-`agent/<role>/task-XXXX` — مثل `agent/gameplay/task-0012`. فرع `main` محمي، والدمج عبر PR بعد نجاح CI ومراجعة مستقلة (وكيل Reviewer أو خالد).
-
----
-
-## 7. الفحوص الآلية (tools/ci)
-
-| السكربت | يفحص |
+| مقياس داخل الكود | الحد |
 |---|---|
-| `check_line_limit.py` | لا ملف `.cs` فوق 600 سطر |
-| `check_asmdef_deps.py` | التبعيات تطابق جدول القسم 3، ولا دوائر، وCore بلا UnityEngine |
-| `check_module_readme.py` | كل مجلد وحدة فيه README بالأقسام الخمسة |
-| `check_content_ids.py` | المعرّفات فريدة وصيغتها صحيحة ومراجعها موجودة |
-| `check_magic_numbers.py` | لا أرقام توازن داخل Core (تُقرأ من balance/*.json) |
-| `validate_rooms.py` (P2) | كل قالب غرفة يمر على المدقق |
-| `run_tests.ps1` | Unity batchmode: EditMode ثم PlayMode، ويخرج ملف نتائج |
+| طول الدالة | مفضّل 5–25، **صارم 40** |
+| معاملات الدالة | 4 |
+| أنواع عامة top-level لكل ملف | 1 (وحتى 3 غير عامة) |
+| حقول الصنف | 12 (DTO/Record حتى 20 بلا منطق) |
+| تبعيات Constructor | 5 |
+| دوال عامة لكل صنف | 10 |
+| عمق التداخل | 3 |
+| Cyclomatic / Cognitive Complexity | 10 / 15 |
+| واجهات ينفذها الصنف | 3 |
 
-تعمل كلها محليًا على جهاز Suknana، وفي GitHub Actions للفحوص التي لا تحتاج Unity. اختبارات Unity في CI تحتاج ترخيص Unity كسر (secret) يضيفه خالد بنفسه لاحقًا.
+**لا سقف لعدد الملفات.** العدد نتيجة طبيعية للحدود أعلاه (قد يصل 300–500 ملف). لا يُقسم كود بطريقة مصطنعة للالتفاف على الحدود.
 
 ---
 
-## 8. خطة الانتقال من 0.2
+## 2. التنظيم: Feature-first داخل طبقات
 
-1. **TASK-0001** (Architect): إنشاء المجلدات والـasmdefs ونقل كود 0.2 بلا تغيير سلوك.
-2. **TASK-0002** (Tools): سكربتات `tools/ci` الأساسية + GitHub Actions.
-3. **TASK-0003** (Content): نقل أرقام `DashTuning` إلى `balance/combat.json` + مستورد.
-4. **TASK-0004** (Gameplay): فصل `PlayerMotor` و`SweptCollision` عن `HeroController`.
-5. **TASK-0005** (Gameplay + UI): إعدادات إحساس متباينة جدًا لنسخة 0.3 (ملاحظة خالد: «ما فرقت»).
-بعدها تبدأ مهام P1 (ثلاث غرف) حسب GDD 15.8.
+```
+Assets/_MirageShards/
+  Runtime/
+    Foundation/            ← أدوات C# نقية (RNG حتمي، Vec2، Ids، Buffers)
+    Contracts/             ← واجهات وأحداث وأشكال بيانات مشتركة فقط
+    Features/
+      Movement/  { Core/ Unity/ Tests/ README.md }
+      Combat/    { Core/ Unity/ Tests/ README.md }
+      Skills/ Enemies/ Bosses/ Rooms/ Runs/ Progression/ Economy/  (نفس الشكل)
+    Content/               ← تحميل التعريفات (Catalog)
+    Gameplay.Unity/        ← ربط الميزات بعالم Unity
+    Presentation/          ← Animation, Camera, VFX, Audio, Haptics
+    UI/                    ← Screens (UXML+USS+Controller), HUD, Localization
+    Infrastructure/        ← Save, Analytics, Ads, Purchases, Platform
+    Composition/           ← GameCompositionRoot (النقطة الوحيدة للإنشاء والربط)
+  Editor/                  ← Importers, Validators, Generators, BuildTools
+  Generated/               ← مخرجات المولدات فقط (لا تعديل يدوي)
+  Content/Data/            ← JSON مصدر الحقيقة للمحتوى
+  Scenes/                  ← Bootstrap, MainMenu, Gameplay (ثلاثة فقط)
+```
+
+ملكية الوكيل تكون على **مجلد ميزة أو مهمة داخله**، لا على طبقة كاملة.
+
+---
+
+## 3. الوحدات (21 asmdef) ورسم التبعيات
+
+A → B تعني A تعتمد على B. لا مرجع غير مذكور هنا إلا بـ ADR.
+
+| # | Assembly | يعتمد على | Unity؟ |
+|---|---|---|---|
+| 1 | Mirage.Foundation | — | لا |
+| 2 | Mirage.Contracts | Foundation | لا |
+| 3 | Mirage.Movement | Contracts | لا |
+| 4 | Mirage.Combat | Contracts, Movement | لا |
+| 5 | Mirage.Skills | Contracts, Combat | لا |
+| 6 | Mirage.Enemies | Contracts, Combat | لا |
+| 7 | Mirage.Bosses | Contracts, Combat | لا |
+| 8 | Mirage.Rooms | Contracts | لا |
+| 9 | Mirage.Economy | Contracts | لا |
+| 10 | Mirage.Progression | Contracts, Economy | لا |
+| 11 | Mirage.Runs | Contracts (+ حتى 5 ميزات، **Orchestrator بحد 6**، ويفضّل واجهات Contracts) | لا |
+| 12 | Mirage.Content | Contracts | لا (المستوردات في Editor) |
+| 13 | Mirage.Gameplay.Unity | الميزات + Content + Contracts | نعم |
+| 14 | Mirage.Presentation | Contracts | نعم |
+| 15 | Mirage.UI | Contracts | نعم |
+| 16 | Mirage.Infrastructure | Contracts, Economy | نعم |
+| 17 | Mirage.Composition | الكل (مستثنى) | نعم |
+| 18 | Mirage.Editor | الكل (Editor فقط) | نعم |
+| 19–21 | Mirage.Tests.Core / PlayMode / Editor | الوحدة المختبرة | حسب النوع |
+
+- حد المراجع الداخلية المباشرة (غير Foundation وContracts): **4** للوحدات المنطقية، **6** لـRuns وPresentation وUI وInfrastructure، **10** لـGameplay.Unity لأنه طبقة الربط لكل الميزات، وComposition وEditor مستثنيان.
+- الوحدات المنطقية (1–12) تفعّل `noEngineReferences`.
+- **عكس التبعية:** Combat لا يعرف Skills. Combat يعرّف `IHitModifier` في Contracts، وSkills تنفذها، والربط في Composition Root.
+- Rooms وBosses لا يعتمدان على Enemies؛ الربط الفعلي في Gameplay.Unity.
+- Contracts لا تحتوي أي مرجع لوحدة أعلى منها.
+
+---
+
+## 4. الربط (Wiring)
+
+- **Composition Root يدوي** + Constructor Injection. لا VContainer في البداية.
+- ترتيب الإنشاء: الإعدادات والعقود ← الحفظ والمحفظة ← خدمات المحاكاة ← مدير الجولة ← العرض ← ربط UI ← بدء الجلسة.
+- MonoBehaviours تأخذ مراجعها عبر `Initialize(...)`؛ لا بحث في `Awake()`.
+- **ممنوع في Runtime:** Service Locator، Singletons عامة (`X.Instance`)، `FindObjectOfType`، `Resources.FindObjectsOfTypeAll`، الحقول الساكنة التي تحمل حالة.
+- **النطاقات (Scopes):** Application ← Profile ← Run ← Room ← Entity. لا يحتفظ كائن بمرجع لنطاق انتهى.
+- تعديلات Composition Root **تُسلسل** ولا تُنفذ بالتوازي.
+
+### الأحداث
+- **Direct Calls** لكل ما يحتاج نتيجة أو يؤثر في القتال (مثل `CombatResolver.ApplyHit`). استعادة شحنة القتل تتم داخل تدفق القتال المحدد، لا عبر مستمع لحدث.
+- **Typed Events** للإشعار بما حدث فعلًا: `readonly struct`، متزامنة، ترتيب مستمعين صريح، بلا تخصيص ذاكرة، بلا Reflection، ≤ 5 مستمعين لكل حدث محاكاة، ≤ 30 نوع حدث محاكاة، لا إعادة نشر متزامنة، إلغاء الاشتراك إلزامي بنهاية النطاق.
+- **جدول ملكية الأحداث** (`docs/contracts/EVENT_OWNERSHIP.md`): لكل حدث ناشر واحد ومستهلكون معلنون.
+
+---
+
+## 5. المحتوى بلا ملفات مركزية
+
+- **JSON مصدر الحقيقة**: `Content/Data/{Enemies,Skills,Bosses,Towers,Rooms,Balance,Economy}/`، اسم الملف `<ID>_<snake_case>.json` (مثل `E01_sword_qarin.json`).
+- **JSON Schema إلزامي** لكل نوع، بلا `additionalProperties`، مع Min/Max، ثم تحقق دلالي (المراجع، قابلية الغرفة).
+- **ContentCatalogGenerator (Editor):** يقرأ JSON، يتحقق، يرتب بالمعرّف، ويولّد Catalog حتميًا. التشغيل مرتين = صفر اختلاف في Git. الـCatalog ليس مصدر حقيقة ويُعاد توليده.
+- **ممنوع في Runtime:** اكتشاف المحتوى بـReflection أو `Type.GetType` أو `Activator.CreateInstance`.
+- **السلوكيات Modules:** Approach، RangedAttack، Shield، Summon، Teleport، Flying، Charge، Repair… العدو تركيبة سلوكيات بالبيانات. سلوك جديد = وحدة جديدة باختبارات + تسجيلها في Manifest الميزة (يولّده المولد).
+- **الزعماء:** BossDefinition ← PhaseDefinitions ← AttackPatterns ← Behavior Modules. لا صنف ضخم لكل زعيم.
+- **الإصدارات منفصلة:** schema_version، content_version، balance_version، generator_version، save_schema_version، وكلها في `content-manifest.json` مع بصمات الملفات.
+- الترحيل أحادي الاتجاه (v1→v2) بملف Migration وعينات قبل/بعد واختبار.
+
+---
+
+## 6. ملفات Unity (المشاهد والـPrefabs)
+
+| النوع | الإنشاء | التعديل المتزامن |
+|---|---|---|
+| JSON الغرف | نصي | ملفات مختلفة مسموحة |
+| ScriptableObjects المولدة | Importer | ممنوع يدويًا |
+| Prefabs الأعداء المتكررة | قالب أساس + توليد | حسب الملكية |
+| Prefabs فنية مميزة | Unity Editor مع توثيق | قفل لكل أصل |
+| المشاهد الثلاثة | في المستودع | مالك واحد (Architect) |
+| مصادر Blender | ملفات مستقلة | قفل لكل أصل |
+
+- Gameplay.unity شبه ثابت: GameRoot، CameraRig، UI Root، Lighting، RoomMountPoint، PresentationRoot. الغرف تُبنى من بياناتها، ولا يفتح وكيل المحتوى المشهد.
+- Git: Force Text، Visible Meta، UnityYAMLMerge، LFS للثنائيات، `.meta` دائمًا مع أصلها، لا تعديل يدوي لـYAML مولّد.
+- التوليد حتمي: معرف ثابت، GUID محفوظ، ترتيب مستقر، بلا تواريخ أو عشوائية.
+
+---
+
+## 7. الأداء داخل البنية (120Hz)
+
+- محاكاة 120Hz، ≤ 1.5ms CPU للخطوة، ≤ 3ms لكل إطار عند 60 FPS، **0B GC** في الخطوة المستقرة والاندفاع والضربة والأحداث.
+- سعات أولية: 128 حدث قتال/خطوة، 512 لطابور الغرفة، عمق آثار ثانوية 4. تجاوز السعة في الاختبار = خطأ حرج وفشل (لا حذف صامت لحدث ضرر أو موت).
+- ممنوع في Hot Path: LINQ، Reflection، `GetComponent` المتكرر، دمج النصوص، Logging لكل إطار، Boxing، `new List` لكل تحديث، Closures، async. `foreach` مسموح بعد التحقق.
+- AI عالي المستوى 10–20Hz، بحث الأهداف 5–10Hz، الحركة والتصادم ومؤقتات القتال 120Hz.
+
+---
+
+## 8. التسمية والأسلوب
+
+Namespaces `Mirage.<Feature>.<Area>`، أصناف/دوال/خصائص PascalCase، حقول خاصة `_camelCase`، واجهات `I...`، اختبارات `Scenario_ExpectedResult`، ملفات مولدة `*.g.cs`، ملف C# = اسم نوعه. ممنوع `Common.cs` و`Misc.cs` و`GlobalConstants.cs` وأسماء Helper/Utility العامة. file-scoped namespaces، `sealed` و`readonly` افتراضيًا، لا `catch {}` فارغ، لا `async void`، لا `#pragma warning disable` بلا سبب ورقم مهمة. صفر تحذيرات **جديدة** (Baseline محفوظ).
+
+---
+
+## 9. CI والحوكمة
+
+| المرحلة | الفحوص | الهدف الزمني |
+|---|---|---|
+| Fast Checks | الأسطر، الدوال، التعقيد، Schema، المعرفات، التبعيات، README، ملفات مولدة غير معدلة | 2 د |
+| Compile | ترجمة Assemblies | 5 د |
+| EditMode | منطق | 5 د |
+| PlayMode Smoke | دورة غرفة | 10 د |
+| Content Validation | كل المحتوى + قابلية الغرف | 5 د |
+| Android Build | بناء تجريبي | ≤ 30 د |
+
+- فحص الدوال والتعقيد بأداة **.NET + Microsoft.CodeAnalysis** خارج Unity (`tools/analyzer/`).
+- **المراجعة المتقاطعة:** Claude ينفذ ← Codex يراجع، والعكس. أي P0/P1 تمنع الدمج، وأي commit بعد المراجعة يعيد التحقق. **خالد وحده يعتمد الدمج** بعد تقرير PASS موثق.
+- **حماية main:** Actions والـhooks فحص لاحق لا حماية. المطلوب: Branch Protection (يحتاج GitHub Pro لمستودع خاص)، أو منع صلاحية الكتابة المباشرة على main عن الوكلاء (قرار مفتوح لخالد).
+- 3 مهام تنفيذية متوازية كحد أولي + مراجع. لا يتشارك وكيلان ملفًا، ولا يغيّر PRان متوازيان عقدًا واحدًا. العقود تُراجع قبل الميزات المعتمدة عليها.
+- ملف المهمة يحدد: بند GDD، السبب، المسموح والمحظور، العقود، معايير القبول، الاختبارات، التحقق المرئي، والتراجع.
+- **الوكيل لا يمنح نفسه PASS النهائي.** تقرير التسليم: Task، Scope، Commit SHA، الملفات، الاختبارات الجديدة، النتائج الحقيقية، البناء، المتبقي، المراجع، الحالة.
+- إصدارات الأدوات مثبتة (Unity، الحزم، .NET، Python، Schema Validator، Blender، Analyzers، Actions بـSHA). لا يرفع وكيل إصدار أداة في مهمة محتوى.
+- أسرار البناء ومفاتيح التوقيع خارج المستودع ولا يصلها وكيل.
+
+---
+
+## 10. قبل أول سطر كود: العقود الأربعة
+
+| ADR | الوثيقة | المحتوى |
+|---|---|---|
+| ADR-0001 | `docs/contracts/SIMULATION_CONTRACT.md` | ترتيب تحديث الأنظمة، مصدر الزمن، الخطوات، Hit-stop، هبوط FPS، دقة التصادم، ترتيب الضرر والمهارات، Replay |
+| ADR-0002 | `docs/contracts/STATE_OWNERSHIP.md` | مالك واحد لكل حالة قابلة للتغير، وأنواع المعرّفات (content_id، entity_id، run_id، room_instance_id، dash_id، event_id، transaction_id) |
+| ADR-0003 | `docs/contracts/CONTENT_CONTRACT.md` | Schemas، المعرّفات، المولد، الإصدارات، الترحيل |
+| ADR-0004 | `docs/contracts/EVENT_OWNERSHIP.md` | كل حدث: الناشر الوحيد، المستهلكون، البيانات، الترتيب |
+
+Claude يكتب المسودات، وسول يراجعها مقابل GDD، وخالد يعتمد. **لا تبدأ TASK-0001 قبل اعتماد الأربعة.**
+
+## 11. ترتيب التأسيس
+
+1. العقود الأربعة (ADR-0001..0004).
+2. **TASK-0001 Foundation:** المجلدات و21 asmdef ورسم التبعيات وComposition Root فارغ وFast Checks وDependencyGate (`docs/DEPENDENCIES.md`).
+3. **TASK-0001B:** الانتقال من Built-in إلى URP وتعطيل وحدات Unity غير المطلوبة، مع نسخة مرجعية قبل التحويل.
+4. **TASK-0002:** نقل نموذج 0.2 بلا تغيير سلوك + Golden Tests + مقارنة سلوكية آلية بنفس المدخلات بين القديم والمنقول، مع نسخة مرجعية قابلة للاسترجاع.
+5. **TASK-0003:** Balance JSON + Schema + Generated Catalog.
+6. **TASK-0004:** فصل PlayerMotor عن HeroController.
+7. **TASK-0005:** إعدادات إحساس 0.3 واختبار الهاتف.

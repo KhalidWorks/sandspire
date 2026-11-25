@@ -1,15 +1,26 @@
 """R2/R3/R9: assembly dependencies follow docs/ARCHITECTURE.md section 3."""
 import json, pathlib, sys
-ALLOWED = {
-    "Mirage.Contracts": set(),
-    "Mirage.Core": {"Mirage.Contracts"},
-    "Mirage.Content": {"Mirage.Contracts"},
-    "Mirage.Gameplay": {"Mirage.Core", "Mirage.Contracts", "Mirage.Content"},
-    "Mirage.Presentation": {"Mirage.Contracts"},
-    "Mirage.UI": {"Mirage.Contracts"},
-    "Mirage.Infrastructure": {"Mirage.Core", "Mirage.Contracts"},
+F = {"Mirage.Movement","Mirage.Combat","Mirage.Skills","Mirage.Enemies","Mirage.Bosses","Mirage.Rooms","Mirage.Economy","Mirage.Progression","Mirage.Runs"}
+ALLOWED = {  # docs/ARCHITECTURE.md section 3
+    "Mirage.Foundation": set(),
+    "Mirage.Contracts": {"Mirage.Foundation"},
+    "Mirage.Movement": {"Mirage.Foundation", "Mirage.Contracts"},
+    "Mirage.Combat": {"Mirage.Foundation", "Mirage.Contracts", "Mirage.Movement"},
+    "Mirage.Skills": {"Mirage.Foundation", "Mirage.Contracts", "Mirage.Combat"},
+    "Mirage.Enemies": {"Mirage.Foundation", "Mirage.Contracts", "Mirage.Combat"},
+    "Mirage.Bosses": {"Mirage.Foundation", "Mirage.Contracts", "Mirage.Combat"},
+    "Mirage.Rooms": {"Mirage.Foundation", "Mirage.Contracts"},
+    "Mirage.Economy": {"Mirage.Foundation", "Mirage.Contracts"},
+    "Mirage.Progression": {"Mirage.Foundation", "Mirage.Contracts", "Mirage.Economy"},
+    "Mirage.Runs": {"Mirage.Foundation", "Mirage.Contracts"} | F - {"Mirage.Runs"},  # orchestrator, max 6 (checked below)
+    "Mirage.Content": {"Mirage.Foundation", "Mirage.Contracts"},
+    "Mirage.Gameplay.Unity": {"Mirage.Foundation", "Mirage.Contracts", "Mirage.Content"} | F,
+    "Mirage.Presentation": {"Mirage.Foundation", "Mirage.Contracts"},
+    "Mirage.UI": {"Mirage.Foundation", "Mirage.Contracts"},
+    "Mirage.Infrastructure": {"Mirage.Foundation", "Mirage.Contracts", "Mirage.Economy"},
 }
-PURE = {"Mirage.Contracts", "Mirage.Core"}  # must set noEngineReferences
+MAX_REFS = {"Mirage.Runs": 6, "Mirage.Gameplay.Unity": 10, "Mirage.Presentation": 6, "Mirage.UI": 6, "Mirage.Infrastructure": 6}
+PURE = {"Mirage.Foundation", "Mirage.Contracts", "Mirage.Content"} | F  # must set noEngineReferences
 errors, graph = [], {}
 for f in pathlib.Path("Assets").rglob("*.asmdef"):
     d = json.loads(f.read_text(encoding="utf-8-sig"))
@@ -18,6 +29,9 @@ for f in pathlib.Path("Assets").rglob("*.asmdef"):
     graph[name] = refs
     if name in ALLOWED and not refs <= ALLOWED[name]:
         errors.append(f"{name} has forbidden refs: {sorted(refs - ALLOWED[name])}")
+    internal = {r for r in refs if r not in ("Mirage.Foundation", "Mirage.Contracts")}
+    if name in ALLOWED and len(internal) > MAX_REFS.get(name, 4):
+        errors.append(f"{name} has {len(internal)} internal refs (max {MAX_REFS.get(name, 4)})")
     if name in PURE and not d.get("noEngineReferences", False):
         errors.append(f"{name} must set noEngineReferences=true")
 def cyc(n, seen):

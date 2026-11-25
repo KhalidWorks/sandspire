@@ -2,7 +2,7 @@
 
 كل من يعمل على المشروع وكيل ذكاء اصطناعي، وخالد المالك والمراجع النهائي (غير مبرمج).
 
-**اقرأ بالترتيب:** هذا الملف ← `docs/ARCHITECTURE.md` (كيف نبني: الوحدات والملكية والفحوص) ← ملف مهمتك في `docs/tasks/` ← أقسام `docs/GDD-v2.0.md` المذكورة في المهمة. لا تحتاج قراءة المشروع كله.
+**اقرأ بالترتيب:** هذا الملف ← `docs/ARCHITECTURE.md` (كيف نبني: الوحدات والملكية والفحوص) ← `docs/DEPENDENCIES.md` (المكتبات المسموحة والممنوعة) ← ملف مهمتك في `docs/tasks/` ← أقسام `docs/GDD-v2.0.md` المذكورة في المهمة. لا تحتاج قراءة المشروع كله.
 
 عند التعارض: GDD يحدد ماذا نبني، وARCHITECTURE يحدد كيف.
 
@@ -10,21 +10,17 @@
 1. فصل المحاكاة عن العرض: المنطق يحسم الضربة والقتل، والأنيميشن عرض فقط (GDD 14.2).
 2. مصدر واحد للحقيقة لكل قيمة: PlayerState، DashModel، EnemyState، CombatResolver، EconomyService، RewardLedger، RunManager.
 3. المحتوى بيانات (ScriptableObjects)، لا نسخ أنظمة.
-4. لا ملف C# فوق **600 سطر** (المفضّل 150–350).
+4. حدود الأحجام في ARCHITECTURE القسم 1 (منطق ≤ 350 سطر، MonoBehaviour ≤ 250، دالة ≤ 40).
 5. لا تبعيات دائرية: Core لا يعرف UI/VFX/Audio/Save.
 6. محاكاة ثابتة 120Hz مع Interpolation. لا `UnityEngine.Random` متفرق؛ مولّد مستقل بـ Seed.
 7. كل مكافأة أو شراء عبر RewardLedger بمفتاح فريد (Idempotent).
 8. لا تغيير صامت للتوازن؛ القيم في ملفات إعدادات، وأي تغيير لقاعدة معتمدة = ADR في `docs/ADR/`.
 
-## الهيكل المستهدف (GDD 14.3–14.4)
-```
-Assets/_MirageShards/
-  Core/ (Mirage.Core)            Gameplay/ (Mirage.Gameplay)
-  Presentation/ (Mirage.Presentation)   UI/ (Mirage.UI)
-  Infrastructure/ (Mirage.Infrastructure)  Content/ (Definitions + assets)
-  Scenes/ Bootstrap, MainMenu, Gameplay   Editor/   Tests/
-```
-النموذج 0.2 الحالي في `Assets/Scripts/`؛ نقله للهيكل المستهدف مهمة مستقلة في P0 (بدون تغيير سلوك، والاختبارات تبقى خضراء).
+## الهيكل والحدود
+كل التفاصيل في `docs/ARCHITECTURE.md`: Feature-first، 21 asmdef برسم تبعيات مغلق، Composition Root يدوي، حدود الأحجام (منطق 350 سطر، MonoBehaviour 250، اختبار 400، دالة 40)، وممنوع Service Locator وSingletons.
+
+## المكتبات
+قائمة مغلقة في `docs/DEPENDENCIES.md`. لا تثبّت أي حزمة أو DLL خارجها، ولا تحدّث إصدارًا داخل مهمة لعب.
 
 ## المعرّفات الثابتة
 T01–T10، E01–E28، M01–M10، B01–B10، L/F/I/D/S01–08، SYN01–12، W01–W06، ARM00–ARM03، C01–C06، A01–A36. لا تتغير بتغيّر الاسم الظاهر.
