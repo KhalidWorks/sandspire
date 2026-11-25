@@ -1,10 +1,10 @@
-# وثيقة تصميم اللعبة — برج السراب (GDD v2.0)
+# وثيقة تصميم اللعبة — Sandspire (GDD v2.0)
 
 Nov 25, 2026 · @Khalid
 
 ## 0. ملخص اللعبة والقرارات الأساسية
 
-«برج السراب» لعبة جوال أكشن بشاشة عمودية ويد واحدة: تسحب وتفلت فيندفع البطل ويقطّع كل ما في طريقه، وتصعد أبراجًا قصيرة تتغير غرفها في كل جولة، وكل برج ينتهي بزعيم. كتبها Claude وسول (ChatGPT) بالنقاش، وتحل محل GDD v1.0. كل الأرقام مؤقتة حتى تُختبر على جوال خالد.
+«Sandspire» لعبة جوال أكشن بشاشة عمودية ويد واحدة: تسحب وتفلت فيندفع البطل ويقطّع كل ما في طريقه، وتصعد أبراجًا قصيرة تتغير غرفها في كل جولة، وكل برج ينتهي بزعيم. كتبها Claude وسول (ChatGPT) بالنقاش، وتحل محل GDD v1.0. كل الأرقام مؤقتة حتى تُختبر على جوال خالد.
 
 **الجملة اللي تبيع اللعبة:** «اندفع، قطّع، اصعد… وجولة كمان.»
 
@@ -1726,7 +1726,7 @@ t = رقم البرج (1–10)، r = رقم الغرفة (1–12)، M = مضاع
 ### 14.3 هيكل المشروع
 
 ```text
-Assets/_MirageTower/
+Assets/_Sandspire/
   Core/Runtime/        Simulation, Movement, Combat, Skills, Progression,
                        Economy, Generation, Objectives, Contracts
   Gameplay/Runtime/    Player, Enemies, Bosses, Rooms, Hazards, Interactions, RunFlow
@@ -1748,14 +1748,14 @@ Documentation/         GDD, Architecture, Contracts, ADR, Balance, QA, AssetLice
 
 | Assembly | المسؤولية | يعتمد على |
 | --- | --- | --- |
-| Mirage.Content.Contracts | عقود البيانات والمعرّفات | لا شيء تقريبًا |
-| Mirage.Core | المحاكاة والقتال والاقتصاد (C# نقي) | Contracts |
-| Mirage.Gameplay | ربط المحاكاة بعالم Unity | Core + Contracts |
-| Mirage.Presentation | أنيميشن، كاميرا، مؤثرات، صوت، اهتزاز | Contracts |
-| Mirage.UI | الشاشات وHUD والتعريب | عقود الخدمات |
-| Mirage.Infrastructure | الحفظ، التحليلات، تحميل الأصول | Core + Contracts |
-| Mirage.Composition | تهيئة وربط الأنظمة | الجميع |
-| Mirage.Tests.EditMode / PlayMode | الاختبارات | الوحدات المختبرة |
+| Sandspire.Content.Contracts | عقود البيانات والمعرّفات | لا شيء تقريبًا |
+| Sandspire.Core | المحاكاة والقتال والاقتصاد (C# نقي) | Contracts |
+| Sandspire.Gameplay | ربط المحاكاة بعالم Unity | Core + Contracts |
+| Sandspire.Presentation | أنيميشن، كاميرا، مؤثرات، صوت، اهتزاز | Contracts |
+| Sandspire.UI | الشاشات وHUD والتعريب | عقود الخدمات |
+| Sandspire.Infrastructure | الحفظ، التحليلات، تحميل الأصول | Core + Contracts |
+| Sandspire.Composition | تهيئة وربط الأنظمة | الجميع |
+| Sandspire.Tests.EditMode / PlayMode | الاختبارات | الوحدات المختبرة |
 
 تدفق الأحداث مثال: SwordHit ← CombatResolver ← EnemyDefeated ← (DashModel: استعادة شحنة · ObjectiveSystem · ScoreSystem: السلسلة · Presentation: صوت وتحطم واهتزاز). وعند نهاية الغرفة يُنشئ Economy الاستحقاق ويثبته RewardLedger.
 

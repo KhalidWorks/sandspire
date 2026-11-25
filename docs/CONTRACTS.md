@@ -72,11 +72,11 @@ Configuration values below are initial GDD values, not hard-coded constants.
   `UnityEngine.Random`, `UnityEngine.Time`, `System.Random`, `System.Threading`, `Task`, `Guid.NewGuid`, `DateTime.Now`, `DateTime.UtcNow`, `DateTime.Today`, `DateTimeOffset.Now`, `DateTimeOffset.UtcNow`,
   `System.Security.Cryptography.RandomNumberGenerator`, PLINQ (`AsParallel`), `Environment.TickCount`, `Environment.TickCount64` or `Stopwatch`. Calls to
   `GetHashCode` or `HashCode` are forbidden outside `GetHashCode` overrides. Ordered iteration is mandatory for `Dictionary` and `HashSet`: everyone uses
-  `Mirage.Foundation.Ordered.CopyKeys`, which PR-011 (Foundation utilities) builds to copy keys into a caller-owned buffer and sort in place without allocation. Until PR-011 merges, no feature PR may enumerate `Dictionary` or `HashSet` in simulation code. Once available, only its body may enumerate these collections; ban `foreach`
+  `Sandspire.Foundation.Ordered.CopyKeys`, which PR-011 (Foundation utilities) builds to copy keys into a caller-owned buffer and sort in place without allocation. Until PR-011 merges, no feature PR may enumerate `Dictionary` or `HashSet` in simulation code. Once available, only its body may enumerate these collections; ban `foreach`
   and LINQ over them and their key/value, `IDictionary` or `IEnumerable` views elsewhere. Every simulation sort must use a deterministic total, tie-free order between distinct items, including the Ordered comparers;
   tests cover this and indirect enumeration. Presentation callbacks cannot decide outcomes. Proposed Roslyn enforcement belongs in PR-005, subject to an approved PR_PLAN
-  change; it does not yet exist. Scope: Mirage.Foundation, Mirage.Contracts, Mirage.Movement, Mirage.Combat, Mirage.Skills, Mirage.Enemies, Mirage.Bosses,
-  Mirage.Rooms, Mirage.Runs, Mirage.Economy, Mirage.Progression and Mirage.Content. Simulation-facing Mirage.Gameplay.Unity adapters, including collision candidates and
+  change; it does not yet exist. Scope: Sandspire.Foundation, Sandspire.Contracts, Sandspire.Movement, Sandspire.Combat, Sandspire.Skills, Sandspire.Enemies, Sandspire.Bosses,
+  Sandspire.Rooms, Sandspire.Runs, Sandspire.Economy, Sandspire.Progression and Sandspire.Content. Simulation-facing Sandspire.Gameplay.Unity adapters, including collision candidates and
   spawning, follow the same rules and are reviewed for them. Checks reject banned symbols and collection enumeration in scope; aliased views and total ordering require
   review where not mechanically checkable. Dependency checks reject Presentation references from simulation.
 - Determinism inputs include initial state, run seed, content, balance, generator and RNG versions, the ordered input command stream including aim transitions, pause/resume and re-center commands, and admitted timing including hit-stop, pause and unscaled aim-budget timing. The
@@ -146,7 +146,7 @@ they are recorded inputs, never derived from simulation state or used to decide 
 `IUtcClock` is declared in Contracts, implemented by Infrastructure and injected by
 Composition; its UTC value is a recorded input for ledger timestamps only. Mission-day selection is deferred to its task (PR-080). Foundation implements no Contracts interface.
 
-Typed ID value types are defined in `Mirage.Foundation` (PR-010); tuple components are encoded without
+Typed ID value types are defined in `Sandspire.Foundation` (PR-010); tuple components are encoded without
 ambiguity. Compare numeric components numerically and string components ordinally.
 IDs are not reused for pooled objects. Effects and marks on a target belong to that
 target's state owner; Skills owns player skill levels and all skill runtime state, including timed buffs and skill-created area effects.
@@ -188,17 +188,17 @@ Save and economy tasks specify storage mechanics, failure handling and recovery.
 
 ## 3. Content contract
 
-- JSON is the source of truth; ScriptableObjects/catalogs are generated derivatives, never mutable run state. Under `Assets/_MirageTower/Content/Data/`, use
+- JSON is the source of truth; ScriptableObjects/catalogs are generated derivatives, never mutable run state. Under `Assets/_Sandspire/Content/Data/`, use
   `Towers/`, `Enemies/`, `Skills/`, `Bosses/`, `Rooms/`, `Balance/`, `Economy/`; add other content-type directories when needed. Each definition file is named
   `<ID>_<snake_case>.json`, e.g. `E01_sword_qarin.json`. Each definition stores its `content_id` in the `"id"` property, required by its schema. Balance/manifest files are named for their data, not given invented content IDs.
 - IDs are unique and stable: T01–T10, E01–E28, M01–M10, B01–B10, L/F/I/D/S01–08, SYN01–12, W01–W06, ARM00–ARM03, C01–C06, A01–A36.
   Proposed room template IDs follow GDD §6.6, e.g. `T01-01`; §13.3 is a save example, not a format definition. Existing CI accepts `T03-R05-07` instead, and
   AGENTS.md lists neither. Do not author templates until Khalid decides below and the ID list and CI are aligned in an approved change.
   References use IDs, never localized names; content text uses localization keys.
-- Place one JSON Schema per data type in `Assets/_MirageTower/Content/Schemas/`. Reject unknown properties (`additionalProperties: false`), invalid types, ranges,
+- Place one JSON Schema per data type in `Assets/_Sandspire/Content/Schemas/`. Reject unknown properties (`additionalProperties: false`), invalid types, ranges,
   IDs and required fields. CI validates all JSON with the approved pinned validator, then checks uniqueness, references and room reachability/solvability. Schemas and
   semantic checks evolve with the content types; no runtime schema validation.
-- Editor `ContentCatalogGenerator` validates then sorts by ID and emits deterministic catalog and behavior manifests under `Assets/_MirageTower/Generated/`. Preserve
+- Editor `ContentCatalogGenerator` validates then sorts by ID and emits deterministic catalog and behavior manifests under `Assets/_Sandspire/Generated/`. Preserve
   GUIDs, stable ordering and bytes; omit timestamps and random values. Two consecutive generations from identical inputs must produce zero Git diff. Do not hand-edit output;
   runtime discovery via reflection, `Type.GetType` or `Activator.CreateInstance` is forbidden. CI checks validation and regeneration drift when generators exist.
 - `content-manifest.json` records file fingerprints and five independent versions: `schema_version` (JSON shape), `content_version` (definitions), `balance_version`
@@ -209,7 +209,7 @@ Save and economy tasks specify storage mechanics, failure handling and recovery.
 
 ## 4. Events
 
-Event interfaces, payloads and the Unity-free TypedEventBus live in Mirage.Contracts; the bus is the PR-013 exception to Architecture §2. Composition creates
+Event interfaces, payloads and the Unity-free TypedEventBus live in Sandspire.Contracts; the bus is the PR-013 exception to Architecture §2. Composition creates
 one app-lifetime instance and passes it to Runs and out-of-run systems including
 Economy and Infrastructure. Calls requiring a result or changing combat state are
 direct calls through Contracts interfaces wired by Composition. Typed events only
@@ -250,5 +250,5 @@ durable success. Failure returns to the caller as a typed result outside the ste
 6. هل توافق على إضافة فحص الحتمية المذكور أعلاه إلى PR-005، بما يشمل Content، ومراجعة محولات Gameplay.Unity المتصلة بالمحاكاة، وتحديث PR_PLAN بتغيير معتمد؟ الفحص غير موجود بعد؛ عند الرفض تُلزم قائمة تحقق للمراجع بقواعد الحتمية حتى اعتماد فحص بديل. (توصية: موافقة)
 7. هل توافق على إضافة PR صغير من P0 بعنوان Runs: minimal SimulationHost إلى PR_PLAN بعد PR-012 وPR-013 وقبل PR-020 لامتلاك الساعة وتيارات العشوائية وتنفيذ IHitStopRequester وIEntityIdAllocator، وتنفيذ ترتيب الخطوة وتغذية الساعة وواجهة أوامر المحاكاة وجزء حالة الإيقاف من RunManager، ثم استكمال RunManager في PR-048؟ عند الرفض تتقدم أول PR لـRuns على PR-020 وتتولى مهام SimulationHost، بما فيها الساعة وتيارات العشوائية وIHitStopRequester وIEntityIdAllocator. (توصية: موافقة)
 
-8. هل تؤكد أن PR-011 (Foundation utilities) يملك تنفيذ `Mirage.Foundation.Ordered.CopyKeys` وتحديث PR_PLAN بذلك؟ (توصية: موافقة)
+8. هل تؤكد أن PR-011 (Foundation utilities) يملك تنفيذ `Sandspire.Foundation.Ordered.CopyKeys` وتحديث PR_PLAN بذلك؟ (توصية: موافقة)
 

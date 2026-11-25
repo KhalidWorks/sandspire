@@ -77,7 +77,7 @@ public class Metrics : MonoBehaviour
         var h = HeroController.Instance;
         var t = h ? h.Model.T : null;
         var sb = new StringBuilder();
-        sb.AppendLine($"Mirage Shards U {Application.version}  |  {SystemInfo.deviceModel}");
+        sb.AppendLine($"Sandspire {Application.version}  |  {SystemInfo.deviceModel}");
         sb.AppendLine($"Screen {Screen.currentResolution.refreshRateRatio.value:0}Hz  target {Application.targetFrameRate}fps  quality {QualitySettings.names[QualitySettings.GetQualityLevel()]}");
         if (t != null) sb.AppendLine($"Mode {(t.unlimited ? "unlimited" : t.maxCharges + " charges")}  speed {t.dashSpeed}  gravity {t.gravity}  hitstop {t.hitStop * 1000:0}ms");
         sb.AppendLine($"Session {Time.realtimeSinceStartup - sessionStart:0}s  fps now {CurrentFps:0}");
@@ -94,7 +94,7 @@ public class Metrics : MonoBehaviour
     public string SaveReport()
     {
         string r = Report();
-        Debug.Log("MIRAGE REPORT\n" + r);
+        Debug.Log("SANDSPIRE REPORT\n" + r);
         try
         {
             string path = Path.Combine(Application.persistentDataPath, $"report-{System.DateTime.Now:yyyyMMdd-HHmmss}.txt");

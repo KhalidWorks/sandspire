@@ -34,3 +34,5 @@ Thumbs.db
 *.keystore
 *.jks
 .env
+
+review*.out

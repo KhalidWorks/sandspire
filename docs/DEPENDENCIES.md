@@ -1,4 +1,4 @@
-# المكتبات والحزم المعتمدة (ADR-0005) — برج السراب
+# المكتبات والحزم المعتمدة (ADR-0005) — Sandspire
 
 قائمة مغلقة (Allowlist) اتفق عليها Claude وسول. **أي مكتبة أو حزمة أو DLL أو Native Plugin خارج هذه القائمة ممنوعة** وتحتاج ADR جديدًا وموافقة خالد. وجود مكتبة في خارطة الطريق لا يعطي أي وكيل حق تثبيتها قبل مرحلتها.
 
@@ -44,7 +44,7 @@
 
 | الأداة | الحالة | الإصدار | الاستخدام |
 |---|---|---|---|
-| Unity Test Framework | Allowed Now | Core Package مع 6000.6.10f1 | Mirage.Tests.* |
+| Unity Test Framework | Allowed Now | Core Package مع 6000.6.10f1 | Sandspire.Tests.* |
 | Performance Testing API | Allowed Now | Core Package | اختبارات الأداء |
 | Unity Profiler + FrameTimingManager | Allowed Now | مدمج | القياس (Metrics Adapter) |
 | Code Coverage | Approved for P1 | com.unity.testtools.codecoverage، يُقفل | CI |

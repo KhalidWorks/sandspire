@@ -1,6 +1,6 @@
 {
-    "name": "Mirage.Core",
-    "rootNamespace": "Mirage.Core",
+    "name": "Sandspire.Core",
+    "rootNamespace": "Sandspire.Core",
     "references": [],
     "includePlatforms": [],
     "excludePlatforms": [],
