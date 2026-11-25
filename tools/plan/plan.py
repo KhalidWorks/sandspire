@@ -197,7 +197,8 @@ pr(D,"UI","الإعدادات (1)","UI",250,80,"UITK, LOC","")
 pr(D,"UI","الإعدادات (2) + المعايرة","UI",250,80,"UITK, LOC","")
 pr(D,"UI","شاشات الإنجازات والمهام","UI",300,100,"UITK, LOC","")
 pr(D,"Infrastructure","SettingsSave","Infrastructure",150,100,"NJ","")
-pr(D,"Infrastructure","مزود تخزين اقتصادي متسق (ADR + IL2CPP Android/iOS + Commit/Rollback)","Infrastructure",350,350,"C#, NJ")
+pr(D,"Infrastructure","مزود تخزين اقتصادي متسق (1): ADR + المزود خلف ISaveRepository","Infrastructure",200,180,"C#, NJ")
+pr(D,"Infrastructure","مزود تخزين اقتصادي متسق (2): Commit/Rollback + IL2CPP Android/iOS","Infrastructure",150,170,"C#, NJ")
 pr(D,"QA","اختبارات الحفظ والاستكمال على Android وiOS","QA",0,350,"UTF")
 # ---------- P4-P6: towers 2..10 ----------
 enemy_beh = {2:"الارتداد الرملي والحفر",3:"الاستدعاء والتقييد بالخيوط",4:"الانفجار والقذف الناري",5:"الطيران والانقضاض",6:"الهجوم المضاد والصعق",7:"النسخ الوهمية والانتقال",8:"الأبراج والإصلاح",9:"الدوامات والتيارات",10:"الحماية البلورية والاستدعاء المتقدم"}
@@ -288,3 +289,48 @@ if __name__=="__main__":
         print(k, v, v[1]+v[2]); s=[a+b for a,b in zip(s,v)]
     print("TOTAL PRs",s[0],"code",s[1],"tests",s[2],"all",s[1]+s[2])
     big=[p for p in P if p["code"]+p["test"]>800]; print("PRs >800:",len(big))
+
+# ---------- Writers & merge (v3, Khalid 2026-11-25) ----------
+# Writers: Luna 6 = most work; Terra 6.2 = medium complexity; Sol 6.2 = very complex. Reviewer: Claude Sonnet 5.5 for all.
+SOL_KEYS = ("FixedStepClock","ناقل الأحداث","SweptCollision","CombatResolver","Wallet","Ledger","SaveRepository","ترحيلات الحفظ",
+            "RunSnapshot","تخزين اقتصادي","RoomValidator الديناميكي","RoomGenerator","ContentCatalogGenerator","DependencyGate",
+            "إزالة الإعلانات","سياسة الإعلانات","عقد نقاط استكمال","المجلدات و21","DeterministicRng","نقل نموذج 0.2")
+TERRA_MODULES = ("Movement","Combat","Runs","Economy","Progression","Infrastructure","Foundation","Contracts","CI","Unity","Gameplay.Unity")
+TERRA_KEYS = ("إطار","SkillDraft","SkillCatalog","التركيبات","RoomValidator","ContentJsonLoader","مدقق المحتوى","BossStateMachine",
+              "مكتبة أنماط","Schemas","UIFlowController","Localization","AnimatorBridge","Addressables","IAP","LevelPlay","Firebase",
+              "محاكاة الاقتصاد","حقن أعطال","الاستحقاقات","انتقالات الغرف","نموذج الغرفة","المفترقات","الصعود","التحدي اليومي",
+              "سلوكيات جديدة","الزعيم","M01","B01","آلية البيئة","إطار الأخطار","سلوك ")
+SENSITIVE_KEYS = SOL_KEYS + ("IAP","Contracts","الاستحقاقات","حفظ","SettingsSave","UnityCollisionWorld")
+def writer_for(p):
+    if p["module"]=="Docs": return "Claude"
+    if any(k in p["title"] for k in SOL_KEYS): return "Sol 6.2"
+    if p["module"] in TERRA_MODULES or any(k in p["title"] for k in TERRA_KEYS): return "Terra 6.2"
+    return "Luna 6"
+def cap_for(p):
+    m=p["module"]
+    if any(k in p["title"] for k in SENSITIVE_KEYS) or m=="Contracts": return 600
+    if m=="Docs": return 400
+    if m=="Foundation": return 800
+    if m in ("Content","Art"): return 2500
+    if m in ("UI","Presentation"): return 1000
+    if m in ("Editor","CI","Tools","QA"): return 800
+    return 1000
+def merge(plist):
+    for i,p in enumerate(plist): p["owner"]=writer_for(p); p["cap"]=cap_for(p); p["i"]=i
+    out=[]; open_={}
+    for p in plist:
+        sens = p["cap"]==600
+        mod = "Tooling" if p["module"] in ("QA","Tools","CI") else p["module"]
+        key=(p["phase"],mod,p["owner"],p["cap"])
+        g=open_.get(key)
+        n=p["code"]+p["test"]
+        if g and not sens and g["code"]+g["test"]+n<=g["cap"]:
+            g["parts"].append(p["title"]); g["code"]+=p["code"]; g["test"]+=p["test"]
+            for l in [x.strip() for x in p["libs"].split(",")]:
+                if l and l not in g["libs"].split(", "): g["libs"]+=", "+l
+        else:
+            g=dict(p); g["parts"]=[p["title"]]; out.append(g)
+            if not sens: open_[key]=g
+    for g in out: g["title"]="؛ ".join(g["parts"])
+    plist[:]=out
+merge(P)
