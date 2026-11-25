@@ -13,7 +13,7 @@ public static class BuildScript
         BuildAndroid();
     }
 
-    [MenuItem("Mirage/Build Android APK")]
+    [MenuItem("Sandspire/Build Android APK")]
     public static void BuildAndroid()
     {
         UseExternalAndroidTools();
@@ -22,7 +22,7 @@ public static class BuildScript
         var opts = new BuildPlayerOptions
         {
             scenes = new[] { "Assets/Scenes/Ascent.unity" },
-            locationPathName = "Builds/MirageU.apk",
+            locationPathName = "Builds/Sandspire.apk",
             target = BuildTarget.Android,
             options = BuildOptions.None,
         };

@@ -44,7 +44,7 @@
 
 | الأداة | الحالة | الإصدار | الاستخدام |
 |---|---|---|---|
-| Unity Test Framework | Allowed Now | Core Package مع 6000.6.10f1 | Mirage.Tests.* |
+| Unity Test Framework | Allowed Now | Core Package مع 6000.6.10f1 | Sandspire.Tests.* |
 | Performance Testing API | Allowed Now | Core Package | اختبارات الأداء |
 | Unity Profiler + FrameTimingManager | Allowed Now | مدمج | القياس (Metrics Adapter) |
 | Code Coverage | Approved for P1 | com.unity.testtools.codecoverage، يُقفل | CI |

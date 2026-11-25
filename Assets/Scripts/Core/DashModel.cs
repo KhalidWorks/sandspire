@@ -1,7 +1,7 @@
 using System;
 using UnityEngine;
 
-namespace Mirage.Core
+namespace Sandspire.Core
 {
     /// <summary>All tunable numbers for the dash feel. Lives inside the DashSettings asset.</summary>
     [Serializable]

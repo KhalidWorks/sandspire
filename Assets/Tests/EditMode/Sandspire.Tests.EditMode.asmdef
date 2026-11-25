@@ -1,8 +1,8 @@
 {
-    "name": "Mirage.Tests.EditMode",
+    "name": "Sandspire.Tests.EditMode",
     "rootNamespace": "",
     "references": [
-        "Mirage.Core",
+        "Sandspire.Core",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],

@@ -41,7 +41,7 @@
 ## 2. التنظيم: Feature-first داخل طبقات
 
 ```
-Assets/_MirageTower/
+Assets/_Sandspire/
   Runtime/
     Foundation/            ← أدوات C# نقية (RNG حتمي، Vec2، Ids، Buffers)
     Contracts/             ← واجهات وأحداث وأشكال بيانات مشتركة؛ استثناء معتمد في الخطة: TypedEventBus النقي في PR-013
@@ -71,25 +71,25 @@ A → B تعني A تعتمد على B. لا مرجع غير مذكور هنا �
 
 | # | Assembly | يعتمد على | Unity؟ |
 |---|---|---|---|
-| 1 | Mirage.Foundation | — | لا |
-| 2 | Mirage.Contracts | Foundation | لا |
-| 3 | Mirage.Movement | Foundation, Contracts | لا |
-| 4 | Mirage.Combat | Foundation, Contracts, Movement | لا |
-| 5 | Mirage.Skills | Foundation, Contracts, Combat | لا |
-| 6 | Mirage.Enemies | Foundation, Contracts, Combat | لا |
-| 7 | Mirage.Bosses | Foundation, Contracts, Combat | لا |
-| 8 | Mirage.Rooms | Foundation, Contracts | لا |
-| 9 | Mirage.Economy | Foundation, Contracts | لا |
-| 10 | Mirage.Progression | Foundation, Contracts, Economy | لا |
-| 11 | Mirage.Runs | Foundation, Contracts (+ حتى 5 ميزات، **Orchestrator بحد 6**، ويفضّل واجهات Contracts) | لا |
-| 12 | Mirage.Content | Foundation, Contracts | لا (المستوردات في Editor) |
-| 13 | Mirage.Gameplay.Unity | Foundation + الميزات + Content + Contracts | نعم |
-| 14 | Mirage.Presentation | Foundation, Contracts | نعم |
-| 15 | Mirage.UI | Foundation, Contracts | نعم |
-| 16 | Mirage.Infrastructure | Foundation, Contracts, Economy | نعم |
-| 17 | Mirage.Composition | Foundation + الكل (مستثنى) | نعم |
-| 18 | Mirage.Editor | Foundation + الكل (Editor فقط) | نعم |
-| 19–21 | Mirage.Tests.Core / PlayMode / Editor | Foundation + الوحدة المختبرة | حسب النوع |
+| 1 | Sandspire.Foundation | — | لا |
+| 2 | Sandspire.Contracts | Foundation | لا |
+| 3 | Sandspire.Movement | Foundation, Contracts | لا |
+| 4 | Sandspire.Combat | Foundation, Contracts, Movement | لا |
+| 5 | Sandspire.Skills | Foundation, Contracts, Combat | لا |
+| 6 | Sandspire.Enemies | Foundation, Contracts, Combat | لا |
+| 7 | Sandspire.Bosses | Foundation, Contracts, Combat | لا |
+| 8 | Sandspire.Rooms | Foundation, Contracts | لا |
+| 9 | Sandspire.Economy | Foundation, Contracts | لا |
+| 10 | Sandspire.Progression | Foundation, Contracts, Economy | لا |
+| 11 | Sandspire.Runs | Foundation, Contracts (+ حتى 5 ميزات، **Orchestrator بحد 6**، ويفضّل واجهات Contracts) | لا |
+| 12 | Sandspire.Content | Foundation, Contracts | لا (المستوردات في Editor) |
+| 13 | Sandspire.Gameplay.Unity | Foundation + الميزات + Content + Contracts | نعم |
+| 14 | Sandspire.Presentation | Foundation, Contracts | نعم |
+| 15 | Sandspire.UI | Foundation, Contracts | نعم |
+| 16 | Sandspire.Infrastructure | Foundation, Contracts, Economy | نعم |
+| 17 | Sandspire.Composition | Foundation + الكل (مستثنى) | نعم |
+| 18 | Sandspire.Editor | Foundation + الكل (Editor فقط) | نعم |
+| 19–21 | Sandspire.Tests.Core / PlayMode / Editor | Foundation + الوحدة المختبرة | حسب النوع |
 
 - وفق ADR-0001، يجوز لكل assembly الاعتماد على Foundation؛ اعتُمد من خالد 2026-11-26.
 - حد المراجع الداخلية المباشرة (غير Foundation وContracts): **4** للوحدات المنطقية، **6** لـRuns وPresentation وUI وInfrastructure، **10** لـGameplay.Unity لأنه طبقة الربط لكل الميزات، وComposition وEditor مستثنيان.
@@ -157,7 +157,7 @@ A → B تعني A تعتمد على B. لا مرجع غير مذكور هنا �
 
 ## 8. التسمية والأسلوب
 
-Namespaces `Mirage.<Feature>.<Area>`، أصناف/دوال/خصائص PascalCase، حقول خاصة `_camelCase`، واجهات `I...`، اختبارات `Scenario_ExpectedResult`، ملفات مولدة `*.g.cs`، ملف C# = اسم نوعه. ممنوع `Common.cs` و`Misc.cs` و`GlobalConstants.cs` وأسماء Helper/Utility العامة. file-scoped namespaces، `sealed` و`readonly` افتراضيًا، لا `catch {}` فارغ، لا `async void`، لا `#pragma warning disable` بلا سبب ورقم مهمة. صفر تحذيرات **جديدة** (Baseline محفوظ).
+Namespaces `Sandspire.<Feature>.<Area>`، أصناف/دوال/خصائص PascalCase، حقول خاصة `_camelCase`، واجهات `I...`، اختبارات `Scenario_ExpectedResult`، ملفات مولدة `*.g.cs`، ملف C# = اسم نوعه. ممنوع `Common.cs` و`Misc.cs` و`GlobalConstants.cs` وأسماء Helper/Utility العامة. file-scoped namespaces، `sealed` و`readonly` افتراضيًا، لا `catch {}` فارغ، لا `async void`، لا `#pragma warning disable` بلا سبب ورقم مهمة. صفر تحذيرات **جديدة** (Baseline محفوظ).
 
 ---
 

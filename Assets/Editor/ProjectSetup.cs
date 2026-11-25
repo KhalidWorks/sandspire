@@ -13,7 +13,7 @@ public static class ProjectSetup
     const string ScenePath = "Assets/Scenes/Ascent.unity";
     const string SettingsPath = "Assets/Settings/DashSettings.asset";
 
-    [MenuItem("Mirage/Setup Hero Import")]
+    [MenuItem("Sandspire/Setup Hero Import")]
     public static void SetupHeroImport()
     {
         var imp = AssetImporter.GetAtPath(HeroGlb);
@@ -38,7 +38,7 @@ public static class ProjectSetup
         }
     }
 
-    [MenuItem("Mirage/Build Ascent Room")]
+    [MenuItem("Sandspire/Build Ascent Room")]
     public static void BuildAll()
     {
         SetupHeroImport();
@@ -52,7 +52,7 @@ public static class ProjectSetup
             AssetDatabase.CreateAsset(settings, SettingsPath);
         }
         // the generator owns the defaults for now; feel tests are switched in-game (Settings panel)
-        settings.tuning = new Mirage.Core.DashTuning();
+        settings.tuning = new Sandspire.Core.DashTuning();
         EditorUtility.SetDirty(settings);
 
         var stone = Mat("Stone", new Color(0.23f, 0.2f, 0.27f));
@@ -175,8 +175,8 @@ public static class ProjectSetup
     public static void ConfigurePlayer()
     {
         PlayerSettings.companyName = "Khalid";
-        PlayerSettings.productName = "Mirage Shards U";
-        PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.khalid.mirageshards.unity");
+        PlayerSettings.productName = "Sandspire";
+        PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.khalid.sandspire");
         PlayerSettings.bundleVersion = "0.2.0";
         PlayerSettings.Android.bundleVersionCode = 2;
         PlayerSettings.enableFrameTimingStats = true;

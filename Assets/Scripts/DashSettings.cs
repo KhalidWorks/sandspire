@@ -1,8 +1,8 @@
-using Mirage.Core;
+using Sandspire.Core;
 using UnityEngine;
 
 /// <summary>Single settings file for every tunable number. Edit Assets/Settings/DashSettings.asset.</summary>
-[CreateAssetMenu(menuName = "Mirage/Dash Settings")]
+[CreateAssetMenu(menuName = "Sandspire/Dash Settings")]
 public class DashSettings : ScriptableObject
 {
     public DashTuning tuning = new DashTuning();

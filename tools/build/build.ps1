@@ -13,5 +13,5 @@ Remove-Item C:\Users\Ghala\mu-build.log -ErrorAction SilentlyContinue
 $p=Start-Process -FilePath $U -ArgumentList '-batchmode','-projectPath',$P,'-buildTarget','Android','-executeMethod','BuildScript.SetupAndBuild','-logFile','C:\Users\Ghala\mu-build.log' -PassThru
 $p.WaitForExit()
 Select-String C:\Users\Ghala\mu-build.log -Pattern 'MIRAGE|error CS' | Select -Last 12 | % Line
-if ((Select-String C:\Users\Ghala\mu-build.log -Pattern 'MIRAGE BUILD: Succeeded' -Quiet)) { Copy-Item "$P\Builds\MirageU.apk" C:\Users\Ghala\mirage-shards\_unity_shots\MirageU.apk -Force; & C:\Users\Ghala\mu-tools\emutest.ps1 }
+if ((Select-String C:\Users\Ghala\mu-build.log -Pattern 'MIRAGE BUILD: Succeeded' -Quiet)) { Copy-Item "$P\Builds\Sandspire.apk" C:\Users\Ghala\mirage-shards\_unity_shots\Sandspire.apk -Force; & C:\Users\Ghala\mu-tools\emutest.ps1 }
 'ALL DONE'
