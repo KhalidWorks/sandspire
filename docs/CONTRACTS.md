@@ -78,27 +78,34 @@ Configuration values below are initial GDD values, not hard-coded constants.
   with 2, recover one every 1.2 s and one per kill up to the cap. Initial distance is
   1.5–6.5 units at 26 units/s. These and other movement values come from balance data.
 - `DeterministicRng` has a specified, versioned algorithm and independently derived
-  streams for room templates, enemies, skills and rewards, seeded from the run seed.
-  Presentation cannot access these streams. Simulation code must not use
+  streams for room templates, enemies, skills and rewards. Runs obtains the run seed
+  as a recorded input at run creation and persists it in save and replay. Room-scoped
+  streams derive deterministically from (run seed, room_index, stream name); the
+  room-entry save records room_seed (GDD §13.4). Restart or resume re-derives the
+  same streams from those inputs, so the same draws occur as in uninterrupted play
+  given the same inputs and draw order. Presentation cannot access these streams. Simulation code must not use
   `UnityEngine.Random`, `System.Random`, `Guid.NewGuid`, `DateTime.Now`,
-  `DateTime.UtcNow`, `DateTimeOffset.Now`, `DateTimeOffset.UtcNow`,
+  `DateTime.UtcNow`, `DateTime.Today`, `DateTimeOffset.Now`, `DateTimeOffset.UtcNow`,
+  `System.Security.Cryptography.RandomNumberGenerator`,
   `Environment.TickCount`, `Environment.TickCount64` or `Stopwatch`. Calls to
   `GetHashCode` or `HashCode` are forbidden outside `GetHashCode` overrides.
-  The only permitted way to iterate a `Dictionary` or `HashSet` is the ordered-copy
-  helper `Mirage.Contracts.Ordered.CopyKeys(source, callerOwnedBuffer, comparer)` for
-  dictionaries and sets. It fills a caller-owned preallocated buffer and sorts in place
-  without allocation using the supplied stable comparer; its body is the sole permitted
-  collection enumeration in the scoped code. Ban `foreach` and LINQ
-  over these collections and their key/value, `IDictionary` or `IEnumerable` views
-  except through that helper. Presentation callbacks cannot decide outcomes.
+  Ordered iteration is mandatory for `Dictionary` and `HashSet`: Foundation code uses
+  `Mirage.Foundation.Ordered.CopyKeys`; features, Content and other scoped code use
+  `Mirage.Contracts.Ordered.CopyKeys`, which forwards to Foundation. The Foundation
+  implementation copies keys into a caller-owned buffer and sorts in place without
+  allocation. Only the helper bodies may enumerate these collections; ban `foreach`
+  and LINQ over them and their key/value, `IDictionary` or `IEnumerable` views elsewhere.
+  Comparers must define a deterministic total order with no ties between distinct keys;
+  tests cover this and indirect enumeration. Presentation callbacks cannot decide outcomes.
   Proposed Roslyn enforcement belongs in PR-005, subject to an approved PR_PLAN
   change; it does not yet exist. Scope: Mirage.Foundation, Mirage.Contracts,
   Mirage.Movement, Mirage.Combat, Mirage.Skills, Mirage.Enemies, Mirage.Bosses,
   Mirage.Rooms, Mirage.Runs, Mirage.Economy, Mirage.Progression and Mirage.Content.
-  Checks reject the banned symbols and collection enumeration; identifying aliased
-  views and confirming a comparer is stable are review-only where not mechanically
-  checkable. Tests cover indirect cases and stable tie breaks. Dependency checks
-  reject Presentation references from simulation.
+  Simulation-facing Mirage.Gameplay.Unity adapters, including collision candidates and
+  spawning, follow the same rules and are reviewed for them. Checks reject banned
+  symbols and collection enumeration in scope; aliased views and total ordering require
+  review where not mechanically checkable. Dependency checks reject Presentation
+  references from simulation.
 - Determinism inputs include initial state, run seed, content, balance, generator and
   RNG versions, ordered commands and admitted timing, including stop and pause. The
   reference environment uses repository-pinned Unity and packages, the same OS,
@@ -121,7 +128,8 @@ in that order of containment; references and subscriptions cannot outlive their 
 
 | Mutable state | Owner (module/type) | Readers | Change request |
 | --- | --- | --- | --- |
-| Simulation clock, accumulator, hit-stop and slow-motion budget | Runs / time driver owning the Foundation FixedStepClock instance | Movement, Combat, Runs, Presentation | Composition supplies the clock and wires `IHitStopRequester`, implemented by Runs; frame driver supplies elapsed time, pause and aim |
+| Simulation clock, accumulator and hit-stop | Runs / SimulationHost owning the Foundation FixedStepClock instance | Movement, Combat, Runs, Presentation | Composition wires `IHitStopRequester`, implemented by Runs; frame driver supplies elapsed time and pause |
+| Aim slow-motion budget | Movement / slow-motion budget (PR-020) | Runs | Frame driver supplies aim and admitted time; Runs applies Movement’s budget decision to the clock |
 | RNG stream states | Foundation / DeterministicRng streams | Rooms, Enemies, Skills, Economy | Owners request draws from their assigned stream; Runs supplies seed |
 | Player hearts, alive state, invulnerability and barrier | Combat / PlayerState | Movement, Rooms, Runs, Presentation, UI | CombatResolver applies damage/heal and defense changes through player contract |
 | Player position and velocity | Movement / PlayerMotor | Combat, Enemies, Bosses, Rooms, Runs, Presentation, UI | Input, collision and movement commands |
@@ -132,8 +140,8 @@ in that order of containment; references and subscriptions cannot outlive their 
 | Enemy health, status and life | Enemies / EnemyState | Combat, Skills, Rooms, Presentation | Combat applies resolved damage/status through enemy contract |
 | Boss health, status and phase | Bosses / BossState | Combat, Rooms, Presentation | Combat applies resolved damage/status; boss logic requests phase transitions |
 | Hazards and their state | Rooms / hazard system | Combat, Runs, Presentation | Room plan creates them; hazard system advances them and calls Combat for damage through a Contracts interface wired by Composition |
-| Projectile state | Combat / projectile system | Enemies, Bosses, Skills, Rooms, Presentation | Producers request spawn through Contracts; Combat advances and resolves impact |
-| Entity spawn sequence | Runs / per-attempt allocator state | Movement, Combat, Enemies, Bosses, Skills, Rooms | Runs implements `IEntityIdAllocator` in Contracts; Composition wires it to spawners, which request IDs in deterministic order; reset at attempt start |
+| Projectile state | Combat / projectile system | Enemies, Bosses, Skills, Rooms, Presentation | PR-034 delivers the Combat projectile system; Enemies behaviors only request spawns through Contracts; Combat advances and resolves impact |
+| Entity spawn sequence | Runs / SimulationHost per-attempt allocator state | Movement, Combat, Enemies, Bosses, Skills, Rooms | Runs implements `IEntityIdAllocator` in Contracts; Composition wires it to spawners, which request IDs in deterministic order; reset at attempt start |
 | Simulation event queue and event sequence | Contracts / TypedEventBus, one app-lifetime instance | All publishers and subscribers | Composition supplies it to Runs and out-of-run systems; publishers enqueue through Contracts; bus assigns sequence and flushes in order |
 | Hit registry, damage and combo resolution | Combat / CombatResolver | Skills, Runs, Presentation, UI | ApplyHit or hazard request; registered modifiers via contract |
 | Player skill levels and skill runtime state | Skills / SkillSystem | Combat, Runs, UI | Run selection or skill runtime request |
@@ -157,6 +165,11 @@ in that order of containment; references and subscriptions cannot outlive their 
 | `reward_key` | Typed entitlement key, unique within profile | Initiator derives and reuses on retry; ledger enforces uniqueness durably |
 | `operation_id` | Opaque unique ID | Initiator requests from `IIdGenerator` for an out-of-step operation and reuses on retry |
 | `save_request_id` | Opaque unique ID | Save caller requests from `IIdGenerator` per logical save request and reuses on retry |
+
+A new small P0 PR, **Runs: minimal SimulationHost**, precedes the first combat PR:
+it owns the FixedStepClock instance and implements `IHitStopRequester` and
+`IEntityIdAllocator`. PR-048 later extends Runs. Adding this PR to PR_PLAN awaits
+Khalid’s approval below.
 
 `IIdGenerator` is declared in Contracts, implemented by Infrastructure outside the
 scanned assemblies, and injected by Composition into callers including Runs and Economy. Its opaque IDs are unique;
@@ -186,13 +199,20 @@ atomic durable room-entry save before play. Any closure between rooms resumes at
 next room; any closure during combat or a boss encounter restarts that room or
 encounter from its saved entry state, including `health_at_entry` and
 `charges_at_entry`. Skill selection resumes with the same saved offer and a branch
-with the same choice or committed path. An ended run remains ended. In the ranked
-Daily Challenge, any closure ends the ranked attempt.
+with the same choice or committed path. An ended run remains ended except for the
+rewarded revive deferred to P7 (GDD §13.1.1). PR-049 must leave room for an explicit
+revive rule or ADR: once per run, restart the current room with one heart, unavailable
+in the Daily Challenge, and no mastery seal or Master Fighter achievement. In the
+ranked Daily Challenge, any closure ends the ranked attempt.
 
-Death is recorded durably at the simulation step in which it occurs and closing the
-app never undoes it. Combat reports death synchronously to Runs through Contracts;
-Infrastructure owns durable storage. PR-048 and PR-067 specify the save fields and
-persistence and recovery mechanisms needed to uphold this guarantee. PR-063 specifies
+Combat reports death synchronously to Runs through Contracts in the step where it
+occurs. Immediately after that step Runs hands the death record to Infrastructure
+outside simulation and waits for durable acknowledgement before another step or an
+end-of-run transition; disk I/O never blocks inside the step. Once acknowledged,
+closing the app cannot undo death. An abrupt closure before acknowledgement remains
+a durability gap: PR-048 and PR-067 must specify and verify recovery that meets GDD
+§13.4, including this window, before claiming that guarantee. Infrastructure owns
+durable storage. PR-063 specifies
 ledger and clear-commit recovery; all commits remain atomic and retries idempotent.
 
 Economy owns balances and ledger decisions; Infrastructure owns durable bytes.
@@ -239,7 +259,9 @@ Save and economy tasks specify storage mechanics, failure handling and recovery.
 ## 4. Events
 
 Event bus interfaces, event payload types and the pure, Unity-free TypedEventBus
-implementation live in Mirage.Contracts (PR-013). Composition creates
+implementation are proposed in Mirage.Contracts (PR-013), an explicit exception to
+Architecture §2’s interfaces, events and shared data shapes limit, subject to Khalid’s
+approval below. Composition creates
 one app-lifetime instance and passes it to Runs and out-of-run systems including
 Economy and Infrastructure. Calls requiring a result or changing combat state are
 direct calls through Contracts interfaces wired by Composition. Typed events only
@@ -279,4 +301,6 @@ durable success. Failure returns to the caller as a typed result outside the ste
 3. هل توافق على حدود الملفات وسياسة الاختبارات في Architecture §§1 و10.1 عند اختلافها مع GDD §§14.9 و14.12؟ (توصية: موافقة)
 4. هل توافق على توقف الضربة لضربات السيف المباشرة فقط، بما فيها القاضية، دون الحرق والضرر غير المباشر والأخطار وضرر اللاعب، وعلى قواعد تداخله ورصيد الإبطاء وأولوية الموت على إكمال الغرفة المذكورة أعلاه؟ (توصية: موافقة)
 5. هل توافق على صيغة قوالب الغرف في GDD §6.6 مثل `T01-01`، وتحديث قائمة AGENTS.md وفحص CI بتغيير معتمد؟ يبقى القرار معلّقًا عند الرفض. (توصية: موافقة)
-6. هل توافق على إضافة فحص الحتمية المذكور أعلاه إلى PR-005، بما يشمل Content، وتحديث PR_PLAN بتغيير معتمد؟ الفحص غير موجود بعد. (توصية: موافقة)
+6. هل توافق على إضافة فحص الحتمية المذكور أعلاه إلى PR-005، بما يشمل Content، ومراجعة محولات Gameplay.Unity المتصلة بالمحاكاة، وتحديث PR_PLAN بتغيير معتمد؟ الفحص غير موجود بعد. (توصية: موافقة)
+7. هل توافق على إضافة PR صغير جديد من P0 بعنوان Runs: minimal SimulationHost إلى PR_PLAN قبل أول PR للقتال، ليملك نسخة FixedStepClock وينفذ IHitStopRequester وIEntityIdAllocator، ثم يوسّع PR-048 نظام Runs؟ (توصية: موافقة)
+8. هل توافق على استثناء تنفيذ TypedEventBus ذي الحالة من حدود Mirage.Contracts في Architecture §2 وفق PR-013؟ (توصية: موافقة)
