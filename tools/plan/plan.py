@@ -41,10 +41,7 @@ def pr(phase, module, title, role, code, test, libs, deps=""):
 
 # ---------- G: Governance & contracts (docs) ----------
 G="G"
-pr(G,"Docs","ADR-0001 عقد المحاكاة (الزمن، الخطوات، Hit-stop، ترتيب الأنظمة، Replay)","Architect",250,0,"—")
-pr(G,"Docs","ADR-0002 ملكية الحالة وأنواع المعرّفات","Architect",200,0,"—")
-pr(G,"Docs","ADR-0003 عقد المحتوى (Schemas، المعرّفات، المولد، الإصدارات)","Architect",300,0,"—")
-pr(G,"Docs","ADR-0004 جدول ملكية الأحداث","Architect",200,0,"—")
+pr(G,"Docs","CONTRACTS.md: عقد واحد قصير (المحاكاة والزمن، ملكية الحالة والمعرّفات، المحتوى، الأحداث)","Architect",450,0,"—")
 # ---------- F: Foundation ----------
 F="F"
 pr(F,"Foundation","المجلدات و21 asmdef بمولد حتمي + اختبار DAG + Composition Root فارغ + README","Architect",300,60,"UE","G")
@@ -245,6 +242,41 @@ pr(R,"Tools","خط Android Release (AAB) بلا أسرار","Tools",200,0,"UE")
 pr(R,"QA","توسيع قياس الأجهزة لكل الأبراج","QA",200,100,"PERF, UTF")
 pr(R,"QA","تحسين الأداء والذاكرة","QA",400,200,"MEMP, PERF")
 pr(R,"Docs","سياسة الخصوصية والتراخيص THIRD_PARTY_NOTICES","Architect",300,0,"—")
+
+# ---------- Test policy (v2, Khalid 2026-11-25) ----------
+# Tests only where a bug is silent. What the eye judges (UI, feel, VFX, camera, art, content data) gets 0 tests:
+# Khalid judges it on the emulator. Tests ship inside the same PR as the code, never as standalone PRs.
+SILENT = ("حفظ","Save","Wallet","Ledger","Reward","IAP","إعلان","استحقاق","الشراء","ترحيل","Snapshot","استكمال","Damage","الضرر","Rng","FixedStep","الأحداث","تخزين","Catalog","المحتوى","المعرّفات","DependencyGate","Settings")
+RATIO = {"Economy":0.6,"Combat":0.6,"Infrastructure":0.35,"Foundation":0.45,"Contracts":0.5,"Runs":0.4,"Progression":0.5,
+         "CI":0.4,"Tools":0.15,"Movement":0.45,"Skills":0.35,"Enemies":0.3,"Bosses":0.25,"Rooms":0.35,"Content":0.0,
+         "Gameplay.Unity":0.0,"Presentation":0.0,"UI":0.0,"Art":0.0,"Editor":0.0,"Unity":0.25,"Docs":0.0}
+# Sol review 2026-11-25: keep tests where Khalid's eye cannot catch the bug
+NOCAP = ("Wallet","Ledger","SaveRepository","ترحيلات الحفظ","RunSnapshot","IAP","إزالة الإعلانات","سياسة الإعلانات","تخزين اقتصادي","ContentCatalogGenerator","UnityCollisionWorld")
+FIXED = {"RoomValidator":150,"SkillDraft":150,"مولّد Prefabs":80,"مقارنة سلوكية":150,"مدقق المحتوى":180}
+import re
+def apply_test_policy(plist):
+    keep=[]; carry=0
+    for p in plist:
+        if p["code"]==0:  # standalone QA/test PR -> fold into neighbour unless it guards silent failure
+            if re.search("حفظ|الاستحقاقات|Smoke|حالات الحواف",p["title"]):
+                p["test"]=min(p["test"],200); keep.append(p)
+            else:
+                carry+=0
+            continue
+        if any(k in p["title"] for k in NOCAP):  # Sol: no ratio cap on money/save/collision/deterministic generation
+            keep.append(p); continue
+        for k,v in FIXED.items():
+            if k in p["title"]: p["test"]=v; break
+        else:
+            v=None
+        if v is not None: keep.append(p); continue
+        r=RATIO.get(p["module"],0.2)
+        if any(k in p["title"] for k in SILENT): r=max(r,0.6)
+        if p["module"] in ("UI","Presentation","Art","Content") : r=0.0
+        p["test"]=int(round(min(p["test"], p["code"]*r)/10.0)*10)
+        keep.append(p)
+    plist[:]=keep
+apply_test_policy(P)
 
 if __name__=="__main__":
     import collections
