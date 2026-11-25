@@ -5,7 +5,7 @@
 - القتال يملك القلوب والحصانة والحاجز؛ الحركة تملك الموضع والسرعة والاندفاع.
 - تُحسب الأخطار والضرر قبل نتيجة الغرفة؛ موت اللاعب ينهي الجولة حتى لو اكتمل الهدف في الخطوة نفسها.
 - المكافآت والمشتريات تُسجل مع الرصيد في حفظ ذري، ولا تظهر مكافأة قبل نجاحه.
-- إغلاق التطبيق أو إرساله للخلفية أثناء القتال يعيد الغرفة من حالة دخولها؛ الإيقاف اليدوي يحفظ الحالة. الموت المسجل لا يُلغى؛ وأثر الخلفية على التحدي اليومي سؤال مفتوح.
+- في اللعب العادي، إغلاق التطبيق والعودة إليه يعيدان الغرفة الحالية من حالة دخولها المحفوظة، أو يكملان من الغرفة التالية عند الإغلاق بين الغرف؛ وإرساله للخلفية أثناء القتال يعيد الغرفة من حالة دخولها؛ الإيقاف اليدوي يحتفظ بالحالة. في التحدي اليومي المصنف، الخلفية توقف اللعب تلقائيًا ويستأنف من اللحظة نفسها دون إعادة الغرفة، وإغلاق التطبيق أو قتله من اللاعب أو النظام ينهي المحاولة بالنقاط المحققة. الموت المسجل لا يُلغى.
 - إذا أُغلق التطبيق بعد وقوع الموت وقبل تأكيد حفظه الدائم، تبقى فجوة يجب أن يغلقها PR-048 وPR-067 قبل ضمان عدم التراجع عن الموت.
 - قرارات التطبيق المطلوب اعتمادها أو رفضها موجودة في آخر الوثيقة.
 
@@ -22,7 +22,7 @@ Configuration values below are initial GDD values, not hard-coded constants.
 ## 1. Simulation and time
 
 - A single simulation clock advances in fixed 1/120 s steps. `Runs.SimulationHost` feeds the Foundation `FixedStepClock`, accumulates elapsed frame time and executes whole steps. Presentation interpolates
-  between the previous and current completed snapshots; interpolation never changes state. The Composition frame driver only calls `SimulationHost.Tick`.
+  between the previous and current completed snapshots; interpolation never changes state. The Composition frame driver only calls `SimulationHost.Tick`, passing elapsed time, pause and aim-active state; releases use the input-adapter queue below.
 - Admit at most 50 ms of elapsed time per frame and execute at most 6 steps per frame. Retain any fractional remainder; time above the admission limit and whole steps beyond
   the 6-step cap are dropped and reported as `simulation_overrun`, never silently hidden. At 60 FPS expect 2
   steps, at 30 FPS 4. A sustained overload slows simulated time relative to real time; do not enlarge the step or skip simulated steps to catch up.
@@ -57,21 +57,21 @@ Configuration values below are initial GDD values, not hard-coded constants.
   Boss marks become weakness capped at +15% in exposed windows. Burn refreshes rather than stacks; synergies do not automatically duplicate effects (GDD §8).
 - Dash initially consumes one charge on release, not on aim or rejected input; start with 2, recover one every 1.2 s and one per kill up to the cap. Initial distance is
   1.5–6.5 units at 26 units/s. These and other movement values come from balance data.
-- `DeterministicRng` has a specified, versioned algorithm. The run seed is a recorded input supplied from outside simulation as `RunStartRequest.seed`; Runs records it at run creation in save and replay. Daily seed derivation is deferred. At room entry it derives `room_seed` from (run seed, room_index), saves it, and derives each stream from (`room_seed`, stream name): collectively (run seed, room_index, stream name). All four streams are room-scoped; no run-scoped stream exists. On resume, validate the saved `room_seed` against run seed and room_index, report any mismatch and do not silently continue; re-derive the streams from the saved `room_seed`. Rooms restart from entry on resume; no mid-room draws or actions are replayed. Given the same inputs and draw order, a restarted room produces the same draws as its original attempt. Presentation cannot access these streams.
+- `DeterministicRng` has a specified, versioned algorithm. The run seed is a recorded input supplied from outside simulation as `RunStartRequest.seed`; Runs records it at run creation in save and replay. Daily seed derivation is deferred. At room entry it derives `room_seed` from (run seed, room_index), saves it, and derives each stream from (`room_seed`, stream name): collectively (run seed, room_index, stream name). All four streams are room-scoped; no run-scoped stream exists. On a room restart, validate the saved `room_seed` against run seed and room_index, report any mismatch and do not silently continue; re-derive the streams from the saved `room_seed`. Restarted rooms begin from entry; no mid-room draws or actions are replayed. A Daily Challenge resumed from background continues with its existing stream states. Given the same inputs and draw order, a restarted room produces the same draws as its original attempt. Presentation cannot access these streams.
 
-  | Stream | Scope | Sole drawing consumer and mutator during the room |
+  | Stream | Scope | Sole drawing consumer and mutator |
   | --- | --- | --- |
   | Room templates | Room | Rooms |
   | Enemies | Room | Enemies |
   | Skills | Room | Skills |
-  | Rewards | Room | Economy |
+  | Rewards | Room | Rewards (Economy) |
 
-  Runs owns stream lifecycle only: it creates and disposes the instances; Composition supplies each only to its named consumer. Simulation code must not use
+  Runs saves prior template and generator choices and passes them to Rooms as recorded input, including on resume, to enforce run-wide generation rules. Runs owns stream lifecycle only: it creates and disposes the instances; Composition supplies each only to its named consumer. Room exit occurs only after the cleared room’s rewards and any skill draft offer are drawn and durably saved: Rewards draws reward grants first, then Skills draws the draft offer after rooms 3, 6 and 9. Only then are the room streams disposed. Simulation code must not use
   `UnityEngine.Random`, `UnityEngine.Time`, `System.Random`, `System.Threading`, `Task`, `Guid.NewGuid`, `DateTime.Now`, `DateTime.UtcNow`, `DateTime.Today`, `DateTimeOffset.Now`, `DateTimeOffset.UtcNow`,
-  `System.Security.Cryptography.RandomNumberGenerator`, `Environment.TickCount`, `Environment.TickCount64` or `Stopwatch`. Calls to
+  `System.Security.Cryptography.RandomNumberGenerator`, PLINQ (`AsParallel`), `Environment.TickCount`, `Environment.TickCount64` or `Stopwatch`. Calls to
   `GetHashCode` or `HashCode` are forbidden outside `GetHashCode` overrides. Ordered iteration is mandatory for `Dictionary` and `HashSet`: everyone uses
   `Mirage.Foundation.Ordered.CopyKeys`, which PR-011 (Foundation utilities) builds to copy keys into a caller-owned buffer and sort in place without allocation. Until PR-011 merges, no feature PR may enumerate `Dictionary` or `HashSet` in simulation code. Once available, only its body may enumerate these collections; ban `foreach`
-  and LINQ over them and their key/value, `IDictionary` or `IEnumerable` views elsewhere. Comparers must define a deterministic total order with no ties between distinct keys;
+  and LINQ over them and their key/value, `IDictionary` or `IEnumerable` views elsewhere. Every simulation sort must use a deterministic total, tie-free order between distinct items, including the Ordered comparers;
   tests cover this and indirect enumeration. Presentation callbacks cannot decide outcomes. Proposed Roslyn enforcement belongs in PR-005, subject to an approved PR_PLAN
   change; it does not yet exist. Scope: Mirage.Foundation, Mirage.Contracts, Mirage.Movement, Mirage.Combat, Mirage.Skills, Mirage.Enemies, Mirage.Bosses,
   Mirage.Rooms, Mirage.Runs, Mirage.Economy, Mirage.Progression and Mirage.Content. Simulation-facing Mirage.Gameplay.Unity adapters, including collision candidates and
@@ -81,7 +81,7 @@ Configuration values below are initial GDD values, not hard-coded constants.
   reference environment uses repository-pinned Unity and packages, the same OS, architecture, scripting backend and build configuration; no cross-platform parity
   is assumed. Defer replay trace format to the replay task. TASK-0002 compares the state and outcomes exposed by both 0.2 and the port under the same inputs and
   reference environment for Architecture §10.1's five golden scenarios.
-- Stable steps, dashes, hits and event dispatch allocate 0 B; budget ≤1.5 ms CPU per step and ≤3 ms/frame at 60 FPS. The single simulation event bus has two capacity partitions: combat 128 events/step and room 512; the bus owns both partitions and SimulationHost manages their simulation lifecycle. Secondary-effect depth is 4. Overflow is a critical test failure; never silently drop damage or death. High-level AI runs at 10–20 Hz, target search at
+- Stable steps, dashes, hits and event dispatch allocate 0 B; budget ≤1.5 ms CPU per step and ≤3 ms/frame at 60 FPS. The single simulation event bus has two capacity partitions: combat 128 events/step and a room queue of 512 events; the bus owns both partitions and SimulationHost manages their simulation lifecycle. Secondary-effect depth is 4. Overflow is a critical test failure; never silently drop damage or death. High-level AI runs at 10–20 Hz, target search at
   5–10 Hz, while movement, collision and combat timers run at 120 Hz.
 
 ## 2. State ownership and identifiers
@@ -93,8 +93,8 @@ in that order of containment; references and subscriptions cannot outlive their 
 
 | Mutable state | Owner (module/type) | Readers | Change request |
 | --- | --- | --- | --- |
-| Simulation clock, accumulator and hit-stop | Runs / SimulationHost owning the Foundation FixedStepClock instance | Movement, Combat, Runs, Presentation | Composition wires `IHitStopRequester`, implemented by Runs; Composition frame driver calls `SimulationHost.Tick` with elapsed time and pause |
-| Aim slow-motion budget | Movement / slow-motion budget (PR-020) | Runs | Composition frame driver passes input to `SimulationHost.Tick`; Runs supplies aim and admitted time to Movement and applies its budget decision to the clock |
+| Simulation clock, accumulator and hit-stop | Runs / SimulationHost owning the Foundation FixedStepClock instance | Movement, Combat, Runs, Presentation | Composition wires `IHitStopRequester`, implemented by Runs; Composition frame driver calls `SimulationHost.Tick` with the inputs defined in §1 |
+| Aim slow-motion budget | Movement / slow-motion budget (PR-020) | Runs | Composition frame driver passes the inputs defined in §1 to `SimulationHost.Tick`; Runs supplies aim and admitted time to Movement and applies its budget decision to the clock |
 | RNG stream lifecycle | Runs / SimulationHost | Rooms, Enemies, Skills, Economy | Host creates room streams at room entry and disposes them at room exit; each named consumer above alone draws from and mutates its stream |
 | Player hearts, alive state, invulnerability and barrier | Combat / PlayerState | Movement, Skills, Rooms, Runs, Presentation, UI | CombatResolver applies damage/heal and defense changes through player contract |
 | Player position and velocity | Movement / PlayerMotor | Combat, Enemies, Bosses, Rooms, Runs, Presentation, UI | Input, collision and movement commands |
@@ -141,8 +141,7 @@ Khalid’s approval below.
 scanned assemblies, and injected by Composition into callers including Runs and Economy. Its opaque IDs are unique;
 they are recorded inputs, never derived from simulation state or used to decide outcomes.
 `IUtcClock` is declared in Contracts, implemented by Infrastructure and injected by
-Composition; its UTC values are recorded inputs for ledger timestamps and daily mission
-day selection. Foundation implements no Contracts interface.
+Composition; its UTC value is a recorded input for ledger timestamps only. Mission-day selection is deferred to its task (PR-080). Foundation implements no Contracts interface.
 
 Typed ID value types are defined in `Mirage.Foundation` (PR-010); tuple components are encoded without
 ambiguity. Compare numeric components numerically and string components ordinally.
@@ -161,12 +160,10 @@ player survives. Re-center requests the same return through Rooms. Owners alone 
 positions, and the return uses the motor's last collision-validated safe point.
 
 **Resume (GDD §§5.3, 13.4):** Runs owns resume decisions and requests an
-atomic durable room-entry save before play. Any closure between rooms resumes at the
-next room; any closure or app backgrounding during combat or a boss encounter restarts that room or
-encounter on return from its saved entry state, including `health_at_entry` and
-`charges_at_entry`. Manual pause is separate and retains the current state. Skill selection restores the same three saved cards; a fork
+atomic durable room-entry save before play. In normal play, closure between rooms resumes at the
+next room; closure and return restart the current room from its saved entry state, as does app backgrounding during combat or a boss encounter. The entry state includes `health_at_entry`, `charges_at_entry`, barrier and persistent skill runtime state, including cross-room counters; PR-067 defines their encoding. Manual pause is separate and retains the current state. Skill selection restores the same three saved cards; a fork
 restores the same choice or the committed path. An ended run remains ended. Rewarded
-revive is deferred to a later ADR (GDD §13.1.1). For the ranked Daily Challenge, whether leaving the app, including backgrounding or closure, ends the ranked attempt remains open below.
+revive is deferred to a later ADR (GDD §13.1.1). For the ranked Daily Challenge, backgrounding automatically pauses and resumes at the exact same moment without restarting the room. Closing or killing the app, whether by the player or OS, ends the ranked attempt with the score reached (GDD §13.4; Khalid approved 2026-11-26).
 
 Combat reports death synchronously to Runs through Contracts in the step where it
 occurs. Runs publishes `RunEnded` with `run_id` in the same step as `PlayerDied`; both flush during that step. Immediately after that step Runs hands the death record to Infrastructure
@@ -223,15 +220,15 @@ Within a step flush in enqueue order; each event's consumers run in the table or
 omitting absent consumers. Save completion is an infrastructure notification outside
 simulation; it cannot change a completed simulation step. All out-of-step events
 are dispatched on the main thread between simulation steps, after their operation
-completes; they never interrupt a step. Payload fields are values copied at publish time, not references to mutable or pooled entities.
+completes; they never interrupt a step. The combat partition carries DashStarted, HitResolved, EnemyKilled, PlayerDamaged and PlayerDied. The room partition carries RoomCleared, RunEnded, RewardGranted and SaveCompleted, including out-of-step events. Payload fields are values copied at publish time, not references to mutable or pooled entities.
 
 | Event | Single publisher | Consumers in order | Payload fields | Raised when |
 | --- | --- | --- | --- | --- |
 | DashStarted | Movement / DashModel | Presentation, UI, Infrastructure / LocalAnalyticsService | event_id, dash_id, player entity_id | Accepted dash starts and charge decision commits |
 | HitResolved | Combat / CombatResolver | Presentation, UI, Infrastructure / LocalAnalyticsService | event_id, dash_id if present, target entity_id, applied damage | A valid hit has been applied |
 | EnemyKilled | Combat / CombatResolver | Presentation, UI, Infrastructure / LocalAnalyticsService | event_id, dash_id if present, enemy entity_id, enemy content_id | Death and kill consequences commit |
-| PlayerDamaged | Combat / CombatResolver | Presentation, UI, Infrastructure / LocalAnalyticsService | event_id, player entity_id, source type, source content_id, source entity_id if present, applied damage, remaining health | Damage is applied after defenses |
-| PlayerDied | Combat / CombatResolver | Presentation, UI, Infrastructure / LocalAnalyticsService | event_id, player entity_id, source type, source content_id | Player death commits |
+| PlayerDamaged | Combat / CombatResolver | Presentation, UI, Infrastructure / LocalAnalyticsService | event_id, player entity_id, source type (always set), source content_id if present, source entity_id if present, applied damage, remaining health | Damage is applied after defenses |
+| PlayerDied | Combat / CombatResolver | Presentation, UI, Infrastructure / LocalAnalyticsService | event_id, player entity_id, source type (always set), source content_id if present, source entity_id if present | Player death commits |
 | RoomCleared | Rooms / RoomManager | Presentation, UI, Infrastructure / LocalAnalyticsService | event_id, room_instance_id | Objective completes, after combat/hazards |
 | RewardGranted | Economy / RewardLedger | Presentation, UI, Infrastructure / LocalAnalyticsService | operation_id, transaction_id, reward_key, reward and amount | A new entitlement is committed once; retry emits no new grant |
 | RunEnded | Runs / RunManager | Presentation, UI, Infrastructure / LocalAnalyticsService | event_id for in-step ending or operation_id for out-of-step ending, run_id, outcome | Run completes, fails, or withdrawal is confirmed |
@@ -248,11 +245,10 @@ durable success. Failure returns to the caller as a typed result outside the ste
 1. هل توافق على استعادة شحنة القتل باستدعاء مباشر من القتال حسب Architecture §4 بدل حدث GDD §14.4؟ (توصية: موافقة)
 2. هل توافق على تنظيم الميزات والتبعيات في Architecture §§2–3 عند اختلافه مع رسم GDD §§14.3–14.4؟ (توصية: موافقة)
 3. هل توافق على حدود الملفات وسياسة الاختبارات في Architecture §§1 و10.1 عند اختلافها مع GDD §§14.9 و14.12؟ (توصية: موافقة)
-4. هل توافق على توقف الضربة لضربات السيف المباشرة فقط، بما فيها القاضية، مع استثناء هزيمة الزعيم التي توقف الضربة مهما كان مصدر الضرر، ودون سائر الحرق والضرر غير المباشر والأخطار وضرر اللاعب، وعلى قواعد تداخله ورصيد الإبطاء وأولوية الموت على إكمال الغرفة المذكورة أعلاه؟ (توصية: موافقة)
+4. هل توافق على توقف الضربة لضربات السيف المباشرة فقط، بما فيها القاضية، مع استثناء هزيمة الزعيم التي توقف الضربة مهما كان مصدر الضرر، ودون سائر الحرق والضرر غير المباشر والأخطار وضرر اللاعب، وعلى 100 ms لهزيمة الزعيم، وقواعد تداخله ورصيد الإبطاء وأولوية الموت على إكمال الغرفة المذكورة أعلاه؟ (توصية: موافقة)
 5. هل توافق على صيغة قوالب الغرف في GDD §6.6 مثل `T01-01`، وتحديث قائمة AGENTS.md وفحص CI بتغيير معتمد؟ يبقى القرار معلّقًا عند الرفض. (توصية: موافقة)
 6. هل توافق على إضافة فحص الحتمية المذكور أعلاه إلى PR-005، بما يشمل Content، ومراجعة محولات Gameplay.Unity المتصلة بالمحاكاة، وتحديث PR_PLAN بتغيير معتمد؟ الفحص غير موجود بعد. (توصية: موافقة)
 7. هل توافق على إضافة PR صغير من P0 بعنوان Runs: minimal SimulationHost إلى PR_PLAN بعد PR-012 وPR-013 وقبل PR-020 لامتلاك الساعة وتيارات العشوائية وتنفيذ IHitStopRequester وIEntityIdAllocator، وتنفيذ ترتيب الخطوة وتغذية الساعة، ثم توسيع Runs في PR-048؟ عند الرفض تتقدم أول PR لـRuns على PR-020 وتتولى مهام SimulationHost، بما فيها الساعة وتيارات العشوائية وIHitStopRequester وIEntityIdAllocator. (توصية: موافقة)
 
 8. هل تؤكد أن PR-011 (Foundation utilities) يملك تنفيذ `Mirage.Foundation.Ordered.CopyKeys` وتحديث PR_PLAN بذلك؟ (توصية: موافقة)
 
-9. هل خروج اللاعب من التطبيق أثناء التحدي اليومي ينهي المحاولة المصنفة؟ (توصية: نعم، تنتهي)
