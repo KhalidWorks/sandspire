@@ -6,11 +6,14 @@
 - تُحسب الأخطار والضرر قبل نتيجة الغرفة؛ موت اللاعب ينهي الجولة حتى لو اكتمل الهدف في الخطوة نفسها.
 - المكافآت والمشتريات تُسجل مع الرصيد في حفظ ذري، ولا تظهر مكافأة قبل نجاحه.
 - إغلاق التطبيق أثناء القتال يعيد الغرفة من حالة دخولها، والموت المسجل لا يُلغى؛ أي إغلاق ينهي محاولة التحدي اليومي المصنّفة.
+- إذا أُغلق التطبيق بعد وقوع الموت وقبل تأكيد حفظه الدائم، تبقى فجوة يجب أن يغلقها PR-048 وPR-067 قبل ضمان عدم التراجع عن الموت.
 - قرارات التطبيق المطلوب اعتمادها أو رفضها موجودة في آخر الوثيقة.
 
 # ADR-0001 — Unified contracts
 
 Status: Proposed · Date: 2026-11-26
+
+قاعدة إتاحة Foundation لكل assembly معتمدة من خالد 2026-11-26 مسبقًا، قبل اعتماد بقية ADR-0001.
 
 Scope: Tower 1 and the foundations needed to implement it; Architecture §§3–10.1,
 GDD §§4, 5.3, 8, 13, 14, 15.6–15.7. Khalid's approval is required before TASK-0001.
@@ -18,12 +21,12 @@ Configuration values below are initial GDD values, not hard-coded constants.
 
 ## 1. Simulation and time
 
-- A single simulation clock advances in fixed 1/120 s steps. The frame driver accumulates elapsed frame time, executes whole steps, and interpolates presentation
-  between the previous and current completed snapshots; interpolation never changes state.
+- A single simulation clock advances in fixed 1/120 s steps. `Runs.SimulationHost` feeds the Foundation `FixedStepClock`, accumulates elapsed frame time and executes whole steps. Presentation interpolates
+  between the previous and current completed snapshots; interpolation never changes state. The Composition frame driver only calls `SimulationHost.Tick`.
 - Admit at most 50 ms of elapsed time per frame and execute at most 6 steps per frame. Retain any fractional remainder; time above the admission limit and whole steps beyond
   the 6-step cap are dropped and reported as `simulation_overrun`, never silently hidden. At 60 FPS expect 2
   steps, at 30 FPS 4. A sustained overload slows simulated time relative to real time; do not enlarge the step or skip simulated steps to catch up.
-- Combat requests hit-stop through `IHitStopRequester` in Contracts, implemented by Runs and wired by Composition. Only resolved direct sword hits request hit-stop, including killing sword hits; burn ticks, indirect damage, hazards and damage to the player do not. Hit-stop
+- Combat requests hit-stop through `IHitStopRequester` in Contracts, implemented by Runs and wired by Composition. Resolved direct sword hits request hit-stop, including killing sword hits; boss defeat requests hit-stop regardless of damage source (GDD §4.8). Other burn ticks, indirect damage, hazards and damage to the player do not request it. Hit-stop
   uses unscaled elapsed time; overlapping requests use the maximum of remaining stop time and the new request, never add durations. A hit requests 60 ms, a killing hit
   100 ms (initial values). The current step completes; all pending whole steps and the fractional remainder
   already in the accumulator are retained. While stopped, admit no time to the accumulator and freeze simulation timers. Consume stop time using the full unscaled
@@ -36,7 +39,7 @@ Configuration values below are initial GDD values, not hard-coded constants.
   elapsed time to 50 ms; use that admitted unscaled time to drain the budget while slow motion is active, or refill it otherwise, capped at its maximum. Split a frame
   at budget exhaustion: scale only the portion with budget, then admit the remainder at normal speed. Scale after clamping, before adding to the accumulator. Neither
   discarded time nor stopped/paused time drains or refills the budget.
-- Each step, in order: **input → movement/dash (including swept collision) → combat (including synchronous skill modifiers) → enemies → bosses → projectiles → hazards → rooms → runs → events flush**.
+- `Runs.SimulationHost` executes each step, in order: **input → movement/dash (including swept collision) → combat (including synchronous skill modifiers) → enemies → bosses → projectiles → hazards → rooms → runs → events flush**.
   At the start of combat, CombatResolver calls each target owner in stable entity_id order to advance status and defense timers, including burn ticks, mark/freeze expiry and
   invulnerability; burn damage resolves synchronously before other combat actions. Enemy and boss systems advance their own AI and attack timers, enqueueing projectile
   spawns before the projectile phase. Combat advances all projectiles, including new spawns, and resolves impacts before hazards. Rooms owns hazard state and
@@ -54,15 +57,20 @@ Configuration values below are initial GDD values, not hard-coded constants.
   Boss marks become weakness capped at +15% in exposed windows. Burn refreshes rather than stacks; synergies do not automatically duplicate effects (GDD §8).
 - Dash initially consumes one charge on release, not on aim or rejected input; start with 2, recover one every 1.2 s and one per kill up to the cap. Initial distance is
   1.5–6.5 units at 26 units/s. These and other movement values come from balance data.
-- `DeterministicRng` has a specified, versioned algorithm and independently derived streams for room templates, enemies, skills and rewards. Runs obtains the run seed
-  as a recorded input at run creation and persists it in save and replay. Room-scoped streams derive deterministically from (run seed, room_index, stream name); the
-  room-entry save records `room_seed` as a diagnostic copy derived from run seed and room_index (GDD §13.4), not an input to stream derivation. On mismatch the recorded
-  run seed and room_index win; detect and report the mismatch, never silently use the copy. Restart or resume re-derives the same streams from those inputs, so the same draws occur as in uninterrupted play
-  given the same inputs and draw order. Presentation cannot access these streams. Simulation code must not use
-  `UnityEngine.Random`, `System.Random`, `Guid.NewGuid`, `DateTime.Now`, `DateTime.UtcNow`, `DateTime.Today`, `DateTimeOffset.Now`, `DateTimeOffset.UtcNow`,
+- `DeterministicRng` has a specified, versioned algorithm. Runs records the run seed at run creation in save and replay. At room entry it derives `room_seed` from (run seed, room_index), saves it, and derives each stream from (`room_seed`, stream name): collectively (run seed, room_index, stream name). All four streams are room-scoped; no run-scoped stream exists. On resume, validate the saved `room_seed` against run seed and room_index, report any mismatch and do not silently continue; re-derive the streams from the saved `room_seed`. Rooms restart from entry on resume; no mid-room draws or actions are replayed. Given the same inputs and draw order, a restarted room produces the same draws as its original attempt. Presentation cannot access these streams.
+
+  | Stream | Scope | Sole drawing consumer and mutator during the room |
+  | --- | --- | --- |
+  | Room templates | Room | Rooms |
+  | Enemies | Room | Enemies |
+  | Skills | Room | Skills |
+  | Rewards | Room | Economy |
+
+  Runs owns stream lifecycle only: it creates and disposes the instances; Composition supplies each only to its named consumer. Simulation code must not use
+  `UnityEngine.Random`, `UnityEngine.Time`, `System.Random`, `System.Threading`, `Task`, `Guid.NewGuid`, `DateTime.Now`, `DateTime.UtcNow`, `DateTime.Today`, `DateTimeOffset.Now`, `DateTimeOffset.UtcNow`,
   `System.Security.Cryptography.RandomNumberGenerator`, `Environment.TickCount`, `Environment.TickCount64` or `Stopwatch`. Calls to
   `GetHashCode` or `HashCode` are forbidden outside `GetHashCode` overrides. Ordered iteration is mandatory for `Dictionary` and `HashSet`: everyone uses
-  `Mirage.Foundation.Ordered.CopyKeys`, which copies keys into a caller-owned buffer and sorts in place without allocation. Only its body may enumerate these collections; ban `foreach`
+  `Mirage.Foundation.Ordered.CopyKeys`, which PR-011 (Foundation utilities) builds to copy keys into a caller-owned buffer and sort in place without allocation. Until PR-011 merges, no feature PR may enumerate `Dictionary` or `HashSet` in simulation code. Once available, only its body may enumerate these collections; ban `foreach`
   and LINQ over them and their key/value, `IDictionary` or `IEnumerable` views elsewhere. Comparers must define a deterministic total order with no ties between distinct keys;
   tests cover this and indirect enumeration. Presentation callbacks cannot decide outcomes. Proposed Roslyn enforcement belongs in PR-005, subject to an approved PR_PLAN
   change; it does not yet exist. Scope: Mirage.Foundation, Mirage.Contracts, Mirage.Movement, Mirage.Combat, Mirage.Skills, Mirage.Enemies, Mirage.Bosses,
@@ -73,8 +81,7 @@ Configuration values below are initial GDD values, not hard-coded constants.
   reference environment uses repository-pinned Unity and packages, the same OS, architecture, scripting backend and build configuration; no cross-platform parity
   is assumed. Defer replay trace format to the replay task. TASK-0002 compares the state and outcomes exposed by both 0.2 and the port under the same inputs and
   reference environment for Architecture §10.1's five golden scenarios.
-- Stable steps, dashes, hits and event dispatch allocate 0 B; budget ≤1.5 ms CPU per step and ≤3 ms/frame at 60 FPS. Initial combat queue capacity is 128 events/step,
-  room queue 512, secondary-effect depth 4. Overflow is a critical test failure; never silently drop damage or death. High-level AI runs at 10–20 Hz, target search at
+- Stable steps, dashes, hits and event dispatch allocate 0 B; budget ≤1.5 ms CPU per step and ≤3 ms/frame at 60 FPS. The single simulation event bus has two capacity partitions: combat 128 events/step and room 512; the bus owns both partitions and SimulationHost manages their simulation lifecycle. Secondary-effect depth is 4. Overflow is a critical test failure; never silently drop damage or death. High-level AI runs at 10–20 Hz, target search at
   5–10 Hz, while movement, collision and combat timers run at 120 Hz.
 
 ## 2. State ownership and identifiers
@@ -86,10 +93,10 @@ in that order of containment; references and subscriptions cannot outlive their 
 
 | Mutable state | Owner (module/type) | Readers | Change request |
 | --- | --- | --- | --- |
-| Simulation clock, accumulator and hit-stop | Runs / SimulationHost owning the Foundation FixedStepClock instance | Movement, Combat, Runs, Presentation | Composition wires `IHitStopRequester`, implemented by Runs; frame driver supplies elapsed time and pause |
-| Aim slow-motion budget | Movement / slow-motion budget (PR-020) | Runs | Frame driver supplies aim and admitted time; Runs applies Movement’s budget decision to the clock |
-| RNG stream states | Runs / SimulationHost owns Foundation stream instances | Rooms, Enemies, Skills, Economy | Host creates run/room streams from recorded seed inputs, resets them at scope start and disposes them at scope end; Composition gives each system only its permitted streams for direct draws |
-| Player hearts, alive state, invulnerability and barrier | Combat / PlayerState | Movement, Rooms, Runs, Presentation, UI | CombatResolver applies damage/heal and defense changes through player contract |
+| Simulation clock, accumulator and hit-stop | Runs / SimulationHost owning the Foundation FixedStepClock instance | Movement, Combat, Runs, Presentation | Composition wires `IHitStopRequester`, implemented by Runs; Composition frame driver calls `SimulationHost.Tick` with elapsed time and pause |
+| Aim slow-motion budget | Movement / slow-motion budget (PR-020) | Runs | Composition frame driver passes input to `SimulationHost.Tick`; Runs supplies aim and admitted time to Movement and applies its budget decision to the clock |
+| RNG stream lifecycle | Runs / SimulationHost | Rooms, Enemies, Skills, Economy | Host creates room streams at room entry and disposes them at room exit; each named consumer above alone draws from and mutates its stream |
+| Player hearts, alive state, invulnerability and barrier | Combat / PlayerState | Movement, Skills, Rooms, Runs, Presentation, UI | CombatResolver applies damage/heal and defense changes through player contract |
 | Player position and velocity | Movement / PlayerMotor | Combat, Enemies, Bosses, Rooms, Runs, Presentation, UI | Input, collision and movement commands |
 | Pending input-command queue | Runs / SimulationHost | Movement | Input adapter enqueues releases in arrival order; at the input phase of the first resumed step the host passes them to DashModel, which then owns any swipe buffered during a dash |
 | Aim, dash, charges and recharge | Movement / DashModel | Combat, Skills, Runs, Presentation, UI | Input commands; Combat directly requests kill restoration; Skills supplies movement modifiers through a Contracts interface wired by Composition when needed |
@@ -97,11 +104,11 @@ in that order of containment; references and subscriptions cannot outlive their 
 | Enemy position, velocity, AI state and attack timers | Enemies / EnemyState | Combat, Skills, Rooms, Presentation | Enemy logic advances state; Combat or Skills requests collision-checked displacement through Contracts |
 | Boss position, velocity, AI state and attack timers | Bosses / BossState | Combat, Skills, Rooms, Presentation | Boss logic advances state; Combat or Skills requests collision-checked displacement through Contracts, subject to boss immunity |
 | Enemy health, status and life | Enemies / EnemyState | Combat, Skills, Rooms, Presentation | Combat applies resolved damage/status through enemy contract |
-| Boss health, status and phase | Bosses / BossState | Combat, Rooms, Presentation | Combat applies resolved damage/status; boss logic requests phase transitions |
+| Boss health, status and phase | Bosses / BossState | Combat, Rooms, Presentation, UI | Combat applies resolved damage/status; boss logic requests phase transitions |
 | Hazards and their state | Rooms / hazard system | Combat, Runs, Presentation | Room plan creates them; hazard system advances them and calls Combat for damage through a Contracts interface wired by Composition |
 | Projectile state | Combat / projectile system | Enemies, Bosses, Skills, Rooms, Presentation | Enemies and other producers request spawns through Contracts; Combat advances and resolves impact |
 | Entity spawn sequence | Runs / SimulationHost per-attempt allocator state | Movement, Combat, Enemies, Bosses, Skills, Rooms | Runs implements `IEntityIdAllocator` in Contracts; Composition wires it to spawners, which request IDs in deterministic order; reset at attempt start |
-| Simulation event queue and event sequence | Contracts / TypedEventBus, one app-lifetime instance | All publishers and subscribers | Composition supplies it to Runs and out-of-run systems; publishers enqueue through Contracts; bus assigns sequence and flushes in order |
+| Simulation event bus partitions and event sequence | Contracts / TypedEventBus owns both partitions; Runs / SimulationHost manages their simulation lifecycle | All publishers and subscribers | Composition supplies the one app-lifetime bus to Runs and out-of-run systems; publishers enqueue through Contracts; bus assigns sequence and flushes in order |
 | Hit registry, damage and combo resolution | Combat / CombatResolver | Skills, Runs, Presentation, UI | ApplyHit or hazard request; registered modifiers via contract |
 | Player skill levels and skill runtime state | Skills / SkillSystem | Combat, Runs, UI | Run selection or skill runtime request |
 | Room plan, objective and completion | Rooms / RoomManager | Runs, Presentation, UI | Run starts room; direct combat outcome/objective calls |
@@ -126,7 +133,7 @@ in that order of containment; references and subscriptions cannot outlive their 
 | `save_request_id` | Opaque unique ID | Save caller requests from `IIdGenerator` per logical save request and reuses on retry |
 
 A new small P0 PR, **Runs: minimal SimulationHost**, follows PR-012/013 and precedes PR-020:
-it owns run/room RNG streams and the FixedStepClock instance, and implements
+it owns room RNG stream lifecycle and the FixedStepClock instance, feeds the clock and executes the ordered step, and implements
 `IHitStopRequester` and `IEntityIdAllocator`; Composition wires these to their consumers. PR-048 later extends Runs. Adding this PR to PR_PLAN awaits
 Khalid’s approval below.
 
@@ -204,7 +211,7 @@ Save and economy tasks specify storage mechanics, failure handling and recovery.
 ## 4. Events
 
 Event bus interfaces, event payload types and the pure, Unity-free TypedEventBus
-implementation belong to events in Mirage.Contracts (PR-013). Composition creates
+implementation belong to events in Mirage.Contracts as an approved-by-plan exception (PR-013) to Architecture §2’s interfaces, events and shared data shapes restriction. Composition creates
 one app-lifetime instance and passes it to Runs and out-of-run systems including
 Economy and Infrastructure. Calls requiring a result or changing combat state are
 direct calls through Contracts interfaces wired by Composition. Typed events only
@@ -237,14 +244,14 @@ persistence. Grant requests arising in a step are handed off after the step; Eco
 commits outside simulation and publishes RewardGranted with an operation_id only after
 durable success. Failure returns to the caller as a typed result outside the step.
 
-قاعدة إتاحة Foundation لكل assembly معتمدة من خالد 2026-11-26 (ADR-0001).
-
 ## Open questions for Khalid
 
 1. هل توافق على استعادة شحنة القتل باستدعاء مباشر من القتال حسب Architecture §4 بدل حدث GDD §14.4؟ (توصية: موافقة)
 2. هل توافق على تنظيم الميزات والتبعيات في Architecture §§2–3 عند اختلافه مع رسم GDD §§14.3–14.4؟ (توصية: موافقة)
 3. هل توافق على حدود الملفات وسياسة الاختبارات في Architecture §§1 و10.1 عند اختلافها مع GDD §§14.9 و14.12؟ (توصية: موافقة)
-4. هل توافق على توقف الضربة لضربات السيف المباشرة فقط، بما فيها القاضية، دون الحرق والضرر غير المباشر والأخطار وضرر اللاعب، وعلى قواعد تداخله ورصيد الإبطاء وأولوية الموت على إكمال الغرفة المذكورة أعلاه؟ (توصية: موافقة)
+4. هل توافق على توقف الضربة لضربات السيف المباشرة فقط، بما فيها القاضية، مع استثناء هزيمة الزعيم التي توقف الضربة مهما كان مصدر الضرر، ودون سائر الحرق والضرر غير المباشر والأخطار وضرر اللاعب، وعلى قواعد تداخله ورصيد الإبطاء وأولوية الموت على إكمال الغرفة المذكورة أعلاه؟ (توصية: موافقة)
 5. هل توافق على صيغة قوالب الغرف في GDD §6.6 مثل `T01-01`، وتحديث قائمة AGENTS.md وفحص CI بتغيير معتمد؟ يبقى القرار معلّقًا عند الرفض. (توصية: موافقة)
 6. هل توافق على إضافة فحص الحتمية المذكور أعلاه إلى PR-005، بما يشمل Content، ومراجعة محولات Gameplay.Unity المتصلة بالمحاكاة، وتحديث PR_PLAN بتغيير معتمد؟ الفحص غير موجود بعد. (توصية: موافقة)
-7. هل توافق على إضافة PR صغير من P0 بعنوان Runs: minimal SimulationHost إلى PR_PLAN بعد PR-012 وPR-013 وقبل PR-020 لامتلاك الساعة وتيارات العشوائية وتنفيذ IHitStopRequester وIEntityIdAllocator، ثم توسيع Runs في PR-048؟ (توصية: موافقة)
+7. هل توافق على إضافة PR صغير من P0 بعنوان Runs: minimal SimulationHost إلى PR_PLAN بعد PR-012 وPR-013 وقبل PR-020 لامتلاك الساعة وتيارات العشوائية وتنفيذ IHitStopRequester وIEntityIdAllocator، وتنفيذ ترتيب الخطوة وتغذية الساعة، ثم توسيع Runs في PR-048؟ عند الرفض تبقى صفوف الملكية معلّقة، وتتولى أول PR لـRuns مهام SimulationHost. (توصية: موافقة)
+
+8. هل تؤكد أن PR-011 (Foundation utilities) يملك تنفيذ `Mirage.Foundation.Ordered.CopyKeys` وتحديث PR_PLAN بذلك؟ (توصية: موافقة)

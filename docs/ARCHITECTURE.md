@@ -44,7 +44,7 @@
 Assets/_MirageTower/
   Runtime/
     Foundation/            ← أدوات C# نقية (RNG حتمي، Vec2، Ids، Buffers)
-    Contracts/             ← واجهات وأحداث وأشكال بيانات مشتركة فقط
+    Contracts/             ← واجهات وأحداث وأشكال بيانات مشتركة؛ استثناء معتمد في الخطة: TypedEventBus النقي في PR-013
     Features/
       Movement/  { Core/ Unity/ Tests/ README.md }
       Combat/    { Core/ Unity/ Tests/ README.md }
