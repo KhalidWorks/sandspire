@@ -74,11 +74,13 @@ public static class BuildScript
     {
         UseExternalAndroidTools();
         ProjectSetup.ConfigurePlayer();
-        Directory.CreateDirectory("Builds");
+        string apk = Environment.GetEnvironmentVariable("SANDSPIRE_APK");
+        if (string.IsNullOrEmpty(apk)) apk = "Builds/Sandspire.apk";
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(apk)));
         var opts = new BuildPlayerOptions
         {
             scenes = new[] { "Assets/Scenes/Ascent.unity" },
-            locationPathName = "Builds/Sandspire.apk",
+            locationPathName = apk,
             target = BuildTarget.Android,
             options = BuildOptions.None,
         };
