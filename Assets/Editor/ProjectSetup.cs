@@ -192,7 +192,7 @@ public static class ProjectSetup
         PlayerSettings.SplashScreen.show = false;
         EditorUserBuildSettings.buildAppBundle = false;
         PlayerSettings.Android.targetSdkVersion = (AndroidSdkVersions)36;
-        PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel25;
+        PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
     }
 
     static void AddSwordTrail(Transform model, Material fx)
