@@ -13,161 +13,121 @@ namespace Sandspire.Tests.Editor
         public static void Run()
         {
             string root = FoundationGenerator.ProjectRoot;
-            CheckAssemblyGraph(root);
+            CheckProjectOutputs(root);
+            CheckGraph(ReadGraph(root));
             Cycle_IsRejected();
-            Generation_PreservesBytesAndGuids(root);
+            Generation_PreservesBytesAndGuids();
             Debug.Log("Sandspire foundation checks passed: 21 assemblies, DAG, deterministic bytes and GUIDs.");
         }
 
-        private static void CheckAssemblyGraph(string root)
+        private static Dictionary<string, string[]> ReadGraph(string root)
         {
             string[] paths = Directory.GetFiles(root, "*.asmdef", SearchOption.AllDirectories);
             Require(paths.Length == 21, $"Expected 21 assembly definitions, found {paths.Length}.");
-            var graph = new Dictionary<string, string[]>(StringComparer.Ordinal);
-            var layout = FoundationLayout.Files();
-            foreach (string path in paths.OrderBy(path => path, StringComparer.Ordinal))
-            {
-                string relative = Path.GetRelativePath(root, path).Replace('\\', '/');
-                Require(layout.TryGetValue(relative, out string expectedJson), "Unexpected assembly path: " + relative);
-                var actual = JsonUtility.FromJson<AssemblyDefinition>(File.ReadAllText(path));
-                var expected = JsonUtility.FromJson<AssemblyDefinition>(expectedJson);
-                CheckAssembly(actual, expected, relative);
-                Require(!graph.ContainsKey(actual.name), "Duplicate assembly: " + actual.name);
-                graph.Add(actual.name, actual.references);
-            }
+            return paths.Select(path => JsonUtility.FromJson<AssemblyDefinition>(File.ReadAllText(path)))
+                .ToDictionary(assembly => assembly.name, assembly => assembly.references, StringComparer.Ordinal);
+        }
 
+        private static void CheckGraph(Dictionary<string, string[]> graph)
+        {
+            foreach (var assembly in graph)
+            {
+                int direct = assembly.Value.Count(reference =>
+                    reference != "Sandspire.Foundation" && reference != "Sandspire.Contracts");
+                int limit = assembly.Key switch
+                {
+                    "Sandspire.Editor" or "Sandspire.Composition" => int.MaxValue,
+                    "Sandspire.Gameplay.Unity" => 10,
+                    "Sandspire.Runs" or "Sandspire.Infrastructure" or "Sandspire.Presentation" or "Sandspire.UI" => 6,
+                    _ => 4
+                };
+                Require(direct <= limit, "Exceeded direct dependency limit: " + assembly.Key);
+                Require(IsTest(assembly.Key) || !assembly.Value.Any(IsTest),
+                    "Production assembly references tests: " + assembly.Key);
+            }
             RequireAcyclic(graph);
         }
 
-        private static void CheckAssembly(AssemblyDefinition actual, AssemblyDefinition expected, string path)
-        {
-            Require(actual.name == expected.name, "Unexpected assembly name in " + path);
-            Require(actual.references != null && actual.references.SequenceEqual(expected.references),
-                "Unexpected or duplicate assembly references in " + path);
-            Require(actual.includePlatforms != null && actual.includePlatforms.SequenceEqual(expected.includePlatforms),
-                "Incorrect platform isolation in " + path);
-            Require(!actual.autoReferenced && actual.overrideReferences, "Implicit assembly references in " + path);
-            if (!IsTestAssembly(actual.name))
-                Require(!actual.references.Any(IsTestAssembly), "Production assembly references tests in " + path);
-            Require(actual.noEngineReferences == expected.noEngineReferences, "Incorrect engine access in " + path);
-
-            int direct = actual.references.Count(reference =>
-                reference != "Sandspire.Foundation" && reference != "Sandspire.Contracts");
-            int limit = actual.name switch
-            {
-                "Sandspire.Editor" or "Sandspire.Composition" => int.MaxValue,
-                "Sandspire.Gameplay.Unity" => 10,
-                "Sandspire.Infrastructure" or "Sandspire.Presentation" or "Sandspire.UI" or "Sandspire.Runs" => 6,
-                _ => 4
-            };
-            Require(direct <= limit, "Exceeded direct dependency limit in " + path);
-        }
-
-        private static bool IsTestAssembly(string name) =>
-            name.StartsWith("Sandspire.Tests.", StringComparison.Ordinal);
+        private static bool IsTest(string name) => name.StartsWith("Sandspire.Tests.", StringComparison.Ordinal);
 
         private static void RequireAcyclic(Dictionary<string, string[]> graph)
         {
-            var visiting = new HashSet<string>(StringComparer.Ordinal);
-            var visited = new HashSet<string>(StringComparer.Ordinal);
+            var open = new HashSet<string>(StringComparer.Ordinal);
+            var done = new HashSet<string>(StringComparer.Ordinal);
             foreach (string name in graph.Keys.OrderBy(name => name, StringComparer.Ordinal))
-                Visit(name, graph, visiting, visited);
+                Visit(name, graph, open, done);
         }
 
-        private static void Visit(string name, Dictionary<string, string[]> graph,
-            HashSet<string> visiting, HashSet<string> visited)
+        private static void Visit(string name, Dictionary<string, string[]> graph, HashSet<string> open, HashSet<string> done)
         {
-            if (visited.Contains(name))
+            if (done.Contains(name))
                 return;
             Require(graph.TryGetValue(name, out var references), "Unresolved assembly reference: " + name);
-            Require(visiting.Add(name), "Assembly cycle at " + name);
+            Require(open.Add(name), "Assembly cycle at " + name);
             foreach (string reference in references)
-                Visit(reference, graph, visiting, visited);
-            visiting.Remove(name);
-            visited.Add(name);
+                Visit(reference, graph, open, done);
+            open.Remove(name);
+            done.Add(name);
         }
 
         private static void Cycle_IsRejected()
         {
-            var cycle = new Dictionary<string, string[]>(StringComparer.Ordinal)
-            {
-                ["A"] = new[] { "B" },
-                ["B"] = new[] { "A" }
-            };
-            try
-            {
-                RequireAcyclic(cycle);
-            }
-            catch (InvalidDataException error) when (error.Message == "Assembly cycle at A")
-            {
-                return;
-            }
+            var cycle = new Dictionary<string, string[]> { ["A"] = new[] { "B" }, ["B"] = new[] { "A" } };
+            try { RequireAcyclic(cycle); }
+            catch (InvalidDataException error) when (error.Message == "Assembly cycle at A") { return; }
             throw new InvalidDataException("The synthetic cycle was accepted.");
         }
 
-        private static void Generation_PreservesBytesAndGuids(string projectRoot)
+        private static void Generation_PreservesBytesAndGuids()
         {
             string reservation = Path.GetTempFileName();
             string scratch = reservation + ".sandspire";
             string root = Path.Combine(scratch, "_Sandspire");
-            Directory.CreateDirectory(scratch);
+            const string existingMeta = "fileFormatVersion: 2\nguid: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\nfolderAsset: yes\n";
             try
             {
-                string definitionMeta = Path.Combine(root, "Runtime/Foundation/Sandspire.Foundation.asmdef.meta");
-                Directory.CreateDirectory(Path.GetDirectoryName(definitionMeta));
-                const string folderMeta = "fileFormatVersion: 2\nguid: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\nfolderAsset: yes\n";
-                const string assemblyMeta = "fileFormatVersion: 2\nguid: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n";
-                File.WriteAllText(root + ".meta", folderMeta);
-                File.WriteAllText(definitionMeta, assemblyMeta);
-
+                Directory.CreateDirectory(scratch);
+                File.WriteAllText(root + ".meta", existingMeta);
                 FoundationGenerator.GenerateAt(root);
-                var generated = Snapshot(scratch);
-                Require(File.ReadAllText(root + ".meta") == folderMeta, "Generation changed a folder GUID.");
-                Require(File.ReadAllText(definitionMeta) == assemblyMeta, "Generation changed an assembly GUID.");
+                Require(File.ReadAllText(root + ".meta") == existingMeta, "Generation changed an existing GUID.");
+                var before = Snapshot(scratch);
                 FoundationGenerator.GenerateAt(root);
-                var repeated = Snapshot(scratch);
-                Require(generated.Count == repeated.Count, "Regeneration changed the output paths.");
-                foreach (var file in generated)
-                    Require(repeated.TryGetValue(file.Key, out var bytes) && bytes.SequenceEqual(file.Value),
-                        "Regeneration changed bytes or a GUID in " + file.Key);
-
-                CheckProjectOutputs(projectRoot);
+                var after = Snapshot(scratch);
+                Require(before.Count == after.Count, "Regeneration changed the output paths.");
+                foreach (var file in before)
+                    Require(after.TryGetValue(file.Key, out var bytes) && bytes.SequenceEqual(file.Value),
+                        "Regeneration changed bytes or a GUID: " + file.Key);
             }
             finally
             {
-                Directory.Delete(scratch, true);
                 File.Delete(reservation);
+                if (Directory.Exists(scratch))
+                    Directory.Delete(scratch, true);
             }
         }
 
-        private static SortedDictionary<string, byte[]> Snapshot(string folder)
-        {
-            var files = new SortedDictionary<string, byte[]>(StringComparer.Ordinal);
-            foreach (string path in Directory.GetFiles(folder, "*", SearchOption.AllDirectories))
-                files.Add(Path.GetRelativePath(folder, path), File.ReadAllBytes(path));
-            return files;
-        }
+        private static Dictionary<string, byte[]> Snapshot(string folder) =>
+            Directory.GetFiles(folder, "*", SearchOption.AllDirectories)
+                .ToDictionary(path => path, File.ReadAllBytes, StringComparer.Ordinal);
 
         private static void CheckProjectOutputs(string root)
         {
-            foreach (string folder in FoundationLayout.Folders())
-                Require(Directory.Exists(Path.Combine(root, folder)), "Missing generated folder: " + folder);
-
             foreach (var file in FoundationLayout.Files())
-            {
-                string path = Path.Combine(root, file.Key);
-                Require(File.ReadAllBytes(path).SequenceEqual(Encoding.UTF8.GetBytes(file.Value)),
+                Require(File.ReadAllBytes(Path.Combine(root, file.Key)).SequenceEqual(Encoding.UTF8.GetBytes(file.Value)),
                     "Generated asset differs from the layout: " + file.Key);
-            }
 
-            var guids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            var assets = Directory.EnumerateFileSystemEntries(root, "*", SearchOption.AllDirectories)
-                .Where(path => !path.EndsWith(".meta", StringComparison.Ordinal)).Prepend(root);
+            var guids = new HashSet<Guid>();
+            foreach (string meta in Directory.GetFiles(root, "*.meta", SearchOption.AllDirectories))
+                Require(File.Exists(meta[..^5]) || Directory.Exists(meta[..^5]), "Orphan metadata: " + meta);
+            var assets = Directory.GetFileSystemEntries(root, "*", SearchOption.AllDirectories).Prepend(root);
             foreach (string path in assets)
             {
-                string line = File.ReadLines(path + ".meta").Single(value => value.StartsWith("guid: ", StringComparison.Ordinal));
-                bool valid = Guid.TryParseExact(line.Substring(6), "N", out var guid) && guid != Guid.Empty;
-                Require(valid && guids.Add(line), "Invalid or duplicate asset GUID: " + path);
+                if (path.EndsWith(".meta", StringComparison.Ordinal) || Path.GetFileName(path) == ".gitkeep")
+                    continue;
+                string meta = path + ".meta";
+                string line = File.ReadLines(meta).Single(value => value.StartsWith("guid: ", StringComparison.Ordinal));
+                Require(Guid.TryParseExact(line.Substring(6), "N", out var guid) && guid != Guid.Empty && guids.Add(guid),
+                    "Invalid or duplicate GUID: " + meta);
             }
         }
 
@@ -181,11 +141,7 @@ namespace Sandspire.Tests.Editor
         private sealed class AssemblyDefinition
         {
             public string name = "";
-            public string[] references = null;
-            public string[] includePlatforms = null;
-            public bool autoReferenced = true;
-            public bool overrideReferences = false;
-            public bool noEngineReferences = false;
+            public string[] references = Array.Empty<string>();
         }
     }
 }

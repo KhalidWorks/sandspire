@@ -20,11 +20,11 @@ namespace Sandspire.Editor.Generators
             "UI", "Infrastructure"
         };
 
-        private static readonly string[] EmptyFolders =
+        private static readonly string[] ReservedFolders =
         {
             "Content/Data/Balance", "Content/Data/Bosses", "Content/Data/Economy", "Content/Data/Enemies",
             "Content/Data/Rooms", "Content/Data/Skills", "Content/Data/Towers", "Content/Schemas",
-            "Editor/BuildTools", "Editor/Generators", "Editor/Importers", "Editor/Validators",
+            "Editor/BuildTools", "Editor/Importers", "Editor/Validators",
             "Generated", "Scenes",
             "Runtime/Infrastructure/Ads", "Runtime/Infrastructure/Analytics",
             "Runtime/Infrastructure/Platform", "Runtime/Infrastructure/Purchases", "Runtime/Infrastructure/Save",
@@ -47,10 +47,10 @@ namespace Sandspire.Editor.Generators
 
             foreach (string feature in Features)
                 AddFeatureFiles(files, feature);
+            foreach (string folder in ReservedFolders)
+                files.Add(folder + "/.gitkeep", "");
             return files;
         }
-
-        public static IEnumerable<string> Folders() => EmptyFolders;
 
         private static string RuntimeFolder(string module) =>
             Features.Contains(module) ? "Runtime/Features/" + module + "/Core" : "Runtime/" + module;
@@ -61,10 +61,7 @@ namespace Sandspire.Editor.Generators
             files.Add(folder + "/Unity/Sandspire.Gameplay.Unity.asmref", Reference("Gameplay.Unity"));
             files.Add(folder + "/Tests/Sandspire.Tests.Core.asmref", Reference("Tests.Core"));
             files.Add(folder + "/README.md",
-                $"# {feature}\n\n" +
-                "- `Core/` owns Unity-free feature logic and state. Share interfaces through Contracts.\n" +
-                "- `Unity/` contains feature adapters compiled into Sandspire.Gameplay.Unity.\n" +
-                "- `Tests/` contains feature logic checks compiled into Sandspire.Tests.Core.\n");
+                "`Core/` owns feature logic and state, `Unity/` holds adapters, and `Tests/` holds logic checks.\n");
         }
 
         private static string Reference(string module) =>
@@ -79,14 +76,9 @@ namespace Sandspire.Editor.Generators
             bool editorOnly = module is "Editor" or "Tests.Core" or "Tests.Editor";
             bool pure = Array.IndexOf(RuntimeModules, module) is >= 0 and < 12;
             string platforms = editorOnly ? "\"Editor\"" : "";
-            files.Add($"{folder}/{name}.asmdef", "{\n" +
-                $"    \"name\": \"{name}\",\n" +
-                $"    \"references\": [{references}],\n" +
-                $"    \"includePlatforms\": [{platforms}],\n" +
-                "    \"autoReferenced\": false,\n" +
-                "    \"overrideReferences\": true,\n" +
-                $"    \"noEngineReferences\": {(pure ? "true" : "false")}\n" +
-                "}\n");
+            files.Add($"{folder}/{name}.asmdef",
+                $"{{\"name\": \"{name}\", \"references\": [{references}],\n" +
+                $" \"includePlatforms\": [{platforms}], \"autoReferenced\": false, \"overrideReferences\": true, \"noEngineReferences\": {(pure ? "true" : "false")}}}\n");
         }
 
         private static IEnumerable<string> Dependencies(string module) => module switch
@@ -99,6 +91,11 @@ namespace Sandspire.Editor.Generators
             "Gameplay.Unity" => Features.Concat(new[] { "Foundation", "Contracts", "Content" }),
             "Composition" => RuntimeModules,
             "Editor" => RuntimeModules.Append("Composition"),
+            _ => FeatureOrTestDependencies(module)
+        };
+
+        private static string[] FeatureOrTestDependencies(string module) => module switch
+        {
             "Tests.Core" => new[] { "Foundation" },
             "Tests.PlayMode" => new[] { "Foundation", "Gameplay.Unity" },
             "Tests.Editor" => new[] { "Foundation", "Editor" },

@@ -18,20 +18,17 @@ namespace Sandspire.Editor.Generators
         {
             GenerateAt(ProjectRoot);
             AssetDatabase.Refresh();
-            Debug.Log("Sandspire foundation generated.");
         }
 
         public static void GenerateAt(string root)
         {
-            EnsureFolder(root, "");
-            foreach (string folder in FoundationLayout.Folders())
-                EnsureFolder(root, folder);
-
             foreach (var file in FoundationLayout.Files())
             {
                 string path = Path.Combine(root, file.Key);
                 EnsureFolder(root, file.Key.Substring(0, file.Key.LastIndexOf('/')));
-                EnsureMeta(path, file.Key, false);
+                // Unity ignores dotfiles. The placeholder keeps the folder in a clean checkout.
+                if (Path.GetFileName(path) != ".gitkeep")
+                    EnsureMeta(path, file.Key, false);
                 byte[] bytes = Utf8.GetBytes(file.Value);
                 if (!File.Exists(path) || !File.ReadAllBytes(path).SequenceEqual(bytes))
                     File.WriteAllBytes(path, bytes);
@@ -41,11 +38,9 @@ namespace Sandspire.Editor.Generators
         private static void EnsureFolder(string root, string relativePath)
         {
             string path = Path.Combine(root, relativePath);
+            int separator = relativePath.LastIndexOf('/');
             if (relativePath.Length != 0)
-            {
-                int separator = relativePath.LastIndexOf('/');
                 EnsureFolder(root, separator < 0 ? "" : relativePath.Substring(0, separator));
-            }
 
             Directory.CreateDirectory(path);
             EnsureMeta(path, relativePath, true);

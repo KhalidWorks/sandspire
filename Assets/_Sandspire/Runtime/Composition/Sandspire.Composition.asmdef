@@ -1,8 +1,2 @@
-{
-    "name": "Sandspire.Composition",
-    "references": ["Sandspire.Bosses", "Sandspire.Combat", "Sandspire.Content", "Sandspire.Contracts", "Sandspire.Economy", "Sandspire.Enemies", "Sandspire.Foundation", "Sandspire.Gameplay.Unity", "Sandspire.Infrastructure", "Sandspire.Movement", "Sandspire.Presentation", "Sandspire.Progression", "Sandspire.Rooms", "Sandspire.Runs", "Sandspire.Skills", "Sandspire.UI"],
-    "includePlatforms": [],
-    "autoReferenced": false,
-    "overrideReferences": true,
-    "noEngineReferences": false
-}
+{"name": "Sandspire.Composition", "references": ["Sandspire.Bosses", "Sandspire.Combat", "Sandspire.Content", "Sandspire.Contracts", "Sandspire.Economy", "Sandspire.Enemies", "Sandspire.Foundation", "Sandspire.Gameplay.Unity", "Sandspire.Infrastructure", "Sandspire.Movement", "Sandspire.Presentation", "Sandspire.Progression", "Sandspire.Rooms", "Sandspire.Runs", "Sandspire.Skills", "Sandspire.UI"],
+ "includePlatforms": [], "autoReferenced": false, "overrideReferences": true, "noEngineReferences": false}

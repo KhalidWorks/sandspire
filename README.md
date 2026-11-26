@@ -14,27 +14,11 @@
 
 ## التأسيس (PR-002)
 
-يحتوي `Assets/_Sandspire/Runtime` على Foundation وContracts وميزات اللعبة. لكل ميزة
-`Core` للمنطق وملكية الحالة، و`Unity` للمحوّلات التابعة لـ`Sandspire.Gameplay.Unity`،
-و`Tests` لفحوص المنطق التابعة لـ`Sandspire.Tests.Core`. توجد أدوات المحرر في
-`Editor` وفحوصه في `Tests/Editor`، ومصادر المحتوى في `Content/Data` والمخرجات في
-`Generated`. نقطة الربط اليدوي `GameCompositionRoot` في `Runtime/Composition`.
+يوزّع `Assets/_Sandspire/Runtime` الميزات إلى `Core` للمنطق والحالة، و`Unity` للمحوّلات، و`Tests` للفحوص. أدوات المحرر في `Editor`، ومصادر المحتوى في `Content/Data`، و`GameCompositionRoot` في `Runtime/Composition`.
 
-مصدر تعريفات الوحدات الـ21 ومساراتها هو
-[FoundationLayout.cs](Assets/_Sandspire/Editor/Generators/FoundationLayout.cs)، وفق
-Architecture §§2–4. عدّل المصدر ثم أعد التوليد. تُحفظ ملفات `.meta` وتبقى GUIDs
-الموجودة كما هي. تستعيد الخطوة التالية المجلدات الفارغة من ملفاتها الوصفية بعد
-checkout وقبل فتح Unity لأول مرة. شغّلها من جذر المستودع في PowerShell.
+عدّل [FoundationLayout.cs](Assets/_Sandspire/Editor/Generators/FoundationLayout.cs) لتغيير الهيكل أو تعريفات الوحدات الـ21 وفق Architecture §§2–4. تستعيد ملفات `.gitkeep` المجلدات الفارغة تلقائيًا عند checkout. يعيد أمر التوليد إنشاء أي مجلد محجوز مفقود ويحافظ على GUIDs الموجودة.
 
-```powershell
-Get-ChildItem Assets/_Sandspire -Recurse -Filter *.meta -File |
-    Where-Object { Select-String -LiteralPath $_.FullName -Pattern '^folderAsset: yes$' -Quiet } |
-    ForEach-Object { New-Item -ItemType Directory -Force -Path ($_.FullName -replace '\.meta$', '') | Out-Null }
-```
-
-استخدم Unity `6000.6.10f1`. شغّل أمر التوليد مرتين ثم أمر الفحص في عملية Unity
-مستقلة. يفحص الأمر رسم التبعيات وحالة دورة مصطنعة، ويقارن مسارات التوليد وبايتاته
-ومعرّفاته عبر تشغيلين في مجلد مؤقت. أي إخفاق يعطي رمز خروج غير صفري.
+استخدم Unity `6000.6.10f1`. شغّل أمر التوليد مرتين ثم أمر الفحص في عملية Unity مستقلة. يفحص الأمر الرسم ودورة مصطنعة وثبات المسارات والبايتات وGUIDs عبر تشغيلين في مجلد مؤقت. يعطي أي إخفاق رمز خروج غير صفري.
 
 ```text
 "<Unity executable>" -batchmode -quit -projectPath "<repo>" -executeMethod Sandspire.Editor.Generators.FoundationGenerator.Generate -logFile -
