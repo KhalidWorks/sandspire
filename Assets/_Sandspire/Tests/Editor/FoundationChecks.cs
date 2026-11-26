@@ -24,6 +24,9 @@ namespace Sandspire.Tests.Editor
         {
             string[] paths = Directory.GetFiles(root, "*.asmdef", SearchOption.AllDirectories);
             Require(paths.Length == 21, $"Expected 21 assembly definitions, found {paths.Length}.");
+            foreach (string path in paths)
+                Require(Directory.EnumerateFiles(Path.GetDirectoryName(path), "*.cs", SearchOption.AllDirectories).Any(),
+                    "Assembly folder has no C# scripts: " + path);
             var assemblies = paths.Select(path => JsonUtility.FromJson<AssemblyDefinition>(File.ReadAllText(path))).ToArray();
             Require(assemblies.Single(assembly => assembly.name == "Sandspire.Tests.PlayMode").defineConstraints
                 .SequenceEqual(new[] { "UNITY_INCLUDE_TESTS" }), "PlayMode assembly must be restricted to test builds.");

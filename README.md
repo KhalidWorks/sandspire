@@ -14,8 +14,7 @@
 
 ## التأسيس (PR-002)
 
-`Assets/_Sandspire/Runtime` يقسّم كل ميزة إلى `Core` للمنطق والحالة، و`Unity` للمحوّلات، و`Tests` للفحوص. أدوات المحرر في `Editor`، ومصادر المحتوى في `Content/Data`، ونقطة الربط في `Runtime/Composition`. يعرّف [FoundationLayout.cs](Assets/_Sandspire/Editor/Generators/FoundationLayout.cs) الهيكل والوحدات الـ21 وفق Architecture §§2–4. تستعيد ملفات `.gitkeep` المجلدات الفارغة عند checkout، ويعيد التوليد إنشاء المفقود مع حفظ GUIDs.
-في Unity `6000.6.10f1`، شغّل التوليد مرتين ثم الفحص في عملية مستقلة. يفحص الرسم ورفض دورة مصطنعة وثبات المسارات والبايتات وGUIDs. يشير رمز خروج غير صفري إلى إخفاق.
+`Assets/_Sandspire/Runtime` يقسّم الميزات إلى `Core` للمنطق والحالة، و`Unity` للمحوّلات، و`Tests` للفحوص. يعرّف [FoundationLayout.cs](Assets/_Sandspire/Editor/Generators/FoundationLayout.cs) الهيكل والوحدات الـ21 وفق Architecture §§2–4. تحفظ `.gitkeep` المجلدات الفارغة عند checkout، ويعيد المولّد إنشاء المفقود مع حفظ GUIDs. في Unity `6000.6.10f1`، شغّل أمر التوليد مرتين ثم أمر الفحص في عملية مستقلة.
 ```text
 "<Unity executable>" -batchmode -quit -projectPath "<repo>" -executeMethod Sandspire.Editor.Generators.FoundationGenerator.Generate -logFile -
 "<Unity executable>" -batchmode -quit -projectPath "<repo>" -executeMethod Sandspire.Tests.Editor.FoundationChecks.Run -logFile -
