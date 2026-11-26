@@ -42,7 +42,7 @@ T01–T10، قوالب الغرف T01-01–T10-12، E01–E28، M01–M10، B01�
 - المتغيرات: SANDSPIRE_SDK / SANDSPIRE_NDK / SANDSPIRE_JDK تشير لأدوات Unity المضمّنة في AndroidPlayer.
 - `JAVA_TOOL_OPTIONS` و`SDKMANAGER_OPTS` = `-Duser.language=en -Duser.country=US -Duser.region=US` (لغة النظام العربية تكسر sdkmanager).
 - المحاكي للاختبار الوظيفي فقط (1–15 إطار)؛ الأداء يُقاس على هاتف حقيقي.
-- Android: IL2CPP، ARM64، min SDK 25، target 36، Portrait.
+- Android: IL2CPP، ARM64، min SDK 26 (ADR-0002)، target 36، Portrait.
 
 ## اللغة
 الواجهة عربية RTL أساسية + إنجليزية. عالم اللعب واتجاه السحب ومواضع HUD لا تنعكس.

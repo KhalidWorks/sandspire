@@ -1703,7 +1703,7 @@ t = رقم البرج (1–10)، r = رقم الغرفة (1–12)، M = مضاع
 | المكوّن | المواصفة |
 | --- | --- |
 | المحرك | Unity 6.6 (6000.6.10f1)، C# |
-| المنصات | Android (IL2CPP، ARM64، min SDK 25، target 36) ثم iOS |
+| المنصات | Android (IL2CPP، ARM64، min SDK 26 (ADR-0002)، target 36) ثم iOS |
 | العرض | Portrait، URP، كاميرا Orthographic جانبية (Cinemachine 3) |
 | الإدخال | Input System (EnhancedTouch) |
 | المحاكاة | خطوة ثابتة 120Hz مع Interpolation |
