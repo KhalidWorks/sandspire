@@ -1,4 +1,3 @@
-#if UNITY_ANDROID && !UNITY_EDITOR
 using System.Collections;
 using UnityEngine;
 using UnityEngine.Networking;
@@ -8,10 +7,14 @@ namespace Sandspire.Infrastructure
 
 public sealed class BuildShaLogger : MonoBehaviour
 {
+#if UNITY_ANDROID && !UNITY_EDITOR
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+#endif
     private static void StartLogging()
     {
-        new GameObject("BuildShaLogger").AddComponent<BuildShaLogger>().StartCoroutine(ReadStamp());
+        var logger = new GameObject("BuildShaLogger").AddComponent<BuildShaLogger>();
+        DontDestroyOnLoad(logger.gameObject);
+        logger.StartCoroutine(logger.ReadStamp());
     }
 
     private IEnumerator ReadStamp()
@@ -25,4 +28,3 @@ public sealed class BuildShaLogger : MonoBehaviour
     }
 }
 }
-#endif

@@ -83,6 +83,8 @@ public static class BuildScript
             options = BuildOptions.None,
         };
         var s = BuildPipeline.BuildPlayer(opts).summary;
+        if (s.result == BuildResult.Succeeded)
+            Debug.Log($"SANDSPIRE BUILD: size={s.totalSize} errors={s.totalErrors} time={s.totalTime}");
         if (s.result != BuildResult.Succeeded)
             Debug.LogError($"SANDSPIRE BUILD: {s.result} size={s.totalSize} errors={s.totalErrors} time={s.totalTime}");
         return s.result == BuildResult.Succeeded;
