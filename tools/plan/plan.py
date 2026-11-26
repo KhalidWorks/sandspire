@@ -47,7 +47,7 @@ F="F"
 pr(F,"Foundation","المجلدات و21 asmdef بمولد حتمي + اختبار DAG + Composition Root فارغ + README","Architect",300,60,"UE","G")
 pr(F,"CI","فحوص سريعة: حدود الأسطر لكل نوع، README، الملفات المولدة","Tools",300,150,"PY","")
 pr(F,"CI","أداة تحليل C#: طول الدالة، التعقيد، المعاملات، الحقول","Tools",380,200,"NET","")
-pr(F,"CI","أداة تحليل C#: نطاق Namespaces + noEngineReferences + مراجع asmdef","Tools",250,150,"NET","")
+pr(F,"CI","أداة تحليل C#: نطاق Namespaces + noEngineReferences + مراجع asmdef + فحص الحتمية وفق CONTRACTS بما يشمل Content ومحولات Gameplay.Unity المتصلة بالمحاكاة (ومراجعة ما لا يُفحص آليًا)","Tools",250,150,"NET","")
 pr(F,"CI","DependencyGate: Allowlist + فحص UPM وDLL وPlugins + اختبار رفض","Tools",380,200,"PY","")
 pr(F,"CI","GitHub Actions + قالب PR + فحص التقرير ونطاق التعديل وSHA المراجع","Tools",260,100,"GHA, PY","")
 pr(F,"Unity","انتقال URP فقط + صور مرجعية قبل/بعد","Architect",150,50,"URP","F")
@@ -59,12 +59,15 @@ pr(F,"Unity","run_tests.ps1 + build.ps1 كـCLI موحد + تقرير نتائج
 pr(F,"Foundation","DeterministicRng بتيارات منفصلة","Gameplay",200,150,"C#","")
 pr(F,"Foundation","Vec2 والرياضيات بلا Unity","Gameplay",250,150,"C#","")
 pr(F,"Foundation","المعرّفات النوعية (ContentId، EntityId، DashId…)","Architect",200,120,"C#","")
-pr(F,"Foundation","Buffers وPools نقية بلا تخصيص ذاكرة","Gameplay",250,150,"C#, PERF","")
+pr(F,"Foundation","Buffers وPools نقية بلا تخصيص ذاكرة + Sandspire.Foundation.Ordered.CopyKeys بترتيب حتمي ودون تخصيص","Gameplay",250,150,"C#, PERF","")
 pr(F,"Foundation","FixedStepClock 120Hz + Hit-stop + overrun","Gameplay",250,180,"C#","")
 pr(F,"Contracts","ناقل الأحداث النوعي (readonly struct، 0B، ترتيب صريح)","Architect",280,200,"C#, PERF","")
 pr(F,"Foundation","واجهة Logging بلا تخصيص في الحلقة","Tools",150,80,"C#","")
 # ---------- P0: Content pipeline + movement ----------
 A="P0"
+pr(A,"Runs","Runs: minimal SimulationHost — الساعة وتيارات RNG وIHitStopRequester وIEntityIdAllocator وترتيب الخطوة وISimCommandSink وعلامة الإيقاف في RunManager؛ بعد PR-012 وPR-013 وقبل PR-020، واستكمال RunManager في PR-048","Gameplay",250,150,"C#")
+P[-1]["standalone"] = True
+P[-1]["plan_id"] = "PR-013A"
 pr(A,"Content","JSON Schemas: balance + enemies + skills","Content",350,0,"JSON","F")
 pr(A,"Content","JSON Schemas: rooms + towers + bosses + economy","Content",400,0,"JSON","")
 pr(A,"CI","مدقق المحتوى: Schema + المراجع + المعرّفات المكررة","Tools",300,180,"PY, JSON","")
@@ -130,7 +133,7 @@ pr(B,"Infrastructure","CodeCoverage + MemoryProfiler في CI","Tools",150,0,"COV
 pr(B,"QA","أتمتة قياس الأداء على Android فعلي وربطها بالـCommit","QA",300,200,"PERF, UTF")
 # ---------- P2: Tower 1 ----------
 C="P2"
-pr(C,"Runs","عقد نقاط استكمال الجولة وملكية حالة الحفظ","Gameplay",180,170,"C#","P1")
+pr(C,"Runs","عقد نقاط استكمال الجولة وملكية حالة الحفظ + استكمال RunManager","Gameplay",180,170,"C#","P1")
 pr(C,"Runs","RunState + آلة حالات الجولة","Gameplay",320,280,"C#")
 pr(C,"Gameplay.Unity","RunDirector","Gameplay",250,120,"UE, UTF","")
 pr(C,"Runs","المفترقات والنسخ الخطرة","Gameplay",250,200,"C#","")
@@ -319,7 +322,7 @@ def merge(plist):
     for i,p in enumerate(plist): p["owner"]=writer_for(p); p["cap"]=cap_for(p); p["i"]=i
     out=[]; open_={}
     for p in plist:
-        sens = p["cap"]==600
+        sens = p["cap"]==600 or p.get("standalone", False)
         mod = "Tooling" if p["module"] in ("QA","Tools","CI") else p["module"]
         key=(p["phase"],mod,p["owner"],p["cap"])
         g=open_.get(key)
