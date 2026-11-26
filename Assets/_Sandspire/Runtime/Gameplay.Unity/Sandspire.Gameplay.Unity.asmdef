@@ -1,0 +1,8 @@
+{
+    "name": "Sandspire.Gameplay.Unity",
+    "references": ["Sandspire.Bosses", "Sandspire.Combat", "Sandspire.Content", "Sandspire.Contracts", "Sandspire.Economy", "Sandspire.Enemies", "Sandspire.Foundation", "Sandspire.Movement", "Sandspire.Progression", "Sandspire.Rooms", "Sandspire.Runs", "Sandspire.Skills"],
+    "includePlatforms": [],
+    "autoReferenced": false,
+    "overrideReferences": true,
+    "noEngineReferences": false
+}

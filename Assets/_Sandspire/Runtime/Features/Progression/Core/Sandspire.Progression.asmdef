@@ -1,0 +1,8 @@
+{
+    "name": "Sandspire.Progression",
+    "references": ["Sandspire.Contracts", "Sandspire.Economy", "Sandspire.Foundation"],
+    "includePlatforms": [],
+    "autoReferenced": false,
+    "overrideReferences": true,
+    "noEngineReferences": true
+}

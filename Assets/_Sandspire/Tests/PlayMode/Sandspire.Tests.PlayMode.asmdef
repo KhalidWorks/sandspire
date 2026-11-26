@@ -1,0 +1,8 @@
+{
+    "name": "Sandspire.Tests.PlayMode",
+    "references": ["Sandspire.Foundation", "Sandspire.Gameplay.Unity"],
+    "includePlatforms": [],
+    "autoReferenced": false,
+    "overrideReferences": true,
+    "noEngineReferences": false
+}

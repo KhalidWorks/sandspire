@@ -1,0 +1,8 @@
+{
+    "name": "Sandspire.Tests.Core",
+    "references": ["Sandspire.Foundation"],
+    "includePlatforms": ["Editor"],
+    "autoReferenced": false,
+    "overrideReferences": true,
+    "noEngineReferences": false
+}
