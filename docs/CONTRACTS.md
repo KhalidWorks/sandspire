@@ -1,6 +1,6 @@
 # ملخص لخالد
 
-- هذا العقد يحدد ترتيب المحاكاة ومسؤولية كل نظام قبل بدء التنفيذ، ويحتاج اعتمادك.
+- هذا العقد المعتمد يحدد ترتيب المحاكاة ومسؤولية كل نظام قبل بدء التنفيذ.
 - تبقى السحبة أثناء توقف الضربة محفوظة وتُنفذ عند أول فرصة متاحة.
 - القتال يملك القلوب والحصانة والحاجز؛ الحركة تملك الموضع والسرعة والاندفاع.
 - تُحسب الأخطار والضرر قبل نتيجة الغرفة؛ موت اللاعب ينهي الجولة حتى لو اكتمل الهدف في الخطوة نفسها.
@@ -8,16 +8,16 @@
 - في اللعب العادي، إغلاق التطبيق والعودة إليه يعيدان الغرفة الحالية من حالة دخولها المحفوظة، أو يكملان من الغرفة التالية عند الإغلاق بين الغرف؛ وإرساله للخلفية أثناء القتال يعيد الغرفة من حالة دخولها؛ الإيقاف اليدوي يحتفظ بالحالة. في التحدي اليومي المصنف، الخلفية توقف اللعب تلقائيًا ويستأنف من اللحظة نفسها دون إعادة الغرفة، وإغلاق التطبيق أو قتله من اللاعب أو النظام ينهي المحاولة بالنقاط المحققة. الموت المسجل لا يُلغى.
 - إذا أُغلق التطبيق بعد وقوع الموت وقبل تأكيد حفظه الدائم، تبقى فجوة يجب أن يغلقها PR-048 وPR-067 قبل ضمان عدم التراجع عن الموت.
 - النقاط المكتسبة بعد آخر حفظ عند دخول الغرفة تضيع إذا قُتل التطبيق.
-- قرارات التطبيق المطلوب اعتمادها أو رفضها موجودة في آخر الوثيقة.
+- قرارات التطبيق المعتمدة موجودة في آخر الوثيقة.
 
 # ADR-0001 — Unified contracts
 
-Status: Proposed · Date: 2026-11-26
+Status: Accepted (Khalid, 2026-11-26) · Date: 2026-11-26
 
-قاعدة إتاحة Foundation لكل assembly معتمدة من خالد 2026-11-26 مسبقًا، قبل اعتماد بقية ADR-0001.
+قاعدة إتاحة Foundation لكل assembly معتمدة من خالد 2026-11-26، ضمن ADR-0001.
 
 Scope: Tower 1 and the foundations needed to implement it; Architecture §§3–10.1,
-GDD §§4, 5.3, 8, 13, 14, 15.6–15.7. Khalid's approval is required before TASK-0001.
+GDD §§4, 5.3, 8, 13, 14, 15.6–15.7. Khalid approved ADR-0001 before TASK-0001.
 Configuration values below are initial GDD values, not hard-coded constants.
 
 ## 1. Simulation and time
@@ -74,8 +74,7 @@ Configuration values below are initial GDD values, not hard-coded constants.
   `GetHashCode` or `HashCode` are forbidden outside `GetHashCode` overrides. Ordered iteration is mandatory for `Dictionary` and `HashSet`: everyone uses
   `Sandspire.Foundation.Ordered.CopyKeys`, which PR-011 (Foundation utilities) builds to copy keys into a caller-owned buffer and sort in place without allocation. Until PR-011 merges, no feature PR may enumerate `Dictionary` or `HashSet` in simulation code. Once available, only its body may enumerate these collections; ban `foreach`
   and LINQ over them and their key/value, `IDictionary` or `IEnumerable` views elsewhere. Every simulation sort must use a deterministic total, tie-free order between distinct items, including the Ordered comparers;
-  tests cover this and indirect enumeration. Presentation callbacks cannot decide outcomes. Proposed Roslyn enforcement belongs in PR-005, subject to an approved PR_PLAN
-  change; it does not yet exist. Scope: Sandspire.Foundation, Sandspire.Contracts, Sandspire.Movement, Sandspire.Combat, Sandspire.Skills, Sandspire.Enemies, Sandspire.Bosses,
+  tests cover this and indirect enumeration. Presentation callbacks cannot decide outcomes. Roslyn enforcement belongs in PR-005; it does not yet exist. Scope: Sandspire.Foundation, Sandspire.Contracts, Sandspire.Movement, Sandspire.Combat, Sandspire.Skills, Sandspire.Enemies, Sandspire.Bosses,
   Sandspire.Rooms, Sandspire.Runs, Sandspire.Economy, Sandspire.Progression and Sandspire.Content. Simulation-facing Sandspire.Gameplay.Unity adapters, including collision candidates and
   spawning, follow the same rules and are reviewed for them. Checks reject banned symbols and collection enumeration in scope; aliased views and total ordering require
   review where not mechanically checkable. Dependency checks reject Presentation references from simulation.
@@ -135,10 +134,9 @@ in that order of containment; references and subscriptions cannot outlive their 
 | `operation_id` | Opaque unique ID | Initiator requests from `IIdGenerator` for an out-of-step operation and reuses on retry |
 | `save_request_id` | Opaque unique ID | Save caller requests from `IIdGenerator` per logical save request and reuses on retry |
 
-A new small P0 PR, **Runs: minimal SimulationHost**, follows PR-012/013 and precedes PR-020:
+PR-013A, **Runs: minimal SimulationHost**, follows PR-012/013 and precedes PR-020:
 it owns room RNG stream lifecycle and the FixedStepClock instance, feeds the clock and executes the ordered step, and implements
-`IHitStopRequester`, `IEntityIdAllocator` and `ISimCommandSink`; it also includes the pause-state part of RunManager, with a pause flag behind a read-only Contracts view. Composition wires these to their consumers. Full RunManager remains in PR-048. Adding this PR to PR_PLAN awaits
-Khalid’s approval below.
+`IHitStopRequester`, `IEntityIdAllocator` and `ISimCommandSink`; it also includes the pause-state part of RunManager, with a pause flag behind a read-only Contracts view. Composition wires these to their consumers. Full RunManager remains in PR-048.
 
 `IIdGenerator` is declared in Contracts, implemented by Infrastructure outside the
 scanned assemblies, and injected by Composition into callers including Runs and Economy. Its opaque IDs are unique;
@@ -192,8 +190,7 @@ Save and economy tasks specify storage mechanics, failure handling and recovery.
   `Towers/`, `Enemies/`, `Skills/`, `Bosses/`, `Rooms/`, `Balance/`, `Economy/`; add other content-type directories when needed. Each definition file is named
   `<ID>_<snake_case>.json`, e.g. `E01_sword_qarin.json`. Each definition stores its `content_id` in the `"id"` property, required by its schema. Balance/manifest files are named for their data, not given invented content IDs.
 - IDs are unique and stable: T01–T10, E01–E28, M01–M10, B01–B10, L/F/I/D/S01–08, SYN01–12, W01–W06, ARM00–ARM03, C01–C06, A01–A36.
-  Proposed room template IDs follow GDD §6.6, e.g. `T01-01`; §13.3 is a save example, not a format definition. Existing CI accepts `T03-R05-07` instead, and
-  AGENTS.md lists neither. Do not author templates until Khalid decides below and the ID list and CI are aligned in an approved change.
+  Room template IDs follow GDD §6.6, from `T01-01` through `T10-12`; §13.3 is a save example, not a format definition.
   References use IDs, never localized names; content text uses localization keys.
 - Place one JSON Schema per data type in `Assets/_Sandspire/Content/Schemas/`. Reject unknown properties (`additionalProperties: false`), invalid types, ranges,
   IDs and required fields. CI validates all JSON with the approved pinned validator, then checks uniqueness, references and room reachability/solvability. Schemas and
@@ -240,15 +237,13 @@ persistence. Grant requests arising in a step are handed off after the step; Eco
 commits outside simulation and publishes RewardGranted with an operation_id only after
 durable success. Failure returns to the caller as a typed result outside the step.
 
-## Open questions for Khalid
+## Owner decisions (approved 2026-11-26)
 
-1. هل توافق على استعادة شحنة القتل باستدعاء مباشر من القتال حسب Architecture §4 بدل حدث GDD §14.4؟ (توصية: موافقة)
-2. هل توافق على تنظيم الميزات والتبعيات في Architecture §§2–3 عند اختلافه مع رسم GDD §§14.3–14.4؟ (توصية: موافقة)
-3. هل توافق على حدود الملفات وسياسة الاختبارات في Architecture §§1 و10.1 عند اختلافها مع GDD §§14.9 و14.12؟ (توصية: موافقة)
-4. هل توافق على توقف الضربة لضربات السيف المباشرة فقط، بما فيها القاضية، مع استثناء هزيمة الزعيم التي توقف الضربة مهما كان مصدر الضرر، ودون سائر الحرق والضرر غير المباشر والأخطار وضرر اللاعب، وعلى 100 ms لهزيمة الزعيم، وقواعد تداخله ورصيد الإبطاء وأولوية الموت على إكمال الغرفة المذكورة أعلاه؟ (توصية: موافقة)
-5. هل توافق على صيغة قوالب الغرف في GDD §6.6 مثل `T01-01`، وتحديث قائمة AGENTS.md وفحص CI بتغيير معتمد؟ يبقى القرار معلّقًا عند الرفض. (توصية: موافقة)
-6. هل توافق على إضافة فحص الحتمية المذكور أعلاه إلى PR-005، بما يشمل Content، ومراجعة محولات Gameplay.Unity المتصلة بالمحاكاة، وتحديث PR_PLAN بتغيير معتمد؟ الفحص غير موجود بعد؛ عند الرفض تُلزم قائمة تحقق للمراجع بقواعد الحتمية حتى اعتماد فحص بديل. (توصية: موافقة)
-7. هل توافق على إضافة PR صغير من P0 بعنوان Runs: minimal SimulationHost إلى PR_PLAN بعد PR-012 وPR-013 وقبل PR-020 لامتلاك الساعة وتيارات العشوائية وتنفيذ IHitStopRequester وIEntityIdAllocator، وتنفيذ ترتيب الخطوة وتغذية الساعة وواجهة أوامر المحاكاة وجزء حالة الإيقاف من RunManager، ثم استكمال RunManager في PR-048؟ عند الرفض تتقدم أول PR لـRuns على PR-020 وتتولى مهام SimulationHost، بما فيها الساعة وتيارات العشوائية وIHitStopRequester وIEntityIdAllocator. (توصية: موافقة)
-
-8. هل تؤكد أن PR-011 (Foundation utilities) يملك تنفيذ `Sandspire.Foundation.Ordered.CopyKeys` وتحديث PR_PLAN بذلك؟ (توصية: موافقة)
-
+1. تُستعاد شحنة القتل باستدعاء مباشر من القتال حسب Architecture §4 بدل حدث GDD §14.4.
+2. يُعتمد تنظيم الميزات والتبعيات في Architecture §§2–3 عند اختلافه مع رسم GDD §§14.3–14.4.
+3. تُعتمد حدود الملفات وسياسة الاختبارات في Architecture §§1 و10.1 عند اختلافها مع GDD §§14.9 و14.12.
+4. يُعتمد توقف الضربة لضربات السيف المباشرة بما فيها القاضية، وهزيمة الزعيم مهما كان مصدر الضرر بمدة 100 ms، دون سائر الحرق والضرر غير المباشر والأخطار وضرر اللاعب، مع قواعد التداخل ورصيد الإبطاء وأولوية الموت المذكورة أعلاه.
+5. تُعتمد صيغة قوالب الغرف في GDD §6.6 مثل `T01-01`، وتُحدّث قائمة AGENTS.md وفحص CI وفقها.
+6. يُضاف فحص الحتمية المذكور أعلاه إلى PR-005، بما يشمل Content ومحولات Gameplay.Unity المتصلة بالمحاكاة، مع مراجعة ما لا يمكن فحصه آليًا؛ الفحص لم يُنفذ بعد.
+7. يُضاف PR-013A الصغير من P0 بعنوان Runs: minimal SimulationHost بعد PR-012 وPR-013 وقبل PR-020، لامتلاك الساعة وتيارات العشوائية وتنفيذ IHitStopRequester وIEntityIdAllocator وترتيب الخطوة وتغذية الساعة وواجهة أوامر المحاكاة وجزء حالة الإيقاف من RunManager، ويُستكمل RunManager في PR-048.
+8. يملك PR-011 (Foundation utilities) تنفيذ `Sandspire.Foundation.Ordered.CopyKeys`.

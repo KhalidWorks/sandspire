@@ -3,7 +3,13 @@ from plan import P, LIBS
 import collections, re
 PH = {"G":"العقود (قبل أي كود)","F":"التأسيس","P0":"P0 تثبيت النموذج والحركة","P1":"P1 شريحة القتال","P2":"P2 البرج الأول (وادي الصخور)","P3":"P3 الأنظمة المشتركة","P4":"P4 البرجان 2 و3","P5":"P5 الأبراج 4–6","P6":"P6 الأبراج 7–10","P7":"P7 الموافقة والربح والـBeta","P8":"P8 مرشح الإطلاق"}
 ORDER=list(PH); P.sort(key=lambda p: ORDER.index(p['phase']))
-for i,p in enumerate(P,1): p["id"]=f"PR-{i:03d}"
+i = 0
+for p in P:
+    if p.get("plan_id"):
+        p["id"] = p["plan_id"]
+    else:
+        i += 1
+        p["id"] = f"PR-{i:03d}"
 def find(pat): return [p["id"] for p in P if re.search(pat,p["title"])]
 out=[]
 w=out.append
