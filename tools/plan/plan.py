@@ -295,7 +295,7 @@ if __name__=="__main__":
 
 # ---------- Writers & merge (v3, Khalid 2026-11-25) ----------
 # Writers: Luna 6 = most work; Terra 6.2 = medium complexity; Sol 6.2 = very complex. Reviewer: Claude Sonnet 5.5 for all.
-SOL_KEYS = ("FixedStepClock","ناقل الأحداث","SweptCollision","CombatResolver","Wallet","Ledger","SaveRepository","ترحيلات الحفظ",
+SOL_KEYS = ("SimulationHost", "FixedStepClock","ناقل الأحداث","SweptCollision","CombatResolver","Wallet","Ledger","SaveRepository","ترحيلات الحفظ",
             "RunSnapshot","تخزين اقتصادي","RoomValidator الديناميكي","RoomGenerator","ContentCatalogGenerator","DependencyGate",
             "إزالة الإعلانات","سياسة الإعلانات","عقد نقاط استكمال","المجلدات و21","DeterministicRng","نقل نموذج 0.2")
 TERRA_MODULES = ("Movement","Combat","Runs","Economy","Progression","Infrastructure","Foundation","Contracts","CI","Unity","Gameplay.Unity")
