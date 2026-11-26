@@ -185,7 +185,6 @@ public static class ProjectSetup
         PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
         PlayerSettings.Android.androidTargetDevices = AndroidTargetDevices.AllDevices;
         PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
-        // Vulkan first, OpenGL ES 3 fallback: devices and emulators without usable Vulkan still start.
         PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android, false);
         PlayerSettings.SetGraphicsAPIs(BuildTarget.Android, new[] { UnityEngine.Rendering.GraphicsDeviceType.Vulkan, UnityEngine.Rendering.GraphicsDeviceType.OpenGLES3 });
         Debug.Log("SANDSPIRE: archs=" + PlayerSettings.Android.targetArchitectures);
