@@ -4,6 +4,8 @@
 
 **اقرأ بالترتيب:** هذا الملف ← `docs/ARCHITECTURE.md` (كيف نبني: الوحدات والملكية والفحوص) ← `docs/DEPENDENCIES.md` (المكتبات المسموحة والممنوعة) ← ملف مهمتك في `docs/tasks/` ← أقسام `docs/GDD-v2.0.md` المذكورة في المهمة. لا تحتاج قراءة المشروع كله.
 
+**Read docs/LESSONS.md before every task and follow every lesson.**
+
 عند التعارض: GDD يحدد ماذا نبني، وARCHITECTURE يحدد كيف.
 
 ## مبادئ ثابتة
