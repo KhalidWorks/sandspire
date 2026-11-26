@@ -76,9 +76,10 @@ namespace Sandspire.Editor.Generators
             bool editorOnly = module is "Editor" or "Tests.Core" or "Tests.Editor";
             bool pure = Array.IndexOf(RuntimeModules, module) is >= 0 and < 12;
             string platforms = editorOnly ? "\"Editor\"" : "";
+            string constraints = module == "Tests.PlayMode" ? ", \"defineConstraints\": [\"UNITY_INCLUDE_TESTS\"]" : "";
             files.Add($"{folder}/{name}.asmdef",
                 $"{{\"name\": \"{name}\", \"references\": [{references}],\n" +
-                $" \"includePlatforms\": [{platforms}], \"autoReferenced\": false, \"overrideReferences\": true, \"noEngineReferences\": {(pure ? "true" : "false")}}}\n");
+                $" \"includePlatforms\": [{platforms}], \"autoReferenced\": false, \"overrideReferences\": true, \"noEngineReferences\": {(pure ? "true" : "false")}{constraints}}}\n");
         }
 
         private static IEnumerable<string> Dependencies(string module) => module switch

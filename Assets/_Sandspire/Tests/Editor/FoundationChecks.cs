@@ -24,8 +24,10 @@ namespace Sandspire.Tests.Editor
         {
             string[] paths = Directory.GetFiles(root, "*.asmdef", SearchOption.AllDirectories);
             Require(paths.Length == 21, $"Expected 21 assembly definitions, found {paths.Length}.");
-            return paths.Select(path => JsonUtility.FromJson<AssemblyDefinition>(File.ReadAllText(path)))
-                .ToDictionary(assembly => assembly.name, assembly => assembly.references, StringComparer.Ordinal);
+            var assemblies = paths.Select(path => JsonUtility.FromJson<AssemblyDefinition>(File.ReadAllText(path))).ToArray();
+            Require(assemblies.Single(assembly => assembly.name == "Sandspire.Tests.PlayMode").defineConstraints
+                .SequenceEqual(new[] { "UNITY_INCLUDE_TESTS" }), "PlayMode assembly must be restricted to test builds.");
+            return assemblies.ToDictionary(assembly => assembly.name, assembly => assembly.references, StringComparer.Ordinal);
         }
 
         private static void CheckGraph(Dictionary<string, string[]> graph)
@@ -113,7 +115,8 @@ namespace Sandspire.Tests.Editor
         private static void CheckProjectOutputs(string root)
         {
             foreach (var file in FoundationLayout.Files())
-                Require(File.ReadAllBytes(Path.Combine(root, file.Key)).SequenceEqual(Encoding.UTF8.GetBytes(file.Value)),
+                Require(Encoding.UTF8.GetString(File.ReadAllBytes(Path.Combine(root, file.Key))).Replace("\r\n", "\n") ==
+                    file.Value.Replace("\r\n", "\n"),
                     "Generated asset differs from the layout: " + file.Key);
 
             var guids = new HashSet<Guid>();
@@ -142,6 +145,7 @@ namespace Sandspire.Tests.Editor
         {
             public string name = "";
             public string[] references = Array.Empty<string>();
+            public string[] defineConstraints = Array.Empty<string>();
         }
     }
 }

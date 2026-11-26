@@ -1,6 +1,5 @@
 using System;
 using System.IO;
-using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using UnityEditor;
@@ -29,9 +28,9 @@ namespace Sandspire.Editor.Generators
                 // Unity ignores dotfiles. The placeholder keeps the folder in a clean checkout.
                 if (Path.GetFileName(path) != ".gitkeep")
                     EnsureMeta(path, file.Key, false);
-                byte[] bytes = Utf8.GetBytes(file.Value);
-                if (!File.Exists(path) || !File.ReadAllBytes(path).SequenceEqual(bytes))
-                    File.WriteAllBytes(path, bytes);
+                string expected = file.Value.Replace("\r\n", "\n");
+                if (!File.Exists(path) || Utf8.GetString(File.ReadAllBytes(path)).Replace("\r\n", "\n") != expected)
+                    File.WriteAllText(path, expected, Utf8);
             }
         }
 

@@ -14,12 +14,8 @@
 
 ## التأسيس (PR-002)
 
-يوزّع `Assets/_Sandspire/Runtime` الميزات إلى `Core` للمنطق والحالة، و`Unity` للمحوّلات، و`Tests` للفحوص. أدوات المحرر في `Editor`، ومصادر المحتوى في `Content/Data`، و`GameCompositionRoot` في `Runtime/Composition`.
-
-عدّل [FoundationLayout.cs](Assets/_Sandspire/Editor/Generators/FoundationLayout.cs) لتغيير الهيكل أو تعريفات الوحدات الـ21 وفق Architecture §§2–4. تستعيد ملفات `.gitkeep` المجلدات الفارغة تلقائيًا عند checkout. يعيد أمر التوليد إنشاء أي مجلد محجوز مفقود ويحافظ على GUIDs الموجودة.
-
-استخدم Unity `6000.6.10f1`. شغّل أمر التوليد مرتين ثم أمر الفحص في عملية Unity مستقلة. يفحص الأمر الرسم ودورة مصطنعة وثبات المسارات والبايتات وGUIDs عبر تشغيلين في مجلد مؤقت. يعطي أي إخفاق رمز خروج غير صفري.
-
+`Assets/_Sandspire/Runtime` يقسّم كل ميزة إلى `Core` للمنطق والحالة، و`Unity` للمحوّلات، و`Tests` للفحوص. أدوات المحرر في `Editor`، ومصادر المحتوى في `Content/Data`، ونقطة الربط في `Runtime/Composition`. يعرّف [FoundationLayout.cs](Assets/_Sandspire/Editor/Generators/FoundationLayout.cs) الهيكل والوحدات الـ21 وفق Architecture §§2–4. تستعيد ملفات `.gitkeep` المجلدات الفارغة عند checkout، ويعيد التوليد إنشاء المفقود مع حفظ GUIDs.
+في Unity `6000.6.10f1`، شغّل التوليد مرتين ثم الفحص في عملية مستقلة. يفحص الرسم ورفض دورة مصطنعة وثبات المسارات والبايتات وGUIDs. يشير رمز خروج غير صفري إلى إخفاق.
 ```text
 "<Unity executable>" -batchmode -quit -projectPath "<repo>" -executeMethod Sandspire.Editor.Generators.FoundationGenerator.Generate -logFile -
 "<Unity executable>" -batchmode -quit -projectPath "<repo>" -executeMethod Sandspire.Tests.Editor.FoundationChecks.Run -logFile -
