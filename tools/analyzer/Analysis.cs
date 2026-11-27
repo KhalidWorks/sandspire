@@ -70,7 +70,8 @@ public static class Analysis
             Add(result, new Finding(path, line, name, "parameters", limit, parameters));
             if (body == null) continue;
             var span = body.GetLocation().GetLineSpan();
-            Add(result, new Finding(path, line, name, "length", 40, span.EndLinePosition.Line - span.StartLinePosition.Line + 1));
+            int length = span.EndLinePosition.Line - span.StartLinePosition.Line + 1;
+            Add(result, new Finding(path, line, name, "length", 40, length));
             var complexity = new Complexity();
             complexity.Visit(body);
             Add(result, new Finding(path, line, name, "cyclomatic", 10, complexity.Cyclomatic));
