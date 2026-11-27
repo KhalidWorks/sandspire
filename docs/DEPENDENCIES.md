@@ -49,7 +49,7 @@
 | Unity Profiler + FrameTimingManager | Allowed Now | مدمج | القياس (Metrics Adapter) |
 | Code Coverage | Approved for P1 | com.unity.testtools.codecoverage، يُقفل | CI |
 | Memory Profiler | Approved for P1 | com.unity.memoryprofiler، يُقفل | Editor وQA |
-| .NET SDK | Allowed Now (TASK-0001) | .NET 8 LTS، Patch مقفل في `global.json` | أداة التحليل خارج Unity |
+| .NET SDK | Allowed Now (TASK-0001) | .NET 10 LTS، Patch مقفل في `global.json` | أداة التحليل خارج Unity |
 | Microsoft.CodeAnalysis.CSharp | Allowed Now (TASK-0001) | NuGet، مقفل في `packages.lock.json` | طول الدوال والتعقيد ونطاق الاستخدام |
 | Python | Allowed Now | 3.12.x مقفل | سكربتات CI |
 | jsonschema (Python) | Allowed Now (TASK-0003) | مقفل مع Hash في `requirements.txt` | فحص JSON Schema في CI (لا تحقق Schema داخل اللعبة) |
