@@ -117,7 +117,11 @@ static class Tests
     }
     static int Main()
     {
-        try { Metrics(); Coverage(); AssemblyReferences(); Integration(); Console.WriteLine($"PASS: {count} checks"); return 0; }
+        try
+        {
+            Metrics(); Coverage(); AssemblyReferences(); Integration();
+            Console.WriteLine($"PASS: {count} checks"); return 0;
+        }
         catch (Exception e) { Console.Error.WriteLine(e); return 1; }
         finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
     }
