@@ -27,11 +27,13 @@ public static class Program
         string root = Path.GetFullPath(args.Length > 0 ? args[0] : ".");
         string assets = Path.Combine(root, "Assets");
         if (!Directory.Exists(assets)) throw new DirectoryNotFoundException(assets);
-        var files = Directory.GetFiles(assets, "*.cs", SearchOption.AllDirectories).OrderBy(x => x, StringComparer.Ordinal).ToArray();
+        var files = Directory.GetFiles(assets, "*.cs", SearchOption.AllDirectories).OrderBy(x => x,
+            StringComparer.Ordinal).ToArray();
         var findings = Analysis.Analyze(root, files);
         string baselinePath = Path.Combine(root, "tools/analyzer/baseline.txt");
         var baseline = File.Exists(baselinePath) ? File.ReadAllLines(baselinePath).Where(x => x.Length > 0)
-            .Select(x => x.Split('|')).ToDictionary(x => string.Join('|', x.Take(3)), x => int.Parse(x[3]), StringComparer.Ordinal) : new();
+            .Select(x => x.Split('|')).ToDictionary(x => string.Join('|', x.Take(3)), x => int.Parse(x[3]),
+                StringComparer.Ordinal) : new();
         var violations = findings.Where(f => !baseline.TryGetValue(f.Key, out int value) || f.Actual > value).ToArray();
         foreach (var finding in violations) Console.WriteLine(finding);
         Console.WriteLine($"Analyzer: {(violations.Length == 0 ? "PASS" : "FAIL")} ({violations.Length} violations)");

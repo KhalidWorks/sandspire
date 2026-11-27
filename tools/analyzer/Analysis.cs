@@ -25,11 +25,14 @@ public static class Analysis
             .ThenBy(f => f.Declaration, StringComparer.Ordinal).ThenBy(f => f.Metric, StringComparer.Ordinal).ToList();
     }
 
-    static string Relative(string root, SyntaxNode node) => Path.GetRelativePath(root, node.SyntaxTree.FilePath).Replace('\\', '/');
+    static string Relative(string root, SyntaxNode node) => Path.GetRelativePath(root,
+        node.SyntaxTree.FilePath).Replace('\\', '/');
     static int Line(SyntaxNode node) => node.GetLocation().GetLineSpan().StartLinePosition.Line + 1;
     static string Name(SyntaxNode node)
     {
-        var prefix = node.Ancestors().Where(n => n is BaseNamespaceDeclarationSyntax or BaseTypeDeclarationSyntax or MethodDeclarationSyntax or ConstructorDeclarationSyntax or LocalFunctionStatementSyntax).Reverse().Select(Part);
+        var prefix = node.Ancestors().Where(n => n is BaseNamespaceDeclarationSyntax or BaseTypeDeclarationSyntax or
+            MethodDeclarationSyntax or ConstructorDeclarationSyntax or
+            LocalFunctionStatementSyntax).Reverse().Select(Part);
         return string.Join(".", prefix.Append(Part(node)));
     }
     static string Part(SyntaxNode node) => node switch
@@ -49,13 +52,17 @@ public static class Analysis
 
     static void AnalyzeFunctions(string root, SyntaxTree tree, List<Finding> result)
     {
-        foreach (var node in tree.GetRoot().DescendantNodes().Where(n => n is MethodDeclarationSyntax or ConstructorDeclarationSyntax or LocalFunctionStatementSyntax))
+        foreach (var node in tree.GetRoot().DescendantNodes().Where(n => n is MethodDeclarationSyntax or
+            ConstructorDeclarationSyntax or LocalFunctionStatementSyntax))
         {
             var (body, parameters, limit) = node switch
             {
-                MethodDeclarationSyntax m => ((SyntaxNode)(m.Body ?? (SyntaxNode)m.ExpressionBody?.Expression), m.ParameterList.Parameters.Count, 4),
-                ConstructorDeclarationSyntax c => ((SyntaxNode)(c.Body ?? (SyntaxNode)c.ExpressionBody?.Expression), c.ParameterList.Parameters.Count, 5),
-                LocalFunctionStatementSyntax l => ((SyntaxNode)(l.Body ?? (SyntaxNode)l.ExpressionBody?.Expression), l.ParameterList.Parameters.Count, 4),
+                MethodDeclarationSyntax m => ((SyntaxNode)(m.Body ?? (SyntaxNode)m.ExpressionBody?.Expression),
+                    m.ParameterList.Parameters.Count, 4),
+                ConstructorDeclarationSyntax c => ((SyntaxNode)(c.Body ?? (SyntaxNode)c.ExpressionBody?.Expression),
+                    c.ParameterList.Parameters.Count, 5),
+                LocalFunctionStatementSyntax l => ((SyntaxNode)(l.Body ?? (SyntaxNode)l.ExpressionBody?.Expression),
+                    l.ParameterList.Parameters.Count, 4),
                 _ => (null, 0, 4)
             };
             string path = Relative(root, node), name = Name(node);
@@ -79,9 +86,12 @@ public static class Analysis
         foreach (var group in types)
         {
             var parts = group.ToArray();
-            int count = parts.Sum(t => t.Members.OfType<FieldDeclarationSyntax>().Sum(f => f.Declaration.Variables.Count));
+            int count = parts.Sum(t => t.Members.OfType<FieldDeclarationSyntax>().Sum(f =>
+                f.Declaration.Variables.Count));
             bool data = parts.All(t => t.Members.All(IsDataMember));
-            int limit = data && (parts[0] is RecordDeclarationSyntax || parts[0].Identifier.Text.EndsWith("Dto", StringComparison.Ordinal) || parts[0].Identifier.Text.EndsWith("DTO", StringComparison.Ordinal)) ? 20 : 12;
+            int limit = data && (parts[0] is RecordDeclarationSyntax || parts[0].Identifier.Text.EndsWith("Dto",
+                StringComparison.Ordinal) || parts[0].Identifier.Text.EndsWith("DTO", StringComparison.Ordinal)) ?
+                20 : 12;
             var first = parts.OrderBy(t => Relative(root, t), StringComparer.Ordinal).ThenBy(Line).First();
             Add(result, Relative(root, first), Line(first), TypeName(first), "fields", limit, count);
         }
@@ -90,13 +100,17 @@ public static class Analysis
     static bool IsDataMember(MemberDeclarationSyntax member) => member switch
     {
         FieldDeclarationSyntax => true,
-        PropertyDeclarationSyntax p => p.ExpressionBody == null && p.AccessorList != null && p.AccessorList.Accessors.All(a => a.Body == null && a.ExpressionBody == null),
+        PropertyDeclarationSyntax p => p.ExpressionBody == null && p.AccessorList != null &&
+            p.AccessorList.Accessors.All(a => a.Body == null && a.ExpressionBody == null),
         BaseTypeDeclarationSyntax => true,
         DelegateDeclarationSyntax => true,
         _ => false
     };
 
-    static string TypeName(TypeDeclarationSyntax t) => string.Join(".", t.Ancestors().OfType<BaseNamespaceDeclarationSyntax>().Reverse().Select(n => n.Name.ToString()).Concat(t.AncestorsAndSelf().OfType<TypeDeclarationSyntax>().Reverse().Select(n => n.Identifier.Text + "`" + (n.TypeParameterList?.Parameters.Count ?? 0))));
+    static string TypeName(TypeDeclarationSyntax t) => string.Join(".",
+        t.Ancestors().OfType<BaseNamespaceDeclarationSyntax>().Reverse().Select(n =>
+        n.Name.ToString()).Concat(t.AncestorsAndSelf().OfType<TypeDeclarationSyntax>().Reverse().Select(n =>
+        n.Identifier.Text + "`" + (n.TypeParameterList?.Parameters.Count ?? 0))));
     static string Assembly(string file)
     {
         var dir = new DirectoryInfo(Path.GetDirectoryName(file));
