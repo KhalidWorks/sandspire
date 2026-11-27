@@ -7,6 +7,7 @@ fail = 0
 for c in checks:
     fail |= subprocess.call([sys.executable, str(here / c)])
 root = here.parent.parent.resolve()
+fail |= subprocess.call([sys.executable, str(root / "tools/analyzer/tests/runner_test.py")], cwd=root)
 project = root / "tools" / "analyzer" / "Analyzer.csproj"
 try:
     restore = subprocess.call(["dotnet", "restore", str(project), "--locked-mode"], cwd=root)

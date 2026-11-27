@@ -94,12 +94,6 @@ static class Tests
         File.WriteAllText(Path.Combine(root, "Assets/A.cs"), "class {");
         var invalid = Run("dotnet", $"\"{dll}\" \"{root}\"", repo);
         Check(invalid.Item1 != 0 && invalid.Item2.Contains("error"), "invalid input exit");
-        RunnerFailure(repo);
-    }
-    static void RunnerFailure(string repo)
-    {
-        var result = Run("python", "tools/analyzer/tests/runner_test.py", repo);
-        Check(result.Item1 == 0, "runner integration: " + result.Item2);
     }
     static int Main()
     {
