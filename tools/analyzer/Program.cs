@@ -29,8 +29,11 @@ public static class Program
             .Select(x => x.Split('|')).ToDictionary(x => string.Join('|', x.Take(3)), x => int.Parse(x[3]),
                 StringComparer.Ordinal) : new();
         var violations = findings.Where(f => !baseline.TryGetValue(f.Key, out int value) || f.Actual > value).ToArray();
+        var boundaries = Boundaries.Check(root, files);
+        foreach (var error in boundaries) Console.WriteLine(error);
         foreach (var finding in violations) Console.WriteLine(finding);
-        Console.WriteLine($"Analyzer: {(violations.Length == 0 ? "PASS" : "FAIL")} ({violations.Length} violations)");
-        return violations.Length == 0 ? 0 : 1;
+        string status = violations.Length + boundaries.Count == 0 ? "PASS" : "FAIL";
+        Console.WriteLine($"Analyzer: {status} ({violations.Length + boundaries.Count} violations)");
+        return violations.Length + boundaries.Count == 0 ? 0 : 1;
     }
 }

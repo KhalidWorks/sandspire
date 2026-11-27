@@ -47,9 +47,28 @@ F="F"
 pr(F,"Foundation","المجلدات و21 asmdef بمولد حتمي + اختبار DAG + Composition Root فارغ + README","Architect",300,60,"UE","G")
 pr(F,"CI","فحوص سريعة: حدود الأسطر لكل نوع، README، الملفات المولدة","Tools",300,150,"PY","")
 pr(F,"CI","أداة تحليل C#: طول الدالة، التعقيد، المعاملات، الحقول","Tools",380,200,"NET","")
-pr(F,"CI","أداة تحليل C#: نطاق Namespaces + noEngineReferences + مراجع asmdef + فحص الحتمية وفق CONTRACTS بما يشمل Content ومحولات Gameplay.Unity المتصلة بالمحاكاة (ومراجعة ما لا يُفحص آليًا)","Tools",250,150,"NET","")
+pr(F,"CI",(
+    'حدود تجميعات C#: ملكية المصدر عبر asmdef/asmref ونطاق Namespaces، ورسم مراجع asmdef '
+    'بالاسم وGUID والسقوف والدورات، وفرض noEngineReferences وفحص استخدام واجهات محرك '
+    'Unity في التجميعات النقية؛ اختبارات محلية وتوثيق التغطية؛ بعد PR-002 وPR-003 '
+    'وPR-004. قرار المالك: يُؤجَّل GitHub Actions ومجلد `.github` بالكامل، بما فيه قالب '
+    'PR، حتى قرار المضي أو التوقف للبرج الأول.'
+    ),"Tools",420,160,"NET, PY","")
+P[-1]["standalone"] = True
+pr(F,"CI",(
+    'فحص الحتمية بـRoslyn وفق CONTRACTS §1 في الوحدات النقية بما فيها Content ومحولات '
+    'Gameplay.Unity المتصلة بالمحاكاة؛ الرموز والأسماء المستعارة واستثناء GetHashCode '
+    'وحظر تعداد Dictionary/HashSet إلا في جسم Ordered.CopyKeys؛ اختبارات وتوثيق التغطية '
+    'والمراجعة اليدوية؛ بعد PR-005 وقبل PR-007'
+    ),"Tools",510,200,"NET, PY","")
+P[-1].update(standalone=True, plan_id="PR-005A", writer="Sol 6.2")
+pr(F,"CI",(
+    'فحص محلي لتقرير التسليم والمراجعة المستقلة وSHA الرأس ونتيجة P0/P1، ونطاق فرق Git '
+    'وطرفَي إعادة التسمية، وتطبيع مسارات Windows، واحتساب السقف والأدلة والأصول الثنائية '
+    'وفق §3؛ توثيق صيغة التقرير وإدراج test_pr_checks.py في run_all.py؛ بعد PR-005'
+    ),"Tools",300,150,"PY","")
+P[-1].update(standalone=True, plan_id="PR-005B")
 pr(F,"CI","DependencyGate: Allowlist + فحص UPM وDLL وPlugins + اختبار رفض","Tools",380,200,"PY","")
-pr(F,"CI","GitHub Actions + قالب PR + فحص التقرير ونطاق التعديل وSHA المراجع","Tools",260,100,"GHA, PY","")
 pr(F,"Unity","انتقال URP فقط + صور مرجعية قبل/بعد","Architect",150,50,"URP","F")
 pr(F,"Unity","تعطيل وحدات Unity غير المطلوبة بعد فحص المراجع","Architect",150,100,"UE")
 pr(F,"Unity","نقل نموذج 0.2 للهيكل بلا تغيير سلوك + Golden Tests (مقارنة قبل/بعد URP)","Architect",300,300,"UE, UTF","")
@@ -281,6 +300,8 @@ def apply_test_policy(plist):
         keep.append(p)
     plist[:]=keep
 apply_test_policy(P)
+for item in P:
+    if item.get("plan_id") == "PR-005B": item["test"] = 150
 
 if __name__=="__main__":
     import collections
@@ -319,7 +340,7 @@ def cap_for(p):
     if m in ("Editor","CI","Tools","QA"): return 800
     return 1000
 def merge(plist):
-    for i,p in enumerate(plist): p["owner"]=writer_for(p); p["cap"]=cap_for(p); p["i"]=i
+    for i,p in enumerate(plist): p["owner"]=p.get("writer", writer_for(p)); p["cap"]=cap_for(p); p["i"]=i
     out=[]; open_={}
     for p in plist:
         sens = p["cap"]==600 or p.get("standalone", False)

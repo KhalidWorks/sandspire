@@ -108,6 +108,22 @@ static class Tests
         Check(findings.Count == 1 && Has(findings.ToArray(), "fields", 20), "GUID asmref grouping");
         Directory.Delete(a, true); Directory.Delete(b, true); Directory.Delete(c, true);
     }
+    static void BoundaryChecks()
+    {
+        string dir = Path.Combine(root, "Assets/_Sandspire/Runtime/Features/Movement/Core");
+        Directory.CreateDirectory(dir);
+        string asm = Path.Combine(dir, "Movement.asmdef"), file = Path.Combine(dir, "Move.cs");
+        File.WriteAllText(asm, "{\"name\":\"Sandspire.Movement\"}");
+        File.WriteAllText(file, "namespace Sandspire.Movement.Core; class Move {} ");
+        Check(!Boundaries.Check(root, new[] { file }).Any(), "valid namespace");
+        File.WriteAllText(file, "namespace Sandspire.Combat; class Move {} ");
+        Check(Boundaries.Check(root, new[] { file }).Any(), "wrong namespace");
+        File.WriteAllText(file, "using U = UnityEngine.Vector3; namespace Sandspire.Movement; class Move {} ");
+        Check(Boundaries.Check(root, new[] { file }).Any(x => x.Contains("UnityEngine")), "engine alias");
+        File.WriteAllText(asm, "{\"name\":\"Sandspire.Combat\"}");
+        Check(Boundaries.Check(root, new[] { file }).Any(x => x.Contains("conflicts")), "feature owner");
+        Directory.Delete(Path.Combine(root, "Assets/_Sandspire"), true);
+    }
     static (int, string) Run(string exe, string args, string cwd)
     {
         using var p = Process.Start(new ProcessStartInfo(exe, args) { WorkingDirectory = cwd, RedirectStandardOutput
@@ -142,7 +158,7 @@ static class Tests
     {
         try
         {
-            Metrics(); Coverage(); AssemblyReferences(); Integration();
+            Metrics(); Coverage(); AssemblyReferences(); BoundaryChecks(); Integration();
             Console.WriteLine($"PASS: {count} checks"); return 0;
         }
         catch (Exception e) { Console.Error.WriteLine(e); return 1; }

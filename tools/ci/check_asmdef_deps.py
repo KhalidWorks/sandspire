@@ -55,6 +55,13 @@ for name, entries in sorted(definitions.items()):
                 if len(definitions.get(ref, [])) != 1:
                     errors.append(f"{f}: missing or ambiguous internal reference {ref}")
         graph.setdefault(name, set()).update(refs)
+        if "_Sandspire" in f.parts and name.startswith("Sandspire.") and name not in ALLOWED and name not in {
+            "Sandspire.Composition", "Sandspire.Editor", "Sandspire.Tests.Core",
+            "Sandspire.Tests.PlayMode", "Sandspire.Tests.Editor"
+        }:
+            errors.append(f"{f}: unknown Sandspire assembly")
+        if name.startswith("Sandspire.Tests.") and len(refs - {"Sandspire.Foundation"}) > 1:
+            errors.append(f"{f}: test assembly may reference only Foundation and one tested assembly")
         if name in ALLOWED and not refs <= ALLOWED[name]:
             errors.append(f"{f}: forbidden refs: {sorted(refs - ALLOWED[name])}")
         internal = refs - {"Sandspire.Foundation", "Sandspire.Contracts"}

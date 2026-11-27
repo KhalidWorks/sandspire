@@ -35,3 +35,17 @@ its violation is fixed. Diagnostics are sorted by path, line, declaration, metri
 Supervisor waiver, 2026-11-27: inactive preprocessor branches and complexity in
 lambdas, accessors and operators are not analyzed. Field-like
 events are excluded.
+
+## Assembly boundaries (Architecture §§2–3, 8)
+
+The analyzer checks top-level types under `Assets/_Sandspire` against their nearest
+asmdef or asmref owner and feature directory. Namespaces may extend the assembly
+or feature root. Generated C# is checked too; legacy sources outside that tree
+are excluded. Pure assemblies, including Content, reject syntactic UnityEngine
+names and imports, including aliases. The asmdef checker validates references,
+GUIDs, cycles, limits and noEngineReferences independently of Unity.
+
+Only default preprocessor branches are parsed. Reviewers must inspect inactive
+branches, indirect or unresolved engine aliases and source ownership when adding
+assemblies or asmrefs. These checks do not compile the project or prove API use
+through external wrappers; review those dependencies separately.
