@@ -7,34 +7,46 @@ ROOT = Path(__file__).resolve().parents[2]
 LEGACY = 'Assets/Scripts/HeroController.cs'
 
 
-def limit_for(path, content):
+# Named base classes are followed across project files. Aliases and ambiguous
+# class names require compiler-level resolution and are outside this fast scan.
+TOKEN = re.compile(r'''//[^\n]*|/\*[\s\S]*?\*/|@"(?:""|[^"])*"|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'(?:)''', re.M)
+CLASS = re.compile(r'\bclass\s+(\w+)(?:\s*<[^>{}]*>)?\s*:\s*([^{};]+)')
+
+
+def class_bases(content):
+    clean = TOKEN.sub(' ', content)
+    return [(name, re.findall(r'\b\w+\b', bases.split('where')[0]))
+            for name, bases in CLASS.findall(clean)]
+
+
+def mono_classes(contents):
+    classes = [pair for content in contents for pair in class_bases(content)]
+    known = {'MonoBehaviour'}
+    while True:
+        expanded = known | {name for name, bases in classes if known.intersection(bases)}
+        if expanded == known:
+            return known
+        known = expanded
+
+
+def cs_limit(path, content, mono):
     parts = path.parts
-    name = path.name
-    if name.endswith('.cs'):
-        if name.endswith('.g.cs'):
-            return 600
-        if any(p in ('Tests', 'Test', 'EditMode', 'PlayMode') for p in parts):
-            return 400
-        if 'Editor' in parts:
-            return 350
-        if 'Composition' in parts:
-            return 300
-        if any(p in ('Unity', 'Gameplay.Unity', 'Presentation', 'UI', 'Infrastructure') for p in parts):
-            return 250
-        if re.search(r'\b(?:MonoBehaviour|UnityEngine\.MonoBehaviour)\b', content):
-            return 250
-        return 350
-    if name.endswith('.json') and parts[:3] == ('Assets', '_Sandspire', 'Content'):
-        if len(parts) >= 5 and parts[3] == 'Data':
-            return {'Enemies': 200, 'Skills': 200, 'Bosses': 200,
-                    'Rooms': 300, 'Balance': 300}.get(parts[4])
-    if name.endswith('.uxml'):
-        return 300
-    if name.endswith('.uss'):
-        return 400
-    if path.as_posix() == 'docs/CONTRACTS.md':
-        return 300
-    return None
+    rules = [(path.name.endswith('.g.cs'), 600),
+             (bool(set(parts) & {'Tests', 'Test', 'EditMode', 'PlayMode'}), 400),
+             ('Editor' in parts, 350), ('Composition' in parts, 300),
+             (bool(set(parts) & {'Unity', 'Gameplay.Unity', 'Presentation', 'UI', 'Infrastructure'}), 250),
+             (any(name in mono for name, _ in class_bases(content)), 250)]
+    return next((limit for matches, limit in rules if matches), 350)
+
+
+def limit_for(path, content, mono=None):
+    if path.suffix == '.cs':
+        return cs_limit(path, content, mono or mono_classes([content]))
+    parts = path.parts
+    if path.suffix == '.json' and parts[:4] == ('Assets', '_Sandspire', 'Content', 'Data'):
+        return {'Enemies': 200, 'Skills': 200, 'Bosses': 200,
+                'Rooms': 300, 'Balance': 300}.get(parts[4] if len(parts) > 4 else '')
+    return {'.uxml': 300, '.uss': 400}.get(path.suffix, 300 if path.as_posix() == 'docs/CONTRACTS.md' else None)
 
 
 def check(root):
@@ -42,6 +54,7 @@ def check(root):
     if not (root / 'Assets').is_dir():
         return ['Assets: missing or unreadable directory']
     paths = list((root / 'Assets').rglob('*')) + [root / 'docs/CONTRACTS.md']
+    contents = {}
     for file in sorted(paths):
         if file.is_dir():
             continue
@@ -50,15 +63,18 @@ def check(root):
             continue
         try:
             content = file.read_text(encoding='utf-8')
-            limit = limit_for(path, content)
-            count = len(content.splitlines())
-            if path.as_posix() == LEGACY and limit == 250 and count > limit:
-                limit = 265
-            if limit is not None and count > limit:
-                errors.append(f'{path}: {count} lines (limit {limit})')
+            contents[path] = content
         except (OSError, UnicodeError) as exc:
-            errors.append(f'{path}: {exc}')
-    return errors
+            errors.append(f'{path.as_posix()}: {exc}')
+    mono = mono_classes(content for path, content in contents.items() if path.suffix == '.cs')
+    for path, content in contents.items():
+        limit = limit_for(path, content, mono)
+        count = len(content.splitlines())
+        if path.as_posix() == LEGACY and limit == 250 and count > limit:
+            limit = 265
+        if limit is not None and count > limit:
+            errors.append(f'{path.as_posix()}: {count} lines (limit {limit})')
+    return sorted(errors)
 
 
 def main():

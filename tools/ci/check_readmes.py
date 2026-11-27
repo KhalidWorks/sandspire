@@ -10,14 +10,14 @@ def check(root):
     try:
         paths = [root / 'README.md'] + [p / 'README.md' for p in features.iterdir() if p.is_dir()]
     except OSError as exc:
-        return [f'{features.relative_to(root)}: {exc}']
+        return [f'{features.relative_to(root).as_posix()}: {exc}']
     errors = []
     for path in sorted(paths):
         try:
             if not path.read_text(encoding='utf-8').strip():
-                errors.append(f'{path.relative_to(root)}: empty README')
+                errors.append(f'{path.relative_to(root).as_posix()}: empty README')
         except (OSError, UnicodeError) as exc:
-            errors.append(f'{path.relative_to(root)}: {exc}')
+            errors.append(f'{path.relative_to(root).as_posix()}: {exc}')
     return errors
 
 

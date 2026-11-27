@@ -24,7 +24,8 @@ def candidates(root):
             continue
         rel = path.relative_to(root).as_posix()
         name = path.name
-        if (name.endswith(('.asmdef', '.asmref', '.asmdef.meta', '.asmref.meta'))
+        if (rel.startswith(PREFIX + 'Generated/')
+                or name.endswith(('.asmdef', '.asmref', '.asmdef.meta', '.asmref.meta'))
                 or name in ('AssemblyInfo.cs', 'AssemblyInfo.cs.meta', '.gitkeep')
                 or (len(path.relative_to(base).parts) == 4
                     and path.relative_to(base).parts[:2] == ('Runtime', 'Features')
@@ -58,8 +59,8 @@ def check_plan(root):
             shutil.copytree(root / 'tools/plan', temp / 'tools/plan', ignore=shutil.ignore_patterns('__pycache__'))
             (temp / 'docs').mkdir()
             result = subprocess.run(
-                [sys.executable, str(temp / 'tools/plan/render.py')],
-                cwd=temp, capture_output=True, text=True)
+                [sys.executable, '-X', 'utf8', str(temp / 'tools/plan/render.py')],
+                cwd=temp, capture_output=True, text=True, encoding='utf-8')
             if result.returncode:
                 return [f'docs/PR_PLAN.md: generator failed: {result.stderr.strip()}']
             if digest((temp / 'docs/PR_PLAN.md').read_bytes()) != digest((root / 'docs/PR_PLAN.md').read_bytes()):

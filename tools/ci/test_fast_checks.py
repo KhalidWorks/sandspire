@@ -54,6 +54,25 @@ class FastChecks(unittest.TestCase):
                 if name == 'docs/CONTRACTS.md':
                     self.write(name, 'contract\n')
 
+    def test_mono_inheritance_and_comments(self):
+        self.write('Assets/Base.cs', 'class Base : UnityEngine.MonoBehaviour {}')
+        self.write('Assets/Child.cs', 'class Child : Base {}\n' + 'x\n' * 250)
+        self.write('Assets/Logic.cs', '// no MonoBehaviour\n' + 'x\n' * 300)
+        self.write('Assets/String.cs', 'string s = "class Fake : MonoBehaviour";\n' + 'x\n' * 300)
+        errors = lines.check(self.root)
+        self.assertEqual(len(errors), 1)
+        self.assertIn('Assets/Child.cs: 251 lines (limit 250)', errors[0])
+
+    def test_plan_matches_drift_and_generator_failure(self):
+        render = "from pathlib import Path\nPath('docs/PR_PLAN.md').write_text('خطة ≥', encoding='utf-8')\n"
+        self.write('tools/plan/render.py', render)
+        plan = self.write('docs/PR_PLAN.md', 'خطة ≥')
+        self.assertFalse(generated.check_plan(self.root))
+        plan.write_text('changed', encoding='utf-8')
+        self.assertIn('generated content differs', generated.check_plan(self.root)[0])
+        self.write('tools/plan/render.py', 'raise RuntimeError("broken")')
+        self.assertIn('generator failed', generated.check_plan(self.root)[0])
+
     def test_legacy_exception_cannot_grow(self):
         path = self.write(lines.LEGACY, 'class A : MonoBehaviour {}\n' + 'x\n' * 264)
         self.assertFalse(lines.check(self.root))
@@ -101,6 +120,10 @@ class FastChecks(unittest.TestCase):
         self.write(name, 'generated\n')
         new = 'Assets/_Sandspire/Runtime/Foundation/New.asmdef'
         self.write(new, '{}')
+        self.assertIn(new, generated.check_baseline(self.root)[0])
+        (self.root / new).unlink()
+        new = 'Assets/_Sandspire/Generated/Catalog.g.cs'
+        self.write(new, 'generated')
         self.assertIn(new, generated.check_baseline(self.root)[0])
 
     def test_aggregate_fails_when_check_fails(self):
