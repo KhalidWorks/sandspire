@@ -19,7 +19,7 @@ cyclomatic 3, cognitive 1. Local function bodies do not contribute to the parent
 
 Only explicitly declared fields count, including static and each variable in a
 declaration. Partial types are grouped by namespace, containing types and nearest
-asmdef (or Unity's default Editor/runtime assembly). Nested types are separate.
+asmdef or asmref assembly name (or Unity's default Editor/runtime assembly). Nested types are separate.
 A type gets the 20-field exception only if named with suffix `Dto` or `DTO`, or
 is a record, and all its parts contain only fields, auto-properties, nested types or delegates. Other classes have a 12-field limit.
 
@@ -30,7 +30,6 @@ its violation is fixed. Diagnostics are sorted by path, line, declaration, metri
 ## Known limits
 
 Supervisor waiver, 2026-11-27: inactive preprocessor branches and complexity in
-lambdas, accessors and operators are not analyzed. Assembly grouping does not
-resolve asmref files (assigned to PR-005). Else/else-if scoring follows the
-implementation above; pattern `and`/`or` and `??=` are not scored. Field-like
+lambdas, accessors and operators are not analyzed. Pattern `and`/`or` and
+`??=` are not scored. Field-like
 events are excluded, and baseline keys can collide for identical declarations.

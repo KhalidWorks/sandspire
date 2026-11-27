@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Collections.Generic;
+using System.Text.Json;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -118,8 +119,16 @@ public static class Analysis
         bool editor = false;
         while (dir != null && dir.Name != "Assets")
         {
-            var defs = dir.GetFiles("*.asmdef");
-            if (defs.Length > 0) return defs.OrderBy(x => x.Name, StringComparer.Ordinal).First().FullName;
+            var definitions = dir.GetFiles("*.asmdef").Concat(dir.GetFiles("*.asmref"))
+                .OrderBy(x => x.Name, StringComparer.Ordinal).ToArray();
+            if (definitions.Length > 0)
+            {
+                var definition = definitions[0];
+                using var json = JsonDocument.Parse(File.ReadAllText(definition.FullName));
+                string property = definition.Extension == ".asmdef" ? "name" : "reference";
+                return json.RootElement.GetProperty(property).GetString() ?? throw new InvalidDataException(
+                    $"Missing {property} in {definition.FullName}");
+            }
             if (dir.Name == "Editor") editor = true;
             dir = dir.Parent;
         }

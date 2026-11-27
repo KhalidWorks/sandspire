@@ -53,6 +53,9 @@ static class Tests
             "local function isolation");
         var nested = Analyze("class C { void M(){ if(true){if(true){" + Ifs(5) + "}} } }");
         Check(Has(nested, "cognitive", 18), "nesting");
+        var chain = Analyze("class C { void M(){ if(true){}" +
+            string.Concat(Enumerable.Repeat("else if(true){}", 5)) + "} }");
+        Check(!chain.Any(x => x.Metric == "cognitive"), "flat else-if chain");
         Check(!Analyze("class C { void M(){ System.Action a = () => {" + Ifs(20) + "}; } }").Any(), "lambda excluded");
         var complexity = new Complexity();
         complexity.Visit(CSharpSyntaxTree.ParseText("class C { void M(){ if (a && b) {} " +
@@ -64,6 +67,23 @@ static class Tests
         bool failed = false;
         try { Analyze("class {"); } catch (InvalidDataException) { failed = true; }
         Check(failed, "parse failure");
+    }
+    static void AssemblyReferences()
+    {
+        string assets = Path.Combine(root, "Assets");
+        string a = Path.Combine(assets, "Definition"), b = Path.Combine(assets, "Reference");
+        string c = Path.Combine(assets, "Other");
+        Directory.CreateDirectory(a); Directory.CreateDirectory(b); Directory.CreateDirectory(c);
+        File.WriteAllText(Path.Combine(a, "A.asmdef"), "{\"name\":\"Game\"}");
+        File.WriteAllText(Path.Combine(b, "A.asmref"), "{\"reference\":\"Game\"}");
+        File.WriteAllText(Path.Combine(c, "B.asmdef"), "{\"name\":\"Other\"}");
+        string first = Path.Combine(a, "A.cs"), second = Path.Combine(b, "B.cs"), third = Path.Combine(c, "C.cs");
+        File.WriteAllText(first, "partial class Shared {" + Fields(10) + "}");
+        File.WriteAllText(second, "partial class Shared {" + Fields(10) + "}");
+        File.WriteAllText(third, "partial class Shared {" + Fields(10) + "}");
+        var findings = Analysis.Analyze(root, new[] { first, second, third });
+        Check(findings.Count == 1 && Has(findings.ToArray(), "fields", 20), "asmref partial assembly grouping");
+        Directory.Delete(a, true); Directory.Delete(b, true); Directory.Delete(c, true);
     }
     static (int, string) Run(string exe, string args, string cwd)
     {
@@ -97,7 +117,7 @@ static class Tests
     }
     static int Main()
     {
-        try { Metrics(); Coverage(); Integration(); Console.WriteLine($"PASS: {count} checks"); return 0; }
+        try { Metrics(); Coverage(); AssemblyReferences(); Integration(); Console.WriteLine($"PASS: {count} checks"); return 0; }
         catch (Exception e) { Console.Error.WriteLine(e); return 1; }
         finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
     }

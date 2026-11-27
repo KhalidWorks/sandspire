@@ -138,12 +138,15 @@ class FastChecks(unittest.TestCase):
 
     def test_aggregate_fails_when_check_fails(self):
         script = Path(lines.__file__).with_name('run_all.py')
-        with mock.patch('subprocess.call', side_effect=[0, 1, 0, 0, 0]):
+        with mock.patch('subprocess.call', side_effect=[0, 1, 0, 0, 0, 0, 0, 0, 0]) as calls:
             with mock.patch.object(sys, 'argv', [str(script)]), contextlib.redirect_stdout(io.StringIO()):
                 with self.assertRaises(SystemExit) as result:
                     import runpy
                     runpy.run_path(str(script), run_name='__main__')
         self.assertNotEqual(result.exception.code, 0)
+        self.assertEqual(calls.call_count, 9)
+        self.assertEqual(calls.call_args_list[-2].args[0][:2], ['dotnet', 'restore'])
+        self.assertEqual(calls.call_args_list[-1].args[0][:2], ['dotnet', 'run'])
 
 
 if __name__ == '__main__':

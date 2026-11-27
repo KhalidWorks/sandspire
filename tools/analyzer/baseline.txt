@@ -9,7 +9,7 @@ Assets/Scripts/HeroController.cs|HeroController.Move(float dt)|cyclomatic|12
 Assets/Scripts/HeroController.cs|HeroController.Move(float dt)|length|50
 Assets/Scripts/HeroVisual.cs|HeroVisual.Play(Pose p)|cyclomatic|11
 Assets/Scripts/HudOverlay.cs|HudOverlay`0|fields|13
-Assets/Scripts/HudOverlay.cs|HudOverlay.OnGUI()|cognitive|51
+Assets/Scripts/HudOverlay.cs|HudOverlay.OnGUI()|cognitive|49
 Assets/Scripts/HudOverlay.cs|HudOverlay.OnGUI()|cyclomatic|29
 Assets/Scripts/HudOverlay.cs|HudOverlay.OnGUI()|length|61
 Assets/Scripts/Metrics.cs|Metrics`0|fields|25

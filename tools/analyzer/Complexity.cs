@@ -15,7 +15,12 @@ public sealed class Complexity : CSharpSyntaxWalker
     public override void VisitSimpleLambdaExpression(SimpleLambdaExpressionSyntax node) { }
     public override void VisitParenthesizedLambdaExpression(ParenthesizedLambdaExpressionSyntax node) { }
     public override void VisitAnonymousMethodExpression(AnonymousMethodExpressionSyntax node) { }
-    public override void VisitIfStatement(IfStatementSyntax node) => Branch(node);
+    public override void VisitIfStatement(IfStatementSyntax node)
+    {
+        Cyclomatic++; Cognitive += 1 + depth;
+        depth++; Visit(node.Condition); Visit(node.Statement); depth--;
+        Visit(node.Else);
+    }
     public override void VisitForStatement(ForStatementSyntax node) => Branch(node);
     public override void VisitForEachStatement(ForEachStatementSyntax node) => Branch(node);
     public override void VisitForEachVariableStatement(ForEachVariableStatementSyntax node) => Branch(node);
