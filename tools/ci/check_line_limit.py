@@ -39,6 +39,8 @@ def limit_for(path, content):
 
 def check(root):
     errors = []
+    if not (root / 'Assets').is_dir():
+        return ['Assets: missing or unreadable directory']
     paths = list((root / 'Assets').rglob('*')) + [root / 'docs/CONTRACTS.md']
     for file in sorted(paths):
         if file.is_dir():

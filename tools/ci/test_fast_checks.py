@@ -66,6 +66,17 @@ class FastChecks(unittest.TestCase):
         self.write('docs/OTHER.md', 'x\n' * 301)
         self.assertFalse(lines.check(self.root))
 
+    def test_missing_required_roots(self):
+        (self.root / 'Assets').rmdir()
+        self.assertIn('Assets', lines.check(self.root)[0])
+        self.assertIn('Features', readmes.check(self.root)[0])
+
+    def test_missing_and_empty_root_readme(self):
+        (self.root / 'Assets/_Sandspire/Runtime/Features').mkdir(parents=True)
+        self.assertIn('README.md', readmes.check(self.root)[0])
+        self.write('README.md', '')
+        self.assertIn('empty README', readmes.check(self.root)[0])
+
     def test_readmes(self):
         self.write('README.md', 'root')
         feature = 'Assets/_Sandspire/Runtime/Features/Combat/README.md'
