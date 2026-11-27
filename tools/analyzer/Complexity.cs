@@ -14,17 +14,24 @@ public sealed class Complexity : CSharpSyntaxWalker
         if (node == null || node is LocalFunctionStatementSyntax or LambdaExpressionSyntax or
             AnonymousMethodExpressionSyntax) return;
         if (node is IfStatementSyntax conditional) { VisitIf(conditional); return; }
-        if (node is ForStatementSyntax or ForEachStatementSyntax or ForEachVariableStatementSyntax or
-            WhileStatementSyntax or DoStatementSyntax or CatchClauseSyntax or ConditionalExpressionSyntax)
+        if (IsBranch(node))
         { Cyclomatic++; Nested(node); return; }
         if (node is SwitchStatementSyntax or SwitchExpressionSyntax) { Nested(node); return; }
-        if (node is SwitchSectionSyntax section) Cyclomatic += section.Labels.Count;
-        if (node is SwitchExpressionArmSyntax) Cyclomatic++;
-        if (node is BinaryPatternSyntax || node.IsKind(SyntaxKind.LogicalAndExpression) ||
-            node.IsKind(SyntaxKind.LogicalOrExpression) || node.IsKind(SyntaxKind.CoalesceExpression) ||
-            node.IsKind(SyntaxKind.CoalesceAssignmentExpression)) { Cyclomatic++; Cognitive++; }
+        CountDecision(node);
         base.Visit(node);
     }
+    void CountDecision(SyntaxNode node)
+    {
+        if (node is SwitchSectionSyntax section) Cyclomatic += section.Labels.Count;
+        if (node is SwitchExpressionArmSyntax) Cyclomatic++;
+        if (IsBooleanDecision(node)) { Cyclomatic++; Cognitive++; }
+    }
+    static bool IsBranch(SyntaxNode node) => node is ForStatementSyntax or ForEachStatementSyntax or
+        ForEachVariableStatementSyntax or WhileStatementSyntax or DoStatementSyntax or CatchClauseSyntax or
+        ConditionalExpressionSyntax;
+    static bool IsBooleanDecision(SyntaxNode node) => node is BinaryPatternSyntax ||
+        node.IsKind(SyntaxKind.LogicalAndExpression) || node.IsKind(SyntaxKind.LogicalOrExpression) ||
+        node.IsKind(SyntaxKind.CoalesceExpression) || node.IsKind(SyntaxKind.CoalesceAssignmentExpression);
     void Nested(SyntaxNode node)
     {
         Cognitive += 1 + depth; depth++;

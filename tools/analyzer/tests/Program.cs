@@ -53,6 +53,8 @@ static class Tests
         var local = Analyze("class C { void M(){ void L(){" + Ifs(10) + "} } }");
         Check(local.Count(x => x.Metric == "cyclomatic") == 1 && local[0].Declaration.Contains("L("),
             "local function isolation");
+        var getter = Analyze("class C { int P { get { int L(){" + Ifs(10) + " return 1; } return L(); } } }");
+        Check(getter.Any(x => x.Declaration.Contains("P.get.L(") && x.Metric == "cyclomatic"), "getter local");
         var nested = Analyze("class C { void M(){ if(true){if(true){" + Ifs(5) + "}} } }");
         Check(Has(nested, "cognitive", 18), "nesting");
         var nestedElse = Analyze("class C { void M(){ if(true){} else {" + Ifs(8) + "} } }");
