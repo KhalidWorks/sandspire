@@ -115,7 +115,8 @@
     "Assets/_Sandspire/Runtime/Features/Movement/Tests/Sandspire.Tests.Core.asmref.meta": "d030952123cf569f2caddaee94b32dc87a29135956c6ae13ec8362554715bffb",
     "Assets/_Sandspire/Runtime/Features/Movement/Unity.meta": "7e62f16c2d43e084d433e64daf2536a1846ca83788314c5899838550b87a91ee",
     "Assets/_Sandspire/Runtime/Features/Movement/Unity/Sandspire.Gameplay.Unity.asmref": "66d4efc2289f4034701fbf8c4d3e47e2fed6383ed10edf8c15c53223a523d5eb",
-    "Assets/_Sandspire/Runtime/Features/Movement/Unity/Sandspire.Gameplay.Unity.asmref.meta": "0d057af0c8f4ef0fbdb3d43054d278df8a165613a2bdd7711ffe4ed6c64a8fb0",
+    "Assets/_Sandspire/Runtime/Features/Movement/Unity/Sandspire.Gameplay.Unity.asmref.meta":
+      "0d057af0c8f4ef0fbdb3d43054d278df8a165613a2bdd7711ffe4ed6c64a8fb0",
     "Assets/_Sandspire/Runtime/Features/Progression.meta": "e6cd46c5cb0319c83f2fb47a9a5ff2d695ad50b493027689916edc643acb36eb",
     "Assets/_Sandspire/Runtime/Features/Progression/Core.meta": "e47c3a83d983e3b9e69dfa89f585267ed37d19e794fe9ec641038df2f2c89647",
     "Assets/_Sandspire/Runtime/Features/Progression/Core/AssemblyInfo.cs": "10fe657ba38dff771c3ee717239ce56ca15c8d7a51c68f036b67897bd73bb119",
@@ -129,7 +130,8 @@
     "Assets/_Sandspire/Runtime/Features/Progression/Tests/Sandspire.Tests.Core.asmref.meta": "a8b040d8bc26f7a6f5de421fbb27f50c427b9490c46e1fe6a09f979e585842b1",
     "Assets/_Sandspire/Runtime/Features/Progression/Unity.meta": "11c1f29a420d164aea8f4f0a9d4ed31e62d02c4abc19d76906419945fb990795",
     "Assets/_Sandspire/Runtime/Features/Progression/Unity/Sandspire.Gameplay.Unity.asmref": "66d4efc2289f4034701fbf8c4d3e47e2fed6383ed10edf8c15c53223a523d5eb",
-    "Assets/_Sandspire/Runtime/Features/Progression/Unity/Sandspire.Gameplay.Unity.asmref.meta": "0e961c759ae6eaf494accabe423201e8a6c2f0c68356df785d3ee735e825b623",
+    "Assets/_Sandspire/Runtime/Features/Progression/Unity/Sandspire.Gameplay.Unity.asmref.meta":
+      "0e961c759ae6eaf494accabe423201e8a6c2f0c68356df785d3ee735e825b623",
     "Assets/_Sandspire/Runtime/Features/Rooms.meta": "66bebb6bd9bcfdf9ef1de47cfd88e2776cc85a4cabd8a9bc9d1985646b52d436",
     "Assets/_Sandspire/Runtime/Features/Rooms/Core.meta": "0185b150e107823d8ddf6d5f7d0f8aa69617e3559a71124b29e8668f122da7b7",
     "Assets/_Sandspire/Runtime/Features/Rooms/Core/AssemblyInfo.cs": "56739b8b0f986f1014aa2ace6a10df8117dd7ff86005c67bc867244b9527a32c",

@@ -57,7 +57,9 @@ def check_plan(root):
             temp = Path(tmp)
             shutil.copytree(root / 'tools/plan', temp / 'tools/plan', ignore=shutil.ignore_patterns('__pycache__'))
             (temp / 'docs').mkdir()
-            result = subprocess.run([sys.executable, str(temp / 'tools/plan/render.py')], cwd=temp, capture_output=True, text=True)
+            result = subprocess.run(
+                [sys.executable, str(temp / 'tools/plan/render.py')],
+                cwd=temp, capture_output=True, text=True)
             if result.returncode:
                 return [f'docs/PR_PLAN.md: generator failed: {result.stderr.strip()}']
             if digest((temp / 'docs/PR_PLAN.md').read_bytes()) != digest((root / 'docs/PR_PLAN.md').read_bytes()):
