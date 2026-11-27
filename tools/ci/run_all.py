@@ -6,13 +6,14 @@ checks = ["check_line_limit.py", "check_readmes.py", "check_generated.py",
 fail = 0
 for c in checks:
     fail |= subprocess.call([sys.executable, str(here / c)])
-project = here.parent / "analyzer" / "Analyzer.csproj"
+root = here.parent.parent.resolve()
+project = root / "tools" / "analyzer" / "Analyzer.csproj"
 try:
-    restore = subprocess.call(["dotnet", "restore", str(project), "--locked-mode"])
+    restore = subprocess.call(["dotnet", "restore", str(project), "--locked-mode"], cwd=root)
     fail |= restore
     if not restore:
         fail |= subprocess.call(["dotnet", "run", "--project", str(project), "--no-restore",
-                                 "--", str(here.parent.parent)])
+                                 "--", str(root)], cwd=root)
 except OSError as exc:
     print("Analyzer startup failed:", exc, file=sys.stderr)
     fail = 1

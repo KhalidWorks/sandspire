@@ -45,9 +45,9 @@ public static class Analysis
         _ => ""
     };
 
-    static void Add(List<Finding> list, string path, int line, string name, string metric, int limit, int actual)
+    static void Add(List<Finding> list, Finding finding)
     {
-        if (actual > limit) list.Add(new Finding(path, line, name, metric, limit, actual));
+        if (finding.Actual > finding.Limit) list.Add(finding);
     }
 
     static void AnalyzeFunctions(string root, SyntaxTree tree, List<Finding> result)
@@ -67,14 +67,14 @@ public static class Analysis
             };
             string path = Relative(root, node), name = Name(node);
             int line = Line(node);
-            Add(result, path, line, name, "parameters", limit, parameters);
+            Add(result, new Finding(path, line, name, "parameters", limit, parameters));
             if (body == null) continue;
             var span = body.GetLocation().GetLineSpan();
-            Add(result, path, line, name, "length", 40, span.EndLinePosition.Line - span.StartLinePosition.Line + 1);
+            Add(result, new Finding(path, line, name, "length", 40, span.EndLinePosition.Line - span.StartLinePosition.Line + 1));
             var complexity = new Complexity();
             complexity.Visit(body);
-            Add(result, path, line, name, "cyclomatic", 10, complexity.Cyclomatic);
-            Add(result, path, line, name, "cognitive", 15, complexity.Cognitive);
+            Add(result, new Finding(path, line, name, "cyclomatic", 10, complexity.Cyclomatic));
+            Add(result, new Finding(path, line, name, "cognitive", 15, complexity.Cognitive));
         }
     }
 
@@ -93,7 +93,7 @@ public static class Analysis
                 StringComparison.Ordinal) || parts[0].Identifier.Text.EndsWith("DTO", StringComparison.Ordinal)) ?
                 20 : 12;
             var first = parts.OrderBy(t => Relative(root, t), StringComparer.Ordinal).ThenBy(Line).First();
-            Add(result, Relative(root, first), Line(first), TypeName(first), "fields", limit, count);
+            Add(result, new Finding(Relative(root, first), Line(first), TypeName(first), "fields", limit, count));
         }
     }
 

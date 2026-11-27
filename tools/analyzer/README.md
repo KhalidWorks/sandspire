@@ -26,3 +26,11 @@ is a record, and all its parts contain only fields, auto-properties, nested type
 `baseline.txt` records existing violations as path, declaration, metric and actual
 value separated by `|`. New violations and increases fail. Remove an entry when
 its violation is fixed. Diagnostics are sorted by path, line, declaration, metric.
+
+## Known limits
+
+Supervisor waiver, 2026-11-27: inactive preprocessor branches and complexity in
+lambdas, accessors and operators are not analyzed. Assembly grouping does not
+resolve asmref files (assigned to PR-005). Else/else-if scoring follows the
+implementation above; pattern `and`/`or` and `??=` are not scored. Field-like
+events are excluded, and baseline keys can collide for identical declarations.

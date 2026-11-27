@@ -98,18 +98,8 @@ static class Tests
     }
     static void RunnerFailure(string repo)
     {
-        string bin = Path.Combine(root, "bin");
-        Directory.CreateDirectory(bin);
-        string fake = Path.Combine(bin, "dotnet");
-        File.WriteAllText(fake, "#!/bin/sh\nexit 7\n");
-        File.SetUnixFileMode(fake, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-        var start = new ProcessStartInfo("python3", "tools/ci/run_all.py") { WorkingDirectory = repo,
-            RedirectStandardOutput = true, RedirectStandardError = true };
-        start.Environment["PATH"] = bin + Path.PathSeparator + Environment.GetEnvironmentVariable("PATH");
-        using var process = Process.Start(start);
-        string output = process.StandardOutput.ReadToEnd() + process.StandardError.ReadToEnd();
-        process.WaitForExit();
-        Check(process.ExitCode != 0 && output.Contains("ALL: FAIL"), "runner propagates failure");
+        var result = Run("python", "tools/analyzer/tests/runner_test.py", repo);
+        Check(result.Item1 == 0, "runner integration: " + result.Item2);
     }
     static int Main()
     {
