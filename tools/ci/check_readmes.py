@@ -14,7 +14,7 @@ def check(root):
     errors = []
     for path in sorted(paths):
         try:
-            if not path.read_text(encoding='utf-8').strip():
+            if not path.read_text(encoding='utf-8-sig').strip():
                 errors.append(f'{path.relative_to(root).as_posix()}: empty README')
         except (OSError, UnicodeError) as exc:
             errors.append(f'{path.relative_to(root).as_posix()}: {exc}')

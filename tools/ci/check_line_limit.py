@@ -11,11 +11,12 @@ LEGACY = 'Assets/Scripts/HeroController.cs'
 # class names require compiler-level resolution and are outside this fast scan.
 TOKEN = re.compile(r'''//[^\n]*|/\*[\s\S]*?\*/|@"(?:""|[^"])*"|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'(?:)''', re.M)
 CLASS = re.compile(r'\bclass\s+(\w+)(?:\s*<[^>{}]*>)?\s*:\s*([^{};]+)')
+DECLARATION = re.compile(r'\bclass\s+(\w+)')
 
 
 def class_bases(content):
     clean = TOKEN.sub(' ', content)
-    return [(name, re.findall(r'\b\w+\b', bases.split('where')[0]))
+    return [(name, re.findall(r'\b\w+\b', re.split(r'\bwhere\b', bases)[0]))
             for name, bases in CLASS.findall(clean)]
 
 
@@ -35,7 +36,7 @@ def cs_limit(path, content, mono):
              (bool(set(parts) & {'Tests', 'Test', 'EditMode', 'PlayMode'}), 400),
              ('Editor' in parts, 350), ('Composition' in parts, 300),
              (bool(set(parts) & {'Unity', 'Gameplay.Unity', 'Presentation', 'UI', 'Infrastructure'}), 250),
-             (any(name in mono for name, _ in class_bases(content)), 250)]
+             (bool(mono.intersection(DECLARATION.findall(TOKEN.sub(' ', content)))), 250)]
     return next((limit for matches, limit in rules if matches), 350)
 
 
@@ -49,10 +50,8 @@ def limit_for(path, content, mono=None):
     return {'.uxml': 300, '.uss': 400}.get(path.suffix, 300 if path.as_posix() == 'docs/CONTRACTS.md' else None)
 
 
-def check(root):
+def collect(root):
     errors = []
-    if not (root / 'Assets').is_dir():
-        return ['Assets: missing or unreadable directory']
     paths = list((root / 'Assets').rglob('*')) + [root / 'docs/CONTRACTS.md']
     contents = {}
     for file in sorted(paths):
@@ -66,6 +65,11 @@ def check(root):
             contents[path] = content
         except (OSError, UnicodeError) as exc:
             errors.append(f'{path.as_posix()}: {exc}')
+    return contents, errors
+
+
+def evaluate(contents):
+    errors = []
     mono = mono_classes(content for path, content in contents.items() if path.suffix == '.cs')
     for path, content in contents.items():
         limit = limit_for(path, content, mono)
@@ -74,7 +78,14 @@ def check(root):
             limit = 265
         if limit is not None and count > limit:
             errors.append(f'{path.as_posix()}: {count} lines (limit {limit})')
-    return sorted(errors)
+    return errors
+
+
+def check(root):
+    if not (root / 'Assets').is_dir():
+        return ['Assets: missing or unreadable directory']
+    contents, errors = collect(root)
+    return sorted(errors + evaluate(contents))
 
 
 def main():

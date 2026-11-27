@@ -33,7 +33,9 @@ class FastChecks(unittest.TestCase):
             'Assets/A.g.cs': (600, ''),
             'Assets/Tests/Editor/A.cs': (400, ''),
             'Assets/Editor/Composition/A.cs': (350, ''),
-            'Assets/Composition/A.cs': (300, 'MonoBehaviour\n'),
+            'Assets/Composition/A.cs': (300, 'class A : MonoBehaviour {}\n'),
+            **{f'Assets/{folder}/A.cs': (250, '') for folder in
+               ('Unity', 'Gameplay.Unity', 'Presentation', 'UI', 'Infrastructure')},
             'Assets/AUnity.cs': (250, 'class A : MonoBehaviour {}\n'),
             'Assets/_Sandspire/Content/Data/Enemies/E.json': (200, ''),
             'Assets/_Sandspire/Content/Data/Skills/S.json': (200, ''),
@@ -62,6 +64,12 @@ class FastChecks(unittest.TestCase):
         errors = lines.check(self.root)
         self.assertEqual(len(errors), 1)
         self.assertIn('Assets/Child.cs: 251 lines (limit 250)', errors[0])
+
+    def test_partial_and_inherited_name_containing_where(self):
+        self.write('Assets/Base.cs', 'class ElsewhereBehaviour : MonoBehaviour {}')
+        self.write('Assets/Part1.cs', 'partial class Hero : ElsewhereBehaviour {}')
+        self.write('Assets/Part2.cs', 'partial class Hero {}\n' + 'x\n' * 250)
+        self.assertIn('Assets/Part2.cs: 251 lines (limit 250)', lines.check(self.root))
 
     def test_plan_matches_drift_and_generator_failure(self):
         render = "from pathlib import Path\nPath('docs/PR_PLAN.md').write_text('خطة ≥', encoding='utf-8')\n"
@@ -102,6 +110,8 @@ class FastChecks(unittest.TestCase):
         path = self.write(feature, 'feature')
         self.assertFalse(readmes.check(self.root))
         path.write_text('  \n', encoding='utf-8')
+        self.assertIn(feature, readmes.check(self.root)[0])
+        path.write_text('\ufeff  \n', encoding='utf-8')
         self.assertIn(feature, readmes.check(self.root)[0])
         path.unlink()
         self.assertIn(feature, readmes.check(self.root)[0])
