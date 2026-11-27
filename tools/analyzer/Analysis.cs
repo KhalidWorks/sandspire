@@ -145,7 +145,8 @@ public static class Analysis
                 if (!name.StartsWith("GUID:", StringComparison.OrdinalIgnoreCase)) return name;
                 var assets = dir;
                 while (assets != null && assets.Name != "Assets") assets = assets.Parent;
-                foreach (string meta in Directory.GetFiles(assets!.FullName, "*.asmdef.meta", SearchOption.AllDirectories))
+                foreach (string meta in Directory.GetFiles(
+                    assets!.FullName, "*.asmdef.meta", SearchOption.AllDirectories))
                     if (File.ReadLines(meta).Any(line => line.Trim() == "guid: " + name.Substring(5)))
                     {
                         using var target = JsonDocument.Parse(File.ReadAllText(meta.Substring(0, meta.Length - 5)));

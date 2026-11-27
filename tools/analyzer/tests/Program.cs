@@ -66,7 +66,8 @@ static class Tests
             "switch(x) { case 1: break; default: break; } } }").GetRoot());
         Check(complexity.Cyclomatic == 5 && complexity.Cognitive == 3, "compound and switch");
         var patterns = new Complexity();
-        patterns.Visit(CSharpSyntaxTree.ParseText("class C { void M(){ if (x is > 1 and < 3 or 5) {} x ??= y; } }").GetRoot());
+        patterns.Visit(CSharpSyntaxTree.ParseText(
+            "class C { void M(){ if (x is > 1 and < 3 or 5) {} x ??= y; } }").GetRoot());
         Check(patterns.Cyclomatic == 5 && patterns.Cognitive == 4, "pattern and coalesce assignment");
         var constructs = new Complexity();
         constructs.Visit(CSharpSyntaxTree.ParseText("class C { void M(){ for(;;){} foreach(var x in xs){} " +
