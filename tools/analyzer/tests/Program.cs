@@ -103,7 +103,7 @@ static class Tests
         string fake = Path.Combine(bin, "dotnet");
         File.WriteAllText(fake, "#!/bin/sh\nexit 7\n");
         File.SetUnixFileMode(fake, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-        var start = new ProcessStartInfo("python", "tools/ci/run_all.py") { WorkingDirectory = repo,
+        var start = new ProcessStartInfo("python3", "tools/ci/run_all.py") { WorkingDirectory = repo,
             RedirectStandardOutput = true, RedirectStandardError = true };
         start.Environment["PATH"] = bin + Path.PathSeparator + Environment.GetEnvironmentVariable("PATH");
         using var process = Process.Start(start);
