@@ -9,37 +9,33 @@ public sealed class Complexity : CSharpSyntaxWalker
     public int Cyclomatic { get; private set; } = 1;
     public int Cognitive { get; private set; }
     int depth;
-    void Branch(SyntaxNode node) { Cyclomatic++; Cognitive += 1 + depth; depth++; foreach (var child in
-        node.ChildNodes()) Visit(child); depth--; }
-    public override void VisitLocalFunctionStatement(LocalFunctionStatementSyntax node) { }
-    public override void VisitSimpleLambdaExpression(SimpleLambdaExpressionSyntax node) { }
-    public override void VisitParenthesizedLambdaExpression(ParenthesizedLambdaExpressionSyntax node) { }
-    public override void VisitAnonymousMethodExpression(AnonymousMethodExpressionSyntax node) { }
-    public override void VisitIfStatement(IfStatementSyntax node)
+    public override void Visit(SyntaxNode node)
+    {
+        if (node == null || node is LocalFunctionStatementSyntax or LambdaExpressionSyntax or
+            AnonymousMethodExpressionSyntax) return;
+        if (node is IfStatementSyntax conditional) { VisitIf(conditional); return; }
+        if (node is ForStatementSyntax or ForEachStatementSyntax or ForEachVariableStatementSyntax or
+            WhileStatementSyntax or DoStatementSyntax or CatchClauseSyntax or ConditionalExpressionSyntax)
+        { Cyclomatic++; Nested(node); return; }
+        if (node is SwitchStatementSyntax or SwitchExpressionSyntax) { Nested(node); return; }
+        if (node is SwitchSectionSyntax section) Cyclomatic += section.Labels.Count;
+        if (node is SwitchExpressionArmSyntax) Cyclomatic++;
+        if (node is BinaryPatternSyntax || node.IsKind(SyntaxKind.LogicalAndExpression) ||
+            node.IsKind(SyntaxKind.LogicalOrExpression) || node.IsKind(SyntaxKind.CoalesceExpression) ||
+            node.IsKind(SyntaxKind.CoalesceAssignmentExpression)) { Cyclomatic++; Cognitive++; }
+        base.Visit(node);
+    }
+    void Nested(SyntaxNode node)
+    {
+        Cognitive += 1 + depth; depth++;
+        base.Visit(node);
+        depth--;
+    }
+    void VisitIf(IfStatementSyntax node)
     {
         Cyclomatic++; Cognitive += 1 + depth;
         depth++; Visit(node.Condition); Visit(node.Statement); depth--;
-        Visit(node.Else);
-    }
-    public override void VisitForStatement(ForStatementSyntax node) => Branch(node);
-    public override void VisitForEachStatement(ForEachStatementSyntax node) => Branch(node);
-    public override void VisitForEachVariableStatement(ForEachVariableStatementSyntax node) => Branch(node);
-    public override void VisitWhileStatement(WhileStatementSyntax node) => Branch(node);
-    public override void VisitDoStatement(DoStatementSyntax node) => Branch(node);
-    public override void VisitCatchClause(CatchClauseSyntax node) => Branch(node);
-    public override void VisitConditionalExpression(ConditionalExpressionSyntax node) => Branch(node);
-    public override void VisitSwitchStatement(SwitchStatementSyntax node) { Cognitive += 1 + depth; depth++;
-        base.VisitSwitchStatement(node); depth--; }
-    public override void VisitSwitchSection(SwitchSectionSyntax node) { Cyclomatic += node.Labels.Count;
-        base.VisitSwitchSection(node); }
-    public override void VisitSwitchExpression(SwitchExpressionSyntax node) { Cognitive += 1 + depth; depth++;
-        base.VisitSwitchExpression(node); depth--; }
-    public override void VisitSwitchExpressionArm(SwitchExpressionArmSyntax node) { Cyclomatic++;
-        base.VisitSwitchExpressionArm(node); }
-    public override void VisitBinaryExpression(BinaryExpressionSyntax node)
-    {
-        if (node.IsKind(SyntaxKind.LogicalAndExpression) || node.IsKind(SyntaxKind.LogicalOrExpression) ||
-            node.IsKind(SyntaxKind.CoalesceExpression)) { Cyclomatic++; Cognitive++; }
-        base.VisitBinaryExpression(node);
+        if (node.Else?.Statement is IfStatementSyntax) Visit(node.Else);
+        else { depth++; Visit(node.Else); depth--; }
     }
 }

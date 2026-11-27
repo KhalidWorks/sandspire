@@ -31,6 +31,8 @@ static class Tests
         Check(Has(Analyze("class C { void M(" + Args(5) + "){} }"), "parameters", 5), "parameters above");
         Check(!Has(Analyze("class C { C(" + Args(5) + "){} }"), "parameters", 5), "constructor limit");
         Check(Has(Analyze("class C { C(" + Args(6) + "){} }"), "parameters", 6), "constructor above");
+        Check(!Has(Analyze("record C(" + Args(5) + ");"), "parameters", 5), "primary constructor limit");
+        Check(Has(Analyze("record C(" + Args(6) + ");"), "parameters", 6), "primary constructor above");
         Check(!Has(Analyze("class C { void M(){" + Ifs(9) + "} }"), "cyclomatic", 10), "cyclomatic limit");
         Check(Has(Analyze("class C { void M(){" + Ifs(10) + "} }"), "cyclomatic", 11), "cyclomatic above");
         Check(!Has(Analyze("class C { void M(){" + Ifs(15) + "} }"), "cognitive", 15), "cognitive limit");
@@ -53,6 +55,8 @@ static class Tests
             "local function isolation");
         var nested = Analyze("class C { void M(){ if(true){if(true){" + Ifs(5) + "}} } }");
         Check(Has(nested, "cognitive", 18), "nesting");
+        var nestedElse = Analyze("class C { void M(){ if(true){} else {" + Ifs(8) + "} } }");
+        Check(Has(nestedElse, "cognitive", 17), "nesting inside else");
         var chain = Analyze("class C { void M(){ if(true){}" +
             string.Concat(Enumerable.Repeat("else if(true){}", 5)) + "} }");
         Check(!chain.Any(x => x.Metric == "cognitive"), "flat else-if chain");
@@ -61,6 +65,18 @@ static class Tests
         complexity.Visit(CSharpSyntaxTree.ParseText("class C { void M(){ if (a && b) {} " +
             "switch(x) { case 1: break; default: break; } } }").GetRoot());
         Check(complexity.Cyclomatic == 5 && complexity.Cognitive == 3, "compound and switch");
+        var patterns = new Complexity();
+        patterns.Visit(CSharpSyntaxTree.ParseText("class C { void M(){ if (x is > 1 and < 3 or 5) {} x ??= y; } }").GetRoot());
+        Check(patterns.Cyclomatic == 5 && patterns.Cognitive == 4, "pattern and coalesce assignment");
+        var constructs = new Complexity();
+        constructs.Visit(CSharpSyntaxTree.ParseText("class C { void M(){ for(;;){} foreach(var x in xs){} " +
+            "while(a){} do{}while(a); try{}catch{} var y = a ? 1 : 2; " +
+            "var z = x switch { 1 => 2, _ => 3 }; } }").GetRoot());
+        Check(constructs.Cyclomatic == 9 && constructs.Cognitive == 7, "loops, catch, ternary, switch expression");
+        var identities = Analyze("class C<T> { void M<U>(){" + Ifs(10) + "} void M<V>(){" + Ifs(10) + "} " +
+            "void X(){ { void L(){" + Ifs(10) + "} } { void L(){" + Ifs(10) + "} } } }");
+        Check(identities.Where(x => x.Metric == "cyclomatic").Select(x => x.Declaration).Distinct().Count() == 4,
+            "distinct declaration identities");
         Check(Has(Analyze("class C { static " + Fields(13) + " }"), "fields", 13), "static fields");
         Check(!Analyze("class C { " + Fields(12) + " class N { " + Fields(12) + " } }").Any(),
             "nested fields separate");
@@ -83,6 +99,10 @@ static class Tests
         File.WriteAllText(third, "partial class Shared {" + Fields(10) + "}");
         var findings = Analysis.Analyze(root, new[] { first, second, third });
         Check(findings.Count == 1 && Has(findings.ToArray(), "fields", 20), "asmref partial assembly grouping");
+        File.WriteAllText(Path.Combine(a, "A.asmdef.meta"), "guid: abc123\n");
+        File.WriteAllText(Path.Combine(b, "A.asmref"), "{\"reference\":\"GUID:abc123\"}");
+        findings = Analysis.Analyze(root, new[] { first, second, third });
+        Check(findings.Count == 1 && Has(findings.ToArray(), "fields", 20), "GUID asmref grouping");
         Directory.Delete(a, true); Directory.Delete(b, true); Directory.Delete(c, true);
     }
     static (int, string) Run(string exe, string args, string cwd)

@@ -39,12 +39,22 @@ public static class Analysis
     static string Part(SyntaxNode node) => node switch
     {
         BaseNamespaceDeclarationSyntax n => n.Name.ToString(),
+        TypeDeclarationSyntax t => t.Identifier.Text + (t.TypeParameterList?.ToString() ?? ""),
         BaseTypeDeclarationSyntax t => t.Identifier.Text,
-        MethodDeclarationSyntax m => m.Identifier.Text + m.ParameterList,
+        MethodDeclarationSyntax m => (m.ExplicitInterfaceSpecifier?.ToString() ?? "") + m.Identifier.Text +
+            (m.TypeParameterList?.ToString() ?? "") + m.ParameterList,
         ConstructorDeclarationSyntax c => c.Identifier.Text + c.ParameterList,
-        LocalFunctionStatementSyntax l => l.Identifier.Text + l.ParameterList,
+        LocalFunctionStatementSyntax l => l.Identifier.Text + (l.TypeParameterList?.ToString() ?? "") +
+            l.ParameterList + "#" + LocalOrdinal(l),
         _ => ""
     };
+    static int LocalOrdinal(LocalFunctionStatementSyntax local)
+    {
+        var owner = local.Ancestors().First(n => n is MethodDeclarationSyntax or ConstructorDeclarationSyntax or
+            LocalFunctionStatementSyntax);
+        return owner.DescendantNodes().OfType<LocalFunctionStatementSyntax>().TakeWhile(n => n != local)
+            .Count(n => n.Identifier.Text == local.Identifier.Text) + 1;
+    }
 
     static void Add(List<Finding> list, Finding finding)
     {
@@ -53,6 +63,10 @@ public static class Analysis
 
     static void AnalyzeFunctions(string root, SyntaxTree tree, List<Finding> result)
     {
+        foreach (var type in tree.GetRoot().DescendantNodes().OfType<TypeDeclarationSyntax>())
+            if (type.ParameterList != null)
+                Add(result, new Finding((Relative(root, type), Line(type)), Name(type) + ".ctor",
+                    "parameters", 5, type.ParameterList.Parameters.Count));
         foreach (var node in tree.GetRoot().DescendantNodes().Where(n => n is MethodDeclarationSyntax or
             ConstructorDeclarationSyntax or LocalFunctionStatementSyntax))
         {
@@ -68,15 +82,15 @@ public static class Analysis
             };
             string path = Relative(root, node), name = Name(node);
             int line = Line(node);
-            Add(result, new Finding(path, line, name, "parameters", limit, parameters));
+            Add(result, new Finding((path, line), name, "parameters", limit, parameters));
             if (body == null) continue;
             var span = body.GetLocation().GetLineSpan();
             int length = span.EndLinePosition.Line - span.StartLinePosition.Line + 1;
-            Add(result, new Finding(path, line, name, "length", 40, length));
+            Add(result, new Finding((path, line), name, "length", 40, length));
             var complexity = new Complexity();
             complexity.Visit(body);
-            Add(result, new Finding(path, line, name, "cyclomatic", 10, complexity.Cyclomatic));
-            Add(result, new Finding(path, line, name, "cognitive", 15, complexity.Cognitive));
+            Add(result, new Finding((path, line), name, "cyclomatic", 10, complexity.Cyclomatic));
+            Add(result, new Finding((path, line), name, "cognitive", 15, complexity.Cognitive));
         }
     }
 
@@ -95,7 +109,7 @@ public static class Analysis
                 StringComparison.Ordinal) || parts[0].Identifier.Text.EndsWith("DTO", StringComparison.Ordinal)) ?
                 20 : 12;
             var first = parts.OrderBy(t => Relative(root, t), StringComparer.Ordinal).ThenBy(Line).First();
-            Add(result, new Finding(Relative(root, first), Line(first), TypeName(first), "fields", limit, count));
+            Add(result, new Finding((Relative(root, first), Line(first)), TypeName(first), "fields", limit, count));
         }
     }
 
@@ -126,8 +140,18 @@ public static class Analysis
                 var definition = definitions[0];
                 using var json = JsonDocument.Parse(File.ReadAllText(definition.FullName));
                 string property = definition.Extension == ".asmdef" ? "name" : "reference";
-                return json.RootElement.GetProperty(property).GetString() ?? throw new InvalidDataException(
+                string name = json.RootElement.GetProperty(property).GetString() ?? throw new InvalidDataException(
                     $"Missing {property} in {definition.FullName}");
+                if (!name.StartsWith("GUID:", StringComparison.OrdinalIgnoreCase)) return name;
+                var assets = dir;
+                while (assets != null && assets.Name != "Assets") assets = assets.Parent;
+                foreach (string meta in Directory.GetFiles(assets!.FullName, "*.asmdef.meta", SearchOption.AllDirectories))
+                    if (File.ReadLines(meta).Any(line => line.Trim() == "guid: " + name.Substring(5)))
+                    {
+                        using var target = JsonDocument.Parse(File.ReadAllText(meta.Substring(0, meta.Length - 5)));
+                        return target.RootElement.GetProperty("name").GetString()!;
+                    }
+                throw new InvalidDataException($"Unresolved assembly reference {name}");
             }
             if (dir.Name == "Editor") editor = true;
             dir = dir.Parent;
