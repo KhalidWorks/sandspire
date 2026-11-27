@@ -15,7 +15,7 @@ LIBS = {
  "PERF": "Performance Testing API",
  "COV": "Code Coverage",
  "MEMP": "Memory Profiler",
- "NET": ".NET 8 + Microsoft.CodeAnalysis",
+ "NET": ".NET 10 LTS + Microsoft.CodeAnalysis",
  "PY": "Python 3.12",
  "JSON": "PY + jsonschema (ملفات بيانات JSON)",
  "BPY": "Blender (bpy)",

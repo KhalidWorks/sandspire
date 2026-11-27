@@ -1,0 +1,17 @@
+Assets/Editor/ProjectSetup.cs|ProjectSetup.BuildAll()|length|131
+Assets/Editor/ProjectSetup.cs|ProjectSetup.Box(Transform parent, string name, Vector3 pos, Vector3 size, Material mat)|parameters|5
+Assets/Editor/ProjectSetup.cs|ProjectSetup.MakeTarget(string name, Vector3 pos, Material shard, Material gold, Material fx)|length|57
+Assets/Editor/ProjectSetup.cs|ProjectSetup.MakeTarget(string name, Vector3 pos, Material shard, Material gold, Material fx)|parameters|5
+Assets/Scripts/Core/DashModel.cs|Sandspire.Core.DashTuning`0|fields|14
+Assets/Scripts/HeroController.cs|HeroController`0|fields|16
+Assets/Scripts/HeroController.cs|HeroController.Move(float dt)|cognitive|21
+Assets/Scripts/HeroController.cs|HeroController.Move(float dt)|cyclomatic|12
+Assets/Scripts/HeroController.cs|HeroController.Move(float dt)|length|50
+Assets/Scripts/HeroVisual.cs|HeroVisual.Play(Pose p)|cyclomatic|11
+Assets/Scripts/HudOverlay.cs|HudOverlay`0|fields|13
+Assets/Scripts/HudOverlay.cs|HudOverlay.OnGUI()|cognitive|51
+Assets/Scripts/HudOverlay.cs|HudOverlay.OnGUI()|cyclomatic|29
+Assets/Scripts/HudOverlay.cs|HudOverlay.OnGUI()|length|61
+Assets/Scripts/Metrics.cs|Metrics`0|fields|25
+Assets/_Sandspire/Editor/Generators/FoundationLayout.cs|Sandspire.Editor.Generators.FoundationLayout.Dependencies(string module)|cyclomatic|13
+Assets/_Sandspire/Tests/Editor/FoundationChecks.cs|Sandspire.Tests.Editor.FoundationChecks.CheckGraph(Dictionary<string, string[]> graph)|cyclomatic|11
