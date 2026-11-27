@@ -11,7 +11,8 @@ try:
     restore = subprocess.call(["dotnet", "restore", str(project), "--locked-mode"])
     fail |= restore
     if not restore:
-        fail |= subprocess.call(["dotnet", "run", "--project", str(project), "--no-restore", "--", str(here.parent.parent)])
+        fail |= subprocess.call(["dotnet", "run", "--project", str(project), "--no-restore",
+                                 "--", str(here.parent.parent)])
 except OSError as exc:
     print("Analyzer startup failed:", exc, file=sys.stderr)
     fail = 1
