@@ -1,0 +1,2 @@
+{"name": "Sandspire.Movement", "references": ["Sandspire.Contracts", "Sandspire.Foundation"],
+ "includePlatforms": [], "autoReferenced": false, "overrideReferences": true, "noEngineReferences": true}

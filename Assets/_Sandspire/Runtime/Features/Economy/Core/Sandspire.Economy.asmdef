@@ -1,0 +1,2 @@
+{"name": "Sandspire.Economy", "references": ["Sandspire.Contracts", "Sandspire.Foundation"],
+ "includePlatforms": [], "autoReferenced": false, "overrideReferences": true, "noEngineReferences": true}

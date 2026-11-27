@@ -11,3 +11,13 @@
 
 ## الأصول الكبيرة
 النماذج والصور والصوت عبر Git LFS (`.gitattributes`). شغّل `git lfs install` قبل أول clone.
+
+## التأسيس (PR-002)
+
+`Assets/_Sandspire/Runtime` يقسّم الميزات إلى `Core` للمنطق والحالة، و`Unity` للمحوّلات، و`Tests` للفحوص. يعرّف [FoundationLayout.cs](Assets/_Sandspire/Editor/Generators/FoundationLayout.cs) الهيكل والوحدات الـ21 وفق Architecture §§2–4. تحفظ `.gitkeep` المجلدات الفارغة عند checkout، ويعيد المولّد إنشاء المفقود مع حفظ GUIDs. في Unity `6000.6.10f1`، شغّل أمر التوليد مرتين ثم أمر الفحص في عملية مستقلة.
+```text
+"<Unity executable>" -batchmode -quit -projectPath "<repo>" -executeMethod Sandspire.Editor.Generators.FoundationGenerator.Generate -logFile -
+"<Unity executable>" -batchmode -quit -projectPath "<repo>" -executeMethod Sandspire.Tests.Editor.FoundationChecks.Run -logFile -
+python tools/ci/check_asmdef_deps.py
+python tools/ci/run_all.py
+```

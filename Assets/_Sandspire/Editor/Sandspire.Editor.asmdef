@@ -1,0 +1,2 @@
+{"name": "Sandspire.Editor", "references": ["Sandspire.Bosses", "Sandspire.Combat", "Sandspire.Composition", "Sandspire.Content", "Sandspire.Contracts", "Sandspire.Economy", "Sandspire.Enemies", "Sandspire.Foundation", "Sandspire.Gameplay.Unity", "Sandspire.Infrastructure", "Sandspire.Movement", "Sandspire.Presentation", "Sandspire.Progression", "Sandspire.Rooms", "Sandspire.Runs", "Sandspire.Skills", "Sandspire.UI"],
+ "includePlatforms": ["Editor"], "autoReferenced": false, "overrideReferences": true, "noEngineReferences": false}
