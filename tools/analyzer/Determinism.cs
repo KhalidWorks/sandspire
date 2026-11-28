@@ -18,7 +18,8 @@ internal static class Determinism
         public override string ToString() => $"{Path}:{Line}: {Rule} {Message}";
     }
 
-    internal static IReadOnlyList<Diagnostic> Check(string root, string[] files)
+    internal static IReadOnlyList<Diagnostic> Check(string root, string[] files,
+        IEnumerable<MetadataReference> references = null)
     {
         var sources = files.Select(file => (File: file, Owner: Analysis.Assembly(file)))
             .Where(s => Boundaries.Pure.Contains(s.Owner) || s.Owner == "Sandspire.Gameplay.Unity")
@@ -26,7 +27,7 @@ internal static class Determinism
         if (sources.Count == 0) return Array.Empty<Diagnostic>();
 
         var trees = sources.Keys.Select(file => CSharpSyntaxTree.ParseText(File.ReadAllText(file), path: file));
-        var compilation = CSharpCompilation.Create("Sandspire.Determinism", trees, ReferenceCache.Value,
+        var compilation = CSharpCompilation.Create("Sandspire.Determinism", trees, references ?? ReferenceCache.Value,
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
         var findings = new HashSet<Diagnostic>();
         var models = compilation.SyntaxTrees.Select(tree => compilation.GetSemanticModel(tree)).ToArray();
@@ -49,14 +50,20 @@ internal static class Determinism
 
     static IEnumerable<MetadataReference> References()
     {
-        var runtime = Path.GetDirectoryName(typeof(object).Assembly.Location);
-        var files = Directory.GetFiles(runtime!, "*.dll");
         const string staged = "/opt/sandspire-libs/unity-builtin/Managed/UnityEngine";
         var configured = Environment.GetEnvironmentVariable("SANDSPIRE_ANALYZER_REFERENCES");
-        var unity = Directory.Exists(staged) ? Directory.GetFiles(staged, "UnityEngine.*Module.dll") : [];
+        var unity = configured == null && Directory.Exists(staged)
+            ? Directory.GetFiles(staged, "UnityEngine.*Module.dll") : [];
         var extra = configured?.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries) ?? [];
-        return files.Concat(unity).Concat(extra).Distinct(StringComparer.Ordinal)
-            .OrderBy(f => f, StringComparer.Ordinal).Select(f => MetadataReference.CreateFromFile(f));
+        return RuntimeReferences().Concat(unity.Concat(extra).Distinct(StringComparer.Ordinal)
+            .OrderBy(f => f, StringComparer.Ordinal).Select(f => MetadataReference.CreateFromFile(f)));
+    }
+
+    internal static IEnumerable<MetadataReference> RuntimeReferences()
+    {
+        var runtime = Path.GetDirectoryName(typeof(object).Assembly.Location);
+        return Directory.GetFiles(runtime!, "*.dll").OrderBy(f => f, StringComparer.Ordinal)
+            .Select(f => MetadataReference.CreateFromFile(f));
     }
 
     static void CheckTree(SemanticModel model, (HashSet<Diagnostic> Findings, string Path) output, string owner,
@@ -86,7 +93,7 @@ internal static class Determinism
         if (banned != null)
             Report(output.Findings, output.Path, node.GetLocation(), ("DET001", $"forbidden API {banned}"));
         if (DeterminismSymbols.HashUse(symbol, node, model) && !InHashOverride(model, node))
-            Report(output.Findings, output.Path, node.GetLocation(), 
+            Report(output.Findings, output.Path, node.GetLocation(),
                 ("DET002", "hashing outside GetHashCode override"));
     }
 

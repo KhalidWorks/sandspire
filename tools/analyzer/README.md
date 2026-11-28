@@ -73,13 +73,13 @@ coverage boundary when introducing it. Keep elapsed time sampling at the
 composition boundary and pass elapsed time as an input.
 
 **Binding.** Roslyn builds one analysis compilation from active covered source
-and binds names and operations against the pinned .NET runtime metadata and
-Unity modules staged in `/opt/sandspire-libs/unity-builtin/Managed/UnityEngine`
-when present. Supply additional approved metadata assemblies as absolute DLL
-paths in `SANDSPIRE_ANALYZER_REFERENCES`, separated by the OS path separator.
-For installations without the staging directory, include the Unity modules
-needed for the sources and fixtures. Review references against the pinned Unity
-build. The analysis compilation combines covered owners for source resolution.
+and binds names and operations against the pinned .NET runtime metadata. By
+default it also loads Unity modules staged in
+`/opt/sandspire-libs/unity-builtin/Managed/UnityEngine` when present. Set
+`SANDSPIRE_ANALYZER_REFERENCES` to replace that Unity metadata list with absolute,
+OS path separator-delimited DLL paths from the pinned Unity installation and
+other approved dependencies. The Unity symbol fixtures use metadata emitted
+in memory by Roslyn and run on any machine with the pinned SDK. The analysis compilation combines covered owners for source resolution.
 Check assembly visibility, package metadata, Unity compiler options and
 platform-specific binding in the actual Unity build. Active unresolved symbols
 fail. Provide the correct references and run again.
@@ -95,17 +95,19 @@ symbols, resolve the receiver and target in the actual build and trace delegated
 work to its API calls. Record the path, configuration and result in the PR review.
 
 **Enumeration.** Roslyn follows typed receivers, conversions, dictionary views,
-conditional expressions, and local and field assignments in covered source.
-All known assignments are considered as possible origins. A reassigned alias can
-therefore yield a finding even when a caller knows which assignment reaches
-a particular use. Only the body of the sole static CopyKeys method on the
+conditional and switch expressions, and local and field initializers and writes
+in covered source. Writes include coalescing assignment and deconstruction of
+tuple expressions. Each traced write is a possible origin regardless of its
+position in control flow. A finding can therefore include an origin that cannot
+reach a particular use. Only the body of the sole static CopyKeys method on the
 top-level Sandspire.Foundation.Ordered static type owned by Foundation receives
 the enumeration exception. This checkout has no such implementation. Nested
 functions, callers, and other rules remain subject to analysis.
 
 For interface-typed inputs or views whose sources the analyzer cannot follow,
 trace aliases through parameters, properties, return values, wrappers, ref/out,
-delegates and external libraries. Check deferred queries and where enumeration
+delegates, tuple variables, custom Deconstruct methods and external libraries.
+Check deferred queries and where enumeration
 actually runs, including custom extension methods, constructors, and iterator
 wrappers. Verify each sort comparator orders every pair of distinct candidates
 with stable tie-breakers, such as time of impact followed by stable entity ID.

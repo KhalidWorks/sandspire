@@ -16,23 +16,34 @@ internal sealed class UnorderedEnumeration
             .ToLookup(w => w.Symbol, w => w.Value, SymbolEqualityComparer.Default);
     }
 
-    static IEnumerable<(ISymbol Symbol, IOperation Value)> Writes(SemanticModel model)
-    {
-        foreach (var node in model.SyntaxTree.GetRoot().DescendantNodes())
-        {
-            if (node is AssignmentExpressionSyntax or EqualsValueClauseSyntax)
-                yield return Write(model.GetOperation(node));
-        }
-    }
+    static IEnumerable<(ISymbol Symbol, IOperation Value)> Writes(SemanticModel model) =>
+        model.SyntaxTree.GetRoot().DescendantNodes()
+            .Where(node => node is AssignmentExpressionSyntax or EqualsValueClauseSyntax)
+            .SelectMany(node => Writes(model.GetOperation(node)));
 
-    static (ISymbol Symbol, IOperation Value) Write(IOperation operation) => operation switch
+    static IEnumerable<(ISymbol Symbol, IOperation Value)> Writes(IOperation operation) => operation switch
     {
         IVariableInitializerOperation { Parent: IVariableDeclaratorOperation declaration } init =>
-            (declaration.Symbol, init.Value),
-        IFieldInitializerOperation init => (init.InitializedFields.SingleOrDefault(), init.Value),
-        ISimpleAssignmentOperation { Target: ILocalReferenceOperation local } write => (local.Local, write.Value),
-        ISimpleAssignmentOperation { Target: IFieldReferenceOperation field } write => (field.Field, write.Value),
-        _ => default
+            new[] { (Symbol: (ISymbol)declaration.Symbol, init.Value) },
+        IFieldInitializerOperation init => init.InitializedFields.Select(field => ((ISymbol)field, init.Value)),
+        IAssignmentOperation write => AssignmentWrites(write.Target, write.Value),
+        _ => []
+    };
+
+    static IEnumerable<(ISymbol Symbol, IOperation Value)> AssignmentWrites(IOperation target, IOperation value)
+    {
+        if (target is IDeclarationExpressionOperation declaration)
+            return AssignmentWrites(declaration.Expression, value);
+        if (target is ITupleOperation targets && value is ITupleOperation values)
+            return targets.Elements.Zip(values.Elements).SelectMany(pair => AssignmentWrites(pair.First, pair.Second));
+        return new[] { (ReferencedStorage(target), value) };
+    }
+
+    static ISymbol ReferencedStorage(IOperation operation) => operation switch
+    {
+        ILocalReferenceOperation local => local.Local,
+        IFieldReferenceOperation field => field.Field,
+        _ => null
     };
 
     internal bool Enumerates(IOperation operation) => operation switch
@@ -61,20 +72,27 @@ internal sealed class UnorderedEnumeration
     {
         if (value == null) return false;
         if (IsUnorderedType(value.Type)) return true;
-        return value switch
-        {
-            IConversionOperation conversion => Origin(conversion.Operand, active),
-            ILocalReferenceOperation local => AssignedOrigin(local.Local, active),
-            IFieldReferenceOperation field => AssignedOrigin(field.Field, active),
-            IConditionalOperation branch => Origin(branch.WhenTrue, active) || Origin(branch.WhenFalse, active),
-            IConditionalAccessOperation access => Origin(access.WhenNotNull, active),
-            IConditionalAccessInstanceOperation receiver => Origin(ConditionalReceiver(receiver), active),
-            ICoalesceOperation coalesce => Origin(coalesce.Value, active) || Origin(coalesce.WhenNull, active),
-            IPropertyReferenceOperation property when property.Property.Name is "Keys" or "Values" =>
-                Origin(property.Instance, active),
-            _ => false
-        };
+        var symbol = ReferencedStorage(value);
+        return symbol != null ? AssignedOrigin(symbol, active) : ExpressionOrigin(value, active);
     }
+
+    bool ExpressionOrigin(IOperation value, HashSet<ISymbol> active) => value switch
+    {
+        IConversionOperation conversion => Origin(conversion.Operand, active),
+        IConditionalAccessInstanceOperation receiver => Origin(ConditionalReceiver(receiver), active),
+        IPropertyReferenceOperation { Property.Name: "Keys" or "Values" } property =>
+            Origin(property.Instance, active),
+        _ => BranchOrigin(value, active)
+    };
+
+    bool BranchOrigin(IOperation value, HashSet<ISymbol> active) => value switch
+    {
+        IConditionalOperation branch => Origin(branch.WhenTrue, active) || Origin(branch.WhenFalse, active),
+        IConditionalAccessOperation access => Origin(access.WhenNotNull, active),
+        ICoalesceOperation coalesce => Origin(coalesce.Value, active) || Origin(coalesce.WhenNull, active),
+        ISwitchExpressionOperation choice => choice.Arms.Any(arm => Origin(arm.Value, active)),
+        _ => false
+    };
 
     static IOperation ConditionalReceiver(IOperation receiver)
     {

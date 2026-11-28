@@ -1,7 +1,7 @@
 using System;
+using System.Collections.Generic;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
-using Microsoft.CodeAnalysis.Operations;
 
 namespace Sandspire.Analyzer;
 
@@ -13,41 +13,48 @@ internal static class DeterminismSymbols
         return named.OriginalDefinition.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
     }
 
+    static readonly HashSet<string> ForbiddenTypes = new(StringComparer.Ordinal)
+    {
+        "global::UnityEngine.Random", "global::UnityEngine.Time", "global::System.Random",
+        "global::System.Security.Cryptography.RandomNumberGenerator", "global::System.Diagnostics.Stopwatch",
+        "global::System.Linq.ParallelEnumerable", "global::System.Linq.ParallelQuery",
+        "global::System.Linq.ParallelQuery<TSource>"
+    };
+
+    static readonly HashSet<string> ForbiddenMembers = new(StringComparer.Ordinal)
+    {
+        "global::System.Guid.NewGuid",
+        "global::System.DateTime.Now", "global::System.DateTime.UtcNow", "global::System.DateTime.Today",
+        "global::System.DateTimeOffset.Now", "global::System.DateTimeOffset.UtcNow",
+        "global::System.Environment.TickCount", "global::System.Environment.TickCount64"
+    };
+
     internal static string Banned(ISymbol symbol)
     {
         var type = symbol as INamedTypeSymbol ?? symbol?.ContainingType;
-        var ns = (symbol as INamespaceSymbol ?? type?.ContainingNamespace)?.ToDisplayString();
-        if ((ns == "System.Threading" || ns?.StartsWith("System.Threading.", StringComparison.Ordinal) == true)
-            && (symbol is INamespaceSymbol || MetadataType(type).Length != 0))
-            return "System.Threading";
+        if (UsesThreading(symbol, type)) return "System.Threading";
         for (var current = type; current != null; current = current.ContainingType)
         {
             string name = MetadataType(current);
-            if (name is "global::UnityEngine.Random" or "global::UnityEngine.Time" or "global::System.Random"
-                or "global::System.Security.Cryptography.RandomNumberGenerator"
-                or "global::System.Diagnostics.Stopwatch")
-                return name[8..];
+            if (ForbiddenTypes.Contains(name)) return name[8..];
         }
-        string fullName = MetadataType(type);
-        return ForbiddenMember(fullName, symbol?.Name) ? fullName[8..] + "." + symbol.Name : null;
+        string member = MetadataType(type) + "." + symbol?.Name;
+        return ForbiddenMembers.Contains(member) ? member[8..] : null;
     }
 
-    static bool ForbiddenMember(string type, string name) => type switch
+    static bool UsesThreading(ISymbol symbol, INamedTypeSymbol type)
     {
-        "global::System.Guid" => name == "NewGuid",
-        "global::System.DateTime" => name is "Now" or "UtcNow" or "Today",
-        "global::System.DateTimeOffset" => name is "Now" or "UtcNow",
-        "global::System.Environment" => name is "TickCount" or "TickCount64",
-        "global::System.Linq.ParallelEnumerable" => name == "AsParallel",
-        _ => false
-    };
+        if (symbol is not INamespaceSymbol && MetadataType(type).Length == 0) return false;
+        var ns = (symbol as INamespaceSymbol ?? type?.ContainingNamespace)?.ToDisplayString();
+        return ns == "System.Threading" || ns?.StartsWith("System.Threading.", StringComparison.Ordinal) == true;
+    }
 
     internal static bool HashUse(ISymbol symbol, SyntaxNode node, SemanticModel model)
     {
         if (MetadataType(symbol as ITypeSymbol ?? symbol?.ContainingType) == "global::System.HashCode")
             return true;
         if (symbol is not IMethodSymbol { Name: "GetHashCode" }) return false;
-        var invocation = node.FirstAncestorOrSelf<InvocationExpressionSyntax>();
-        return invocation == null || model.GetOperation(invocation) is not INameOfOperation;
+        return node.FirstAncestorOrSelf<InvocationExpressionSyntax>() is not { } invocation
+            || model.GetOperation(invocation) is not Microsoft.CodeAnalysis.Operations.INameOfOperation;
     }
 }

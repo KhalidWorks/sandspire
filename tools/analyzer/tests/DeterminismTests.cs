@@ -1,6 +1,8 @@
 using System;
 using System.IO;
 using System.Linq;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 using Sandspire.Analyzer;
 
 static class DeterminismTests
@@ -18,6 +20,7 @@ static class DeterminismTests
     internal static int Run(string root)
     {
         Forbidden(root);
+        UnitySymbols(root);
         Hashing(root);
         Enumeration(root);
         CopyKeys(root);
@@ -29,8 +32,6 @@ static class DeterminismTests
     {
         var cases = new[]
         {
-            "global::UnityEngine.Random.Range(0, 5)",
-            "global::UnityEngine.Time.frameCount",
             "new global::System.Random()",
             "global::System.Threading.Thread.CurrentThread",
             "global::System.Threading.Tasks.Task.CompletedTask",
@@ -48,15 +49,53 @@ static class DeterminismTests
             "Alias.NewGuid()",
             "NewGuid()",
             "global::System.Linq.ParallelEnumerable.AsParallel(new[] { 1 })",
+            "ParallelEnumerable.Range(0, 5)",
+            "ParallelEnumerable.Repeat(0, 5)",
         };
         foreach (string expression in cases)
             Expect(root, "using System.Linq; using Alias = System.Guid; using static System.Guid; " +
                 $"namespace Sandspire.Gameplay.Unity; class C {{ object M() => {expression}; }}", "DET001", Gameplay);
-        Expect(root, "using UnityClock = UnityEngine.Time; namespace Sandspire.Gameplay.Unity; " +
-            "class C { int M() => UnityClock.frameCount; }", "DET001", Gameplay);
         Expect(root, "namespace Sandspire.Content; class Random { public int Now => 1; } " +
             "class Time { public int NewGuid() => new Random().Now; }");
         Expect(root, "using System.Threading; namespace Sandspire.Content; class C {}", "DET001");
+    }
+
+    static void UnitySymbols(string root)
+    {
+        const string unity = """
+            namespace UnityEngine;
+            public static class Random { public static int Range(int min, int max) => min; }
+            public static class Time { public static int frameCount => 0; }
+            """;
+        var runtime = Determinism.RuntimeReferences().ToArray();
+        var compilation = CSharpCompilation.Create("UnityEngine.CoreModule",
+            new[] { CSharpSyntaxTree.ParseText(unity) }, runtime,
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+        using var image = new MemoryStream();
+        var emit = compilation.Emit(image);
+        Check(emit.Success, string.Join("\n", emit.Diagnostics));
+        var references = runtime.Append(MetadataReference.CreateFromImage(image.ToArray())).ToArray();
+        string folder = Path.Combine(root, "Assets");
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(Path.Combine(folder, "Gameplay.asmdef"), "{\"name\":\"" + Gameplay + "\"}");
+        string file = Path.Combine(folder, "UnitySymbols.cs");
+        File.WriteAllText(file, """
+            using Clock = UnityEngine.Time;
+            using static UnityEngine.Random;
+            namespace Sandspire.Gameplay.Unity;
+            class UnitySymbols
+            {
+                int ClockSample() => Clock.frameCount;
+                int RandomSample() => Range(0, 5);
+                int QualifiedSample() => global::UnityEngine.Time.frameCount;
+            }
+            """);
+        var findings = Determinism.Check(root, new[] { file }, references);
+        Check(findings.Count != 0 && findings.All(f => f.Rule == "DET001"),
+            string.Join("\n", findings));
+        Check(new[] { 1, 2, 6, 7, 8 }.SequenceEqual(findings.Select(f => f.Line).Distinct()),
+            string.Join("\n", findings));
+        Directory.Delete(folder, recursive: true);
     }
 
     static void Hashing(string root)
@@ -92,6 +131,10 @@ static class DeterminismTests
             "IEnumerable<int> view = set; _ = view?.GetEnumerator();",
             "_ = from key in map.Keys where key > 0 select key;",
             "_ = from key in map.Keys select key;",
+            "IEnumerable<int> a = null; a ??= set; foreach (var x in a) { }",
+            "IEnumerable<int> a; (a, _) = ((IEnumerable<int>)set, 0); _ = a.GetEnumerator();",
+            "var (a, _) = ((IEnumerable<int>)set, 0); _ = a.GetEnumerator();",
+            "IEnumerable<int> a = map.Count switch { 0 => set, _ => new int[0] }; _ = a.Sum();",
         };
         foreach (string body in cases) Expect(root, CollectionBody(body), "DET003");
         Expect(root, CollectionBody("_ = map.Count; _ = map.Keys.Contains(1); _ = map[1]; _ = set.Contains(1);"));
