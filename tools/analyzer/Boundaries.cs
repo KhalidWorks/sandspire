@@ -47,10 +47,13 @@ public static class Boundaries
                 .Reverse().Select(n => n.Name.ToString()));
             if (ns != expected && !ns.StartsWith(expected + ".", StringComparison.Ordinal))
                 Add(errors, path, type, $"namespace must be {expected} or a descendant");
-            if (feature >= 0 && owner != FeatureOwner(parts, feature, expected))
+            if (FeatureOwnerConflicts(parts, feature, expected, owner))
                 Add(errors, path, type, $"feature {expected} conflicts with assembly {owner}");
         }
     }
+
+    static bool FeatureOwnerConflicts(string[] parts, int feature, string expected, string owner) =>
+        feature >= 0 && owner != FeatureOwner(parts, feature, expected);
 
     static string FeatureOwner(string[] parts, int feature, string expected)
     {

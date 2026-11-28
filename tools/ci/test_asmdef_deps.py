@@ -24,7 +24,7 @@ class AssemblyChecks(unittest.TestCase):
 
     def run_check(self):
         return subprocess.run(
-            [sys.executable, str(CHECK), str(self.root)], cwd=self.root, capture_output=True, text=True
+            [sys.executable, str(CHECK), str(self.root)], cwd=CHECK.parent, capture_output=True, text=True
         )
 
     def test_names_and_guids(self):
