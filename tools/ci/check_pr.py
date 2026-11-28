@@ -9,6 +9,9 @@ from pathlib import Path
 LIMITS = {'sensitive': 600, 'docs': 400, 'foundation': 800, 'gameplay': 1000,
           'ui': 1000, 'tools': 800, 'data': 2500}
 GENERATED = ('/Generated/', '/generated/', '.g.cs')
+CATEGORIES = {'CI': 'tools', 'Editor': 'tools', 'Foundation': 'foundation',
+              'Gameplay': 'gameplay', 'UI': 'ui', 'Data': 'data', 'Docs': 'docs',
+              'Sensitive': 'sensitive'}
 
 
 def git(*args):
@@ -41,15 +44,15 @@ def spec_data(spec):
     lines = [line for line in section.group(1).splitlines() if line.strip()]
     if not entries or len(entries) != len(lines):
         raise ValueError('task spec has invalid or missing Allowed paths')
-    heading = text.splitlines()[0].lower()
-    if 'ci' not in heading:
-        raise ValueError('task category must be specified in the task heading (CI)')
-    return match.group(1), [path(item, True) for item in entries], 'tools'
+    heading = re.match(r'^#\s+PR-\d+[A-Z]?\s+—\s+(\w+)\b', text)
+    if not heading or heading.group(1) not in CATEGORIES:
+        raise ValueError('task heading must specify a recognized category')
+    return match.group(1), [path(item, True) for item in entries], CATEGORIES[heading.group(1)]
 
 
 def diff(base):
     head = git('rev-parse', '--verify', 'HEAD^{commit}').decode().strip()
-    resolved = git('rev-parse', '--verify', base + '^{commit}').decode().strip()
+    resolved = git('rev-parse', '--verify', '--end-of-options', base + '^{commit}').decode().strip()
     ancestor = git('merge-base', resolved, head).decode().strip()
     raw = git('diff', '--name-status', '-z', '-M', ancestor, head).split(b'\0')
     paths = set()

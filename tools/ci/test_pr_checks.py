@@ -122,6 +122,14 @@ class DeliveryChecks(unittest.TestCase):
         Path('report.json').unlink()
         self.assertNotEqual(subprocess.run(cmd, capture_output=True).returncode, 0)
 
+    def test_spec_category_is_derived_and_fails_closed(self):
+        spec = Path('task.md')
+        spec.write_text('# PR-002 — Foundation\n\n## Allowed paths\n- `src/`\n', encoding='utf-8')
+        self.assertEqual(check.spec_data(spec)[2], 'foundation')
+        spec.write_text('# PR-002 — Unknown\n\n## Allowed paths\n- `src/`\n', encoding='utf-8')
+        with self.assertRaisesRegex(ValueError, 'category'):
+            check.spec_data(spec)
+
     def test_limit_boundary(self):
         check.check_limit(800, 'tools')
         with self.assertRaisesRegex(ValueError, 'exceeds'):

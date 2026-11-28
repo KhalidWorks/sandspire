@@ -14,8 +14,9 @@ its ID. Binary numstat entries, Git LFS pointer files at either endpoint, `*.g.c
 `Generated` or `generated` directory are excluded from the count, but still checked for scope. All other text,
 including documentation, task specs and committed evidence, counts. Evidence may instead be an external reference.
 
-The task heading currently must identify the CI category; the tools limit is 800 lines. The category is checked
-against the spec and cannot be chosen solely by the report. The controller is responsible for the truth of the
+The task heading must identify a category using `CI`, `Editor`, `Foundation`, `Gameplay`, `UI`, `Data`,
+`Docs`, or `Sensitive` after the em dash. CI and Editor use the tools limit of 800 lines. The category is checked
+against the spec and cannot be chosen solely by the report; an unrecognized heading fails closed. The controller is responsible for the truth of the
 review statement and reviewer identity; this gate validates consistency, not identity or review quality. Visual
 changes require human visual evaluation (Architecture 10.1). Set applicability explicitly and provide a reference
 for each applicable Android build, Android run, or visual evidence; otherwise provide a reason.
