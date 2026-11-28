@@ -9,16 +9,16 @@ using Microsoft.CodeAnalysis.Operations;
 
 namespace Sandspire.Analyzer;
 
-internal static class Determinism
+public static class Determinism
 {
     static readonly Lazy<MetadataReference[]> ReferenceCache = new(() => References().ToArray());
 
-    internal sealed record Diagnostic(string Path, int Line, string Rule, string Message)
+    public sealed record Diagnostic(string Path, int Line, string Rule, string Message)
     {
         public override string ToString() => $"{Path}:{Line}: {Rule} {Message}";
     }
 
-    internal static IReadOnlyList<Diagnostic> Check(string root, string[] files,
+    public static IReadOnlyList<Diagnostic> Check(string root, string[] files,
         IEnumerable<MetadataReference> references = null)
     {
         var sources = files.Select(file => (File: file, Owner: Analysis.Assembly(file)))
@@ -59,7 +59,7 @@ internal static class Determinism
             .OrderBy(f => f, StringComparer.Ordinal).Select(f => MetadataReference.CreateFromFile(f)));
     }
 
-    internal static IEnumerable<MetadataReference> RuntimeReferences()
+    public static IEnumerable<MetadataReference> RuntimeReferences()
     {
         var runtime = Path.GetDirectoryName(typeof(object).Assembly.Location);
         return Directory.GetFiles(runtime!, "*.dll").OrderBy(f => f, StringComparer.Ordinal)
