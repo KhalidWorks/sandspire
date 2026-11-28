@@ -21,8 +21,9 @@ changes require human visual evaluation (Architecture 10.1). Set applicability e
 for each applicable Android build, Android run, or visual evidence; otherwise provide a reason.
 
 The following JSON illustrates the contract; replace the SHA, files, sizes, checks and evidence with actual values.
-`actual_size` is the counted diff and `estimate_delta` equals actual minus estimate. A PASS requires all checks
-marked required to PASS and a passing or not applicable build. `remaining` must state issues or `none`.
+`actual_size` is the counted diff and `estimate_delta` equals actual minus estimate. Record at least one required
+check. A PASS requires all checks marked required to PASS and a passing or not applicable build. `remaining`
+must state issues or `none`.
 
 ```json
 {

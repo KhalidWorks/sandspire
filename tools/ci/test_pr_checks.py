@@ -91,6 +91,10 @@ class DeliveryChecks(unittest.TestCase):
             report['checks'][0]['result'] = result
             with self.assertRaises(ValueError):
                 self.validate(report)
+        report = copy.deepcopy(self.report)
+        report['checks'][0]['required'] = False
+        with self.assertRaisesRegex(ValueError, 'required check'):
+            self.validate(report)
 
     def test_paths_and_git_failure(self):
         self.assertEqual(check.path('src\\file.txt'), 'src/file.txt')
@@ -111,6 +115,9 @@ class DeliveryChecks(unittest.TestCase):
         self.write('docs/tasks/PR-005B.md', spec.replace('src/', 'sr/'))
         result = subprocess.run(cmd, capture_output=True)
         self.assertIn(b'outside Allowed paths', result.stderr)
+        self.write('docs/tasks/PR-005B.md', spec.replace('- `src/`', '- `src/`\n- malformed'))
+        result = subprocess.run(cmd, capture_output=True)
+        self.assertIn(b'invalid or missing Allowed paths', result.stderr)
         self.write('docs/tasks/PR-005B.md', spec)
         Path('report.json').unlink()
         self.assertNotEqual(subprocess.run(cmd, capture_output=True).returncode, 0)

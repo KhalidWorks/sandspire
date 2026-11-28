@@ -38,8 +38,9 @@ def spec_data(spec):
     if not match or not section:
         raise ValueError('task spec needs an ID and Allowed paths section')
     entries = re.findall(r'^\s*-\s+`([^`]+)`\s*$', section.group(1), re.M)
-    if not entries:
-        raise ValueError('task spec has no Allowed paths')
+    lines = [line for line in section.group(1).splitlines() if line.strip()]
+    if not entries or len(entries) != len(lines):
+        raise ValueError('task spec has invalid or missing Allowed paths')
     heading = text.splitlines()[0].lower()
     if 'ci' not in heading:
         raise ValueError('task category must be specified in the task heading (CI)')
@@ -128,6 +129,8 @@ def validate_checks(report):
     if report['build'] not in ('PASS', 'FAIL', 'NOT RUN', 'NOT APPLICABLE'):
         raise ValueError('invalid build status')
     checks = required(report, 'checks', list)
+    if not any(isinstance(item, dict) and item.get('required') is True for item in checks):
+        raise ValueError('at least one required check must be recorded')
     for check in checks:
         required(check, 'command', str)
         result = required(check, 'result', str)
@@ -188,10 +191,10 @@ def main():
         if bad:
             raise ValueError('paths outside Allowed paths: ' + repr(bad))
         actual = size(ancestor, head)
+        check_limit(actual, category)
         validate_report(report, task, head, paths, actual)
         if report['category'] != category:
             raise ValueError('report category does not match task spec')
-        check_limit(actual, category)
         print('PASS: local inputs match')
     except (ValueError, OSError, UnicodeError, json.JSONDecodeError) as exc:
         print('FAIL:', exc, file=sys.stderr)
