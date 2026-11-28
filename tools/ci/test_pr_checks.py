@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 import check_pr as check
 
@@ -87,6 +88,10 @@ class DeliveryChecks(unittest.TestCase):
             report['evidence'][key] = {'applicable': True}
             with self.assertRaises(ValueError):
                 self.validate(report)
+        report = copy.deepcopy(self.report)
+        report['evidence']['android_build'] = {'applicable': True, 'reference': 'build log'}
+        with self.assertRaisesRegex(ValueError, 'Android build'):
+            self.validate(report)
         for result in ('FAIL', 'NOT RUN'):
             report = copy.deepcopy(self.report)
             report['checks'][0]['result'] = result
@@ -116,7 +121,13 @@ class DeliveryChecks(unittest.TestCase):
         cases = {'PR-009': ('Foundation', 'sensitive'), 'PR-012': ('Foundation', 'sensitive'),
                  'PR-013': ('Contracts', 'sensitive'), 'PR-016': ('Editor', 'sensitive'),
                  'PR-018': ('Movement', 'gameplay'), 'PR-027': ('Combat', 'gameplay'),
-                 'PR-024': ('Presentation', 'ui'), 'PR-007': ('Unity', 'gameplay')}
+                 'PR-024': ('Presentation', 'ui'), 'PR-007': ('Unity', 'gameplay'),
+                 'PR-001': ('Docs', 'docs'), 'PR-002': ('Foundation', 'foundation'),
+                 'PR-003': ('CI', 'tools'), 'PR-063': ('Economy', 'sensitive'),
+                 'PR-064': ('Economy', 'sensitive'), 'PR-078': ('Economy', 'sensitive'),
+                 'PR-074': ('Content', 'data'), 'PR-093': ('Content', 'data'),
+                 'PR-067': ('Runs', 'sensitive'), 'PR-090': ('Infrastructure', 'sensitive'),
+                 'PR-131': ('Infrastructure', 'sensitive'), 'PR-132': ('Infrastructure', 'sensitive')}
         for task, (module, category) in cases.items():
             with self.subTest(task=task):
                 self.assertEqual(check.task_category(task, module), category)
@@ -124,16 +135,32 @@ class DeliveryChecks(unittest.TestCase):
             check.task_category('PR-999', 'Foundation')
 
     def test_literal_git_names_and_generated_suffix(self):
-        self.write('src/back\\slash.txt', 'text\n')
         self.write('src/[literal].txt', 'text\n')
         self.write('src/x.g.cs.py', 'text\n')
         self.write('src/x.g.cs/child.txt', 'text\n')
         self.git('add', '-A')
         self.git('commit', '-qm', 'names')
         head, _, ancestor, paths = check.diff(self.base)
-        self.assertIn('src/back\\slash.txt', paths)
         self.assertIn('src/[literal].txt', paths)
-        self.assertEqual(check.size(ancestor, head), self.actual + 4)
+        self.assertEqual(check.size(ancestor, head), self.actual + 3)
+
+    def test_literal_backslash_from_git(self):
+        outputs = [b'head\n', b'base\n', b'ancestor\n', b'M\0src/back\\slash.txt\0']
+        with mock.patch.object(check, 'git', side_effect=outputs):
+            self.assertIn('src/back\\slash.txt', check.diff('base')[3])
+
+    def test_pointer_replaced_by_text_and_generated_baseline(self):
+        pointer = 'version https://git-lfs.github.com/spec/v1\noid sha256:' + 'a' * 64 + '\nsize 10\n'
+        self.write('src/pointer', pointer)
+        self.git('add', '-A')
+        self.git('commit', '-qm', 'pointer')
+        base = self.git('rev-parse', 'HEAD').strip()
+        self.write('src/pointer', 'one\ntwo\n')
+        self.write('docs/PR_PLAN.md', 'generated\n')
+        self.git('add', '-A')
+        self.git('commit', '-qm', 'text')
+        head, _, ancestor, _ = check.diff(base)
+        self.assertEqual(check.size(ancestor, head), 2)
 
     def test_lfs_pointer_requires_complete_format(self):
         prefix = 'version https://git-lfs.github.com/spec/v1\n'
@@ -200,7 +227,7 @@ class DeliveryChecks(unittest.TestCase):
     def test_spec_category_is_derived_and_fails_closed(self):
         spec = Path('task.md')
         spec.write_text('# PR-002 — Foundation\n\n## Allowed paths\n- `src/`\n', encoding='utf-8')
-        self.assertEqual(check.spec_data(spec)[2], 'sensitive')
+        self.assertEqual(check.spec_data(spec)[2], 'foundation')
         spec.write_text('# PR-002 — Unknown\n\n## Allowed paths\n- `src/`\n', encoding='utf-8')
         with self.assertRaisesRegex(ValueError, 'category'):
             check.spec_data(spec)

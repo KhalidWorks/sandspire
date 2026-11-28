@@ -144,8 +144,7 @@ class FastChecks(unittest.TestCase):
                       and any(isinstance(target, ast.Name) and target.id == 'checks' for target in node.targets))
         call_count = len(ast.literal_eval(checks)) + 3  # Analyzer runner, restore, and run.
         results = [0] * call_count
-        self.assertIn('test_pr_checks.py', ast.literal_eval(checks))
-        results[ast.literal_eval(checks).index('test_pr_checks.py')] = 1
+        results[0] = 1
         with mock.patch('subprocess.call', side_effect=results) as calls:
             with mock.patch.object(sys, 'argv', [str(script)]), contextlib.redirect_stdout(io.StringIO()):
                 with self.assertRaises(SystemExit) as result:

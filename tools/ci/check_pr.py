@@ -15,13 +15,13 @@ CATEGORIES = {
     **dict.fromkeys(('Gameplay', 'Gameplay.Unity', 'Movement', 'Combat', 'Enemies', 'Bosses',
                      'Rooms', 'Runs', 'Skills', 'Progression', 'Infrastructure', 'Unity', 'Content'), 'gameplay'),
     **dict.fromkeys(('UI', 'Presentation', 'Art'), 'ui'),
-    'Data': 'data',
+    'Data': 'data', 'Economy': 'sensitive',
     'Docs': 'docs', 'Contracts': 'sensitive',
 }
-SENSITIVE = re.compile(
-    r'(?i)clock|rng|random|event.?bus|collision|save|billing|purchase|economy|ledger|'
-    r'generat|مولّد|مولد|توليد|الساعة|الأحداث|التصادم|الحفظ|المال|المشتريات'
-)
+SENSITIVE_TASKS = frozenset(('PR-009', 'PR-012', 'PR-013A', 'PR-016', 'PR-019', 'PR-023',
+                             'PR-036', 'PR-048', 'PR-055', 'PR-065', 'PR-066', 'PR-067',
+                             'PR-068', 'PR-088', 'PR-089', 'PR-090', 'PR-091', 'PR-130',
+                             'PR-131', 'PR-132', 'PR-133'))
 PLAN = Path(__file__).resolve().parents[2] / 'docs/PR_PLAN.md'
 
 
@@ -68,9 +68,15 @@ def task_category(task, module):
     row = re.search(r'^\|\s*' + re.escape(task) + r'\s*\|\s*([^|]+)\|([^|]+)\|', plan, re.M)
     if not row or row.group(1).strip() != module:
         raise ValueError('task category must match PR Plan')
-    if SENSITIVE.search(row.group(2)):
+    if task in SENSITIVE_TASKS:
         return 'sensitive'
+    if module == 'Content' and re.search(r'\|\s*JSON\s*\|\s*$', row_line(plan, task), re.M):
+        return 'data'
     return CATEGORIES[module]
+
+
+def row_line(plan, task):
+    return re.search(r'^\|\s*' + re.escape(task) + r'\s*\|.*$', plan, re.M).group()
 
 
 
@@ -98,9 +104,15 @@ def lfs_blob(revision, name):
         result.stdout))
 
 
+def generated_paths():
+    baseline = PLAN.parent.parent / 'tools/ci/generated_baseline.json'
+    return set(json.loads(baseline.read_text(encoding='utf-8'))['files']) | {'docs/PR_PLAN.md'}
+
+
 def size(ancestor, head):
     fields = git('diff', '--numstat', '-z', '-M', ancestor, head).split(b'\0')
     total = 0
+    generated_files = generated_paths()
     i = 0
     while i < len(fields) - 1:
         added, deleted, name = fields[i].split(b'\t', 2)
@@ -112,10 +124,12 @@ def size(ancestor, head):
             old = name
         old = old.decode('utf-8', 'surrogateescape')
         name = name.decode('utf-8', 'surrogateescape')
-        generated = name.endswith('.g.cs') or any(token in '/' + name for token in GENERATED)
-        if added == b'-' or generated or lfs_blob(ancestor, old) or lfs_blob(head, name):
+        generated = name in generated_files or name.endswith('.g.cs') or any(
+            token in '/' + name for token in GENERATED)
+        if added == b'-' or generated:
             continue
-        total += int(added) + int(deleted)
+        total += 0 if lfs_blob(head, name) else int(added)
+        total += 0 if lfs_blob(ancestor, old) else int(deleted)
     return total
 
 
@@ -149,7 +163,10 @@ def validate_size_and_files(report, paths, actual):
             raise ValueError(key + ' must be an integer')
     if report['actual_size'] != actual or report['estimate_delta'] != actual - report['estimate']:
         raise ValueError('actual_size or estimate_delta does not match the diff')
-    files = report.get('files')
+    validate_files(report.get('files'), paths)
+
+
+def validate_files(files, paths):
     if not isinstance(files, list) or any(not isinstance(p, str) for p in files):
         raise ValueError('files must be a list of paths')
     normalized = [path(p) for p in files]
@@ -203,6 +220,8 @@ def validate_evidence(report):
         if type(applicable) is not bool:
             raise ValueError(key + ' applicability must be explicit')
         required(item, 'reference' if applicable else 'reason', str)
+    if evidence['android_build']['applicable'] and report['build'] != 'PASS':
+        raise ValueError('applicable Android build must pass')
 
 
 def check_limit(actual, category):
