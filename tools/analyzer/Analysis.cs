@@ -174,6 +174,11 @@ public static class Analysis
         string root = dir?.Parent?.FullName ?? throw new InvalidDataException($"No project root for {definition}");
         var roots = new[] { Path.Combine(root, "Assets"), Path.Combine(root, "Packages") }
             .Where(Directory.Exists).ToArray();
+        return ResolveAssemblyReference(roots, name);
+    }
+
+    static string ResolveAssemblyReference(string[] roots, string name)
+    {
         if (!name.StartsWith("GUID:", StringComparison.OrdinalIgnoreCase))
         {
             int count = roots.SelectMany(r => Directory.GetFiles(r, "*.asmdef", SearchOption.AllDirectories))
