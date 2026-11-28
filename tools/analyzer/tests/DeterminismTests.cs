@@ -51,9 +51,12 @@ static class DeterminismTests
             "global::System.Linq.ParallelEnumerable.AsParallel(new[] { 1 })",
             "ParallelEnumerable.Range(0, 5)",
             "ParallelEnumerable.Repeat(0, 5)",
+            "(System.Func<int, int, IEnumerable<int>>)Linq.ParallelEnumerable.Range",
+            "(System.Func<int, int, IEnumerable<int>>)Linq.ParallelEnumerable.Repeat<int>",
         };
         foreach (string expression in cases)
-            Expect(root, "using System.Linq; using Alias = System.Guid; using static System.Guid; " +
+            Expect(root, "using System.Collections.Generic; using System.Linq; using Linq = System.Linq; " +
+                "using Alias = System.Guid; using static System.Guid; " +
                 $"namespace Sandspire.Gameplay.Unity; class C {{ object M() => {expression}; }}", "DET001", Gameplay);
         Expect(root, "namespace Sandspire.Content; class Random { public int Now => 1; } " +
             "class Time { public int NewGuid() => new Random().Now; }");
