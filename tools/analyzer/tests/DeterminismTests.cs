@@ -1,0 +1,192 @@
+using System;
+using System.IO;
+using System.Linq;
+using Sandspire.Analyzer;
+
+static class DeterminismTests
+{
+    const string Gameplay = "Sandspire.Gameplay.Unity";
+    const string Foundation = "Sandspire.Foundation";
+    const string Content = "Sandspire.Content";
+    const string Collections = """
+        using System.Collections.Generic;
+        using System.Linq;
+        namespace Sandspire.Content;
+        """;
+    static int _checks;
+
+    internal static int Run(string root)
+    {
+        Forbidden(root);
+        Hashing(root);
+        Enumeration(root);
+        CopyKeys(root);
+        Scope(root);
+        return _checks;
+    }
+
+    static void Forbidden(string root)
+    {
+        var cases = new[]
+        {
+            "global::UnityEngine.Random.Range(0, 5)",
+            "global::UnityEngine.Time.frameCount",
+            "new global::System.Random()",
+            "global::System.Threading.Thread.CurrentThread",
+            "global::System.Threading.Tasks.Task.CompletedTask",
+            "global::System.Guid.NewGuid()",
+            "global::System.DateTime.Now",
+            "global::System.DateTime.UtcNow",
+            "global::System.DateTime.Today",
+            "global::System.DateTimeOffset.Now",
+            "global::System.DateTimeOffset.UtcNow",
+            "global::System.Security.Cryptography.RandomNumberGenerator.GetInt32(5)",
+            "new[] { 1 }.AsParallel()",
+            "global::System.Environment.TickCount",
+            "global::System.Environment.TickCount64",
+            "global::System.Diagnostics.Stopwatch.StartNew()",
+            "Alias.NewGuid()",
+            "NewGuid()",
+            "global::System.Linq.ParallelEnumerable.AsParallel(new[] { 1 })",
+        };
+        foreach (string expression in cases)
+            Expect(root, "using System.Linq; using Alias = System.Guid; using static System.Guid; " +
+                $"namespace Sandspire.Gameplay.Unity; class C {{ object M() => {expression}; }}", "DET001", Gameplay);
+        Expect(root, "using UnityClock = UnityEngine.Time; namespace Sandspire.Gameplay.Unity; " +
+            "class C { int M() => UnityClock.frameCount; }", "DET001", Gameplay);
+        Expect(root, "namespace Sandspire.Content; class Random { public int Now => 1; } " +
+            "class Time { public int NewGuid() => new Random().Now; }");
+        Expect(root, "using System.Threading; namespace Sandspire.Content; class C {}", "DET001");
+    }
+
+    static void Hashing(string root)
+    {
+        Expect(root, "namespace Sandspire.Content; class C { int M(object x) => x.GetHashCode(); }", "DET002");
+        Expect(root, "namespace Sandspire.Content; class C { int M(object x) { " +
+            "System.Func<int> hash = x.GetHashCode; return hash(); } }", "DET002");
+        Expect(root, "using H = System.HashCode; namespace Sandspire.Content; class C { H value; }", "DET002");
+        Expect(root, "namespace Sandspire.Content; class C { public override int GetHashCode() " +
+            "=> System.HashCode.Combine(base.GetHashCode(), 1); }");
+        Expect(root, "namespace Sandspire.Content; class C { public new int GetHashCode() " +
+            "=> System.HashCode.Combine(0, 1); }", "DET002");
+        Expect(root, "namespace Sandspire.Content; class C { public override int GetHashCode() " +
+            "=> System.Environment.TickCount; }", "DET001");
+        Expect(root, "namespace Sandspire.Content; class C { public override int GetHashCode() { " +
+            "int Local() => System.HashCode.Combine(0, 1); return Local(); } }", "DET002");
+    }
+
+    static void Enumeration(string root)
+    {
+        var cases = new[]
+        {
+            "foreach (var pair in map) { }",
+            "_ = map.Count();",
+            "_ = Enumerable.ToArray(map);",
+            "_ = map.GetEnumerator();",
+            "_ = set.GetEnumerator();",
+            "_ = map.Values.ToArray();",
+            "foreach (var key in map.Keys) { }",
+            "IEnumerable<int> a = set; var b = a; _ = b.GetEnumerator();",
+            "IDictionary<int,int> a = map; IEnumerable<int> b; b = a.Values; _ = b.Sum();",
+            "_ = ((System.Collections.IEnumerable)map).GetEnumerator();",
+            "IEnumerable<int> view = set; _ = view?.GetEnumerator();",
+            "_ = from key in map.Keys where key > 0 select key;",
+            "_ = from key in map.Keys select key;",
+        };
+        foreach (string body in cases) Expect(root, CollectionBody(body), "DET003");
+        Expect(root, CollectionBody("_ = map.Count; _ = map.Keys.Contains(1); _ = map[1]; _ = set.Contains(1);"));
+        Expect(root, Collections + " class C { IEnumerable<int> field = new HashSet<int>(); " +
+            "void M() { foreach (var key in field) { } } }", "DET003");
+        Expect(root, CollectionBody("var values = new List<int>(); foreach (int value in values) { }"));
+        Expect(root, Collections + " class Dictionary { } class C { object M() => new Dictionary(); }");
+    }
+
+    static string CollectionBody(string body) => Collections + " class C { void M(Dictionary<int,int> map, " +
+        "HashSet<int> set) { " + body + " } }";
+
+    static void CopyKeys(string root)
+    {
+        const string start = "using System.Collections.Generic; namespace Sandspire.Foundation; ";
+        const string copy = "public static void CopyKeys(HashSet<int> set) { foreach (var key in set) { } }";
+        Expect(root, start + "static class Ordered { " + copy + " }", owner: Foundation);
+        Expect(root, start + "static class Other { " + copy + " }", "DET003", Foundation);
+        Expect(root, start + "static class Ordered { " + copy + " }", "DET003", Content);
+        Expect(root, start + "static class Ordered { " + copy +
+            " static void Other(HashSet<int> set) { CopyKeys(set); _ = set.GetEnumerator(); } }", "DET003", Foundation);
+        Expect(root, start + "static class Ordered { static void CopyKeys(HashSet<int> set) { " +
+            "void Local() { foreach (var key in set) { } } Local(); } }", "DET003", Foundation);
+    }
+
+    static void Scope(string root)
+    {
+        string dir = Path.Combine(root, "Assets", "Definition");
+        Directory.CreateDirectory(dir);
+        string asm = Path.Combine(dir, "Scope.asmdef");
+        File.WriteAllText(asm, "{\"name\":\"" + Gameplay + "\"}");
+        File.WriteAllText(asm + ".meta", "guid: 123abc");
+        string[] sources = { "Input/TouchInputAdapter.cs", "Collision/Candidates.cs", "Spawning/Spawner.cs" };
+        foreach (string source in sources) WriteSource(root, source, "GUID:123abc");
+        string dll = Path.Combine(AppContext.BaseDirectory, "Analyzer.dll");
+        var (exit, output) = Tests.Run("dotnet", $"\"{dll}\" \"{root}\"", Directory.GetCurrentDirectory());
+        Check(exit == 1, "analyzer process exit: " + output);
+        var diagnostics = sources.OrderBy(s => s, StringComparer.Ordinal)
+            .Select(s => $"Assets/{s}:1: DET001 forbidden API System.Random");
+        var actual = output.Split('\n').Select(line => line.TrimEnd('\r')).Where(line => line.Contains(" DET001 "));
+        Check(diagnostics.SequenceEqual(actual), "sorted diagnostics: " + output);
+        Directory.Delete(Path.Combine(root, "Assets"), recursive: true);
+
+        Expect(root, "namespace Sandspire.Presentation; class C { object M() => new System.Random(); }",
+            owner: "Sandspire.Presentation");
+        Expect(root, "namespace Sandspire.Content; class C { Missing M() => null; }", "DET901");
+        Expect(root, "#if UNITY_ANDROID\nclass C {}\n#endif", "DET900");
+    }
+
+    static void WriteSource(string root, string source, string reference)
+    {
+        string path = Path.Combine(root, "Assets", source);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(Path.ChangeExtension(path, ".asmref"), "{\"reference\":\"" + reference + "\"}");
+        File.WriteAllText(path, "namespace Sandspire.Gameplay.Unity; class " + Path.GetFileNameWithoutExtension(path)
+            + " { object M() => new System.Random(); }");
+    }
+
+    static int AnalyzerExit(string root, out string output)
+    {
+        var original = Console.Out;
+        using var capture = new StringWriter();
+        try
+        {
+            Console.SetOut(capture);
+            return Program.Main(new[] { root });
+        }
+        finally
+        {
+            Console.SetOut(original);
+            output = capture.ToString();
+        }
+    }
+
+    static void Expect(string root, string code, string rule = null, string owner = Content)
+    {
+        string assets = Path.Combine(root, "Assets");
+        string fixture = Path.Combine(assets, "Fixture");
+        Directory.CreateDirectory(fixture);
+        File.WriteAllText(Path.Combine(fixture, "Fixture.asmdef"), "{\"name\":\"" + owner + "\"}");
+        File.WriteAllText(Path.Combine(fixture, "Fixture.cs"), code);
+        try
+        {
+            int exit = AnalyzerExit(root, out string output);
+            bool expected = rule == null ? !output.Contains(" DET") : output.Contains($" {rule} ");
+            bool clean = rule == "DET901" || !output.Contains(" DET901 ");
+            int expectedExit = rule is null or "DET900" ? 0 : 1;
+            Check(expected && clean && exit == expectedExit, code + "\n" + output);
+        }
+        finally { Directory.Delete(assets, recursive: true); }
+    }
+
+    static void Check(bool condition, string detail)
+    {
+        _checks++;
+        if (!condition) throw new Exception(detail);
+    }
+}

@@ -10,8 +10,9 @@ namespace Sandspire.Analyzer;
 
 public static class Boundaries
 {
-    static readonly HashSet<string> Pure = new(new[] { "Foundation", "Contracts", "Movement", "Combat", "Skills",
-        "Enemies", "Bosses", "Rooms", "Economy", "Progression", "Runs", "Content" }
+    internal static readonly HashSet<string> Pure = new(new[] {
+        "Foundation", "Contracts", "Movement", "Combat", "Skills", "Enemies", "Bosses", "Rooms",
+        "Economy", "Progression", "Runs", "Content" }
         .Select(x => "Sandspire." + x), StringComparer.Ordinal);
 
     public static List<string> Check(string root, string[] files)

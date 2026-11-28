@@ -1,4 +1,4 @@
-# Local C# metrics
+# Local C# analyzer
 
 Run `dotnet restore tools/analyzer/Analyzer.csproj --locked-mode` followed by
 `dotnet run --project tools/analyzer/Analyzer.csproj --no-restore -- .`.
@@ -49,3 +49,69 @@ Only default preprocessor branches are parsed. Reviewers must inspect inactive
 branches, indirect or unresolved engine aliases and source ownership when adding
 assemblies or asmrefs. These checks do not compile the project or prove API use
 through external wrappers; review those dependencies separately.
+
+## Simulation determinism (PR-005A, Contracts §1 and owner decision 6)
+
+The existing `python tools/ci/run_all.py` entry point runs the analyzer and
+propagates its failure. Determinism findings are ordered by repository-relative
+path, physical line, rule and message. The metrics baseline applies to metrics.
+`DET001` flags forbidden APIs, `DET002` flags hashing outside a genuine override
+of the object GetHashCode slot, and `DET003` flags unordered enumeration.
+`DET901` reports active compiler errors and fails the check. `DET900` identifies
+inactive text or dynamic dispatch for manual review and leaves the exit code
+to the automated checks. A syntax or assembly ownership failure can terminate
+analysis earlier with a nonzero exit.
+
+**Ownership.** The nearest asmdef or asmref determines coverage for source under
+Assets and embedded Packages. The same twelve pure owners as the boundary check
+are included, plus every file owned by Sandspire.Gameplay.Unity. This includes
+feature Unity folders redirected by asmref, command input, collision candidates
+and spawning. To add an adapter, place it under that asmdef or an asmref to it,
+and show its entry points, data flow and ownership in review. If a simulation
+entry point lives under another owner, review it explicitly and update the
+coverage boundary when introducing it. Keep elapsed time sampling at the
+composition boundary and pass elapsed time as an input.
+
+**Binding.** Roslyn builds one analysis compilation from active covered source
+and binds names and operations against the pinned .NET runtime metadata and
+Unity modules staged in `/opt/sandspire-libs/unity-builtin/Managed/UnityEngine`
+when present. Supply additional approved metadata assemblies as absolute DLL
+paths in `SANDSPIRE_ANALYZER_REFERENCES`, separated by the OS path separator.
+For installations without the staging directory, include the Unity modules
+needed for the sources and fixtures. Review references against the pinned Unity
+build. The analysis compilation combines covered owners for source resolution.
+Check assembly visibility, package metadata, Unity compiler options and
+platform-specific binding in the actual Unity build. Active unresolved symbols
+fail. Provide the correct references and run again.
+
+Existing generated C# under covered owners is scanned as ordinary source. Run
+the approved generators before analysis and review their inputs and freshly
+generated output. Roslyn does not run Unity importers or source generators here.
+Only the default preprocessor configuration is scanned. For each DET900
+inactive region, list the relevant editor/player and platform defines, inspect
+the source in each branch, and verify its symbols and operations in that Unity
+configuration. For dynamic calls, reflection and unresolved or external
+symbols, resolve the receiver and target in the actual build and trace delegated
+work to its API calls. Record the path, configuration and result in the PR review.
+
+**Enumeration.** Roslyn follows typed receivers, conversions, dictionary views,
+conditional expressions, and local and field assignments in covered source.
+All known assignments are considered as possible origins. A reassigned alias can
+therefore yield a finding even when a caller knows which assignment reaches
+a particular use. Only the body of the sole static CopyKeys method on the
+top-level Sandspire.Foundation.Ordered static type owned by Foundation receives
+the enumeration exception. This checkout has no such implementation. Nested
+functions, callers, and other rules remain subject to analysis.
+
+For interface-typed inputs or views whose sources the analyzer cannot follow,
+trace aliases through parameters, properties, return values, wrappers, ref/out,
+delegates and external libraries. Check deferred queries and where enumeration
+actually runs, including custom extension methods, constructors, and iterator
+wrappers. Verify each sort comparator orders every pair of distinct candidates
+with stable tie-breakers, such as time of impact followed by stable entity ID.
+Exercise permutations and equal primary keys where the ordering could fail
+silently. Review command arrival order, collision candidate order and spawn
+order across the adapter boundary. Trace animation and presentation callbacks
+through their subscribers and verify that hit, death, reward and room-clear
+decisions are made by simulation code. Record the paths and findings, including
+any gaps that still need a Unity build or generated output.

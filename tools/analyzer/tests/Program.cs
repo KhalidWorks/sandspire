@@ -151,7 +151,7 @@ static class Tests
         }
         Directory.Delete(Path.Combine(root, "Assets/_Sandspire"), true);
     }
-    static (int, string) Run(string exe, string args, string cwd)
+    internal static (int, string) Run(string exe, string args, string cwd)
     {
         using var p = Process.Start(new ProcessStartInfo(exe, args) { WorkingDirectory = cwd, RedirectStandardOutput
             = true, RedirectStandardError = true });
@@ -186,6 +186,7 @@ static class Tests
         try
         {
             Metrics(); Coverage(); AssemblyReferences(); BoundaryChecks(); Integration();
+            count += DeterminismTests.Run(Path.Combine(root, "determinism"));
             Console.WriteLine($"PASS: {count} checks"); return 0;
         }
         catch (Exception e) { Console.Error.WriteLine(e); return 1; }

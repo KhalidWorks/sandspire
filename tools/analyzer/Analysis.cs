@@ -149,7 +149,7 @@ public static class Analysis
     {
         var dir = new DirectoryInfo(Path.GetDirectoryName(file));
         bool editor = false;
-        while (dir != null && dir.Name != "Assets")
+        while (dir != null)
         {
             var definitions = dir.GetFiles("*.asmdef").Concat(dir.GetFiles("*.asmref"))
                 .OrderBy(x => x.Name, StringComparer.Ordinal).ToArray();
@@ -157,6 +157,7 @@ public static class Analysis
                 throw new InvalidDataException($"Ambiguous assembly boundary: {dir.FullName}");
             if (definitions.Length > 0)
                 return AssemblyName(dir, definitions[0]);
+            if (dir.Name is "Assets" or "Packages") break;
             if (dir.Name == "Editor") editor = true;
             dir = dir.Parent;
         }
@@ -169,8 +170,9 @@ public static class Analysis
         string name = json.RootElement.GetProperty(property).GetString() ?? throw new InvalidDataException(
             $"Missing {property} in {definition.FullName}");
         if (definition.Extension == ".asmdef") return name;
-        while (dir != null && dir.Name != "Assets") dir = dir.Parent;
-        var roots = new[] { dir!.FullName, Path.Combine(dir.Parent!.FullName, "Packages") }
+        while (dir != null && dir.Name is not ("Assets" or "Packages")) dir = dir.Parent;
+        string root = dir?.Parent?.FullName ?? throw new InvalidDataException($"No project root for {definition}");
+        var roots = new[] { Path.Combine(root, "Assets"), Path.Combine(root, "Packages") }
             .Where(Directory.Exists).ToArray();
         if (!name.StartsWith("GUID:", StringComparison.OrdinalIgnoreCase))
         {
