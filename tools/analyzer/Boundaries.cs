@@ -10,8 +10,9 @@ namespace Sandspire.Analyzer;
 
 public static class Boundaries
 {
-    static readonly HashSet<string> Pure = new(new[] { "Foundation", "Contracts", "Movement", "Combat", "Skills",
-        "Enemies", "Bosses", "Rooms", "Economy", "Progression", "Runs", "Content" }
+    internal static readonly HashSet<string> Pure = new(new[] {
+        "Foundation", "Contracts", "Movement", "Combat", "Skills", "Enemies", "Bosses", "Rooms",
+        "Economy", "Progression", "Runs", "Content" }
         .Select(x => "Sandspire." + x), StringComparer.Ordinal);
 
     public static List<string> Check(string root, string[] files)
@@ -21,7 +22,7 @@ public static class Boundaries
         {
             string relative = Path.GetRelativePath(root, file).Replace('\\', '/');
             if (!relative.StartsWith("Assets/_Sandspire/", StringComparison.Ordinal)) continue;
-            string owner = Analysis.Assembly(file);
+            string owner = Analysis.Assembly(root, file);
             if (!owner.StartsWith("Sandspire.", StringComparison.Ordinal))
             {
                 errors.Add($"{relative}:1: source has no Sandspire assembly owner");

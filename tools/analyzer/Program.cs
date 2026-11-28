@@ -30,10 +30,15 @@ public static class Program
                 StringComparer.Ordinal) : new();
         var violations = findings.Where(f => !baseline.TryGetValue(f.Key, out int value) || f.Actual > value).ToArray();
         var boundaries = Boundaries.Check(root, files);
+        string packages = Path.Combine(root, "Packages");
+        var embedded = Directory.Exists(packages) ? Directory.GetFiles(packages, "*.cs", SearchOption.AllDirectories)
+            : Array.Empty<string>();
+        var determinism = Determinism.Check(root, files.Concat(embedded).ToArray());
         foreach (var error in boundaries) Console.WriteLine(error);
         foreach (var finding in violations) Console.WriteLine(finding);
-        string status = violations.Length + boundaries.Count == 0 ? "PASS" : "FAIL";
-        Console.WriteLine($"Analyzer: {status} ({violations.Length + boundaries.Count} violations)");
-        return violations.Length + boundaries.Count == 0 ? 0 : 1;
+        foreach (var diagnostic in determinism) Console.WriteLine(diagnostic);
+        int count = violations.Length + boundaries.Count + determinism.Count(d => d.Rule != "DET900");
+        Console.WriteLine($"Analyzer: {(count == 0 ? "PASS" : "FAIL")} ({count} violations)");
+        return count == 0 ? 0 : 1;
     }
 }
