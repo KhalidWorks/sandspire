@@ -47,13 +47,20 @@ public static class Boundaries
                 .Reverse().Select(n => n.Name.ToString()));
             if (ns != expected && !ns.StartsWith(expected + ".", StringComparison.Ordinal))
                 Add(errors, path, type, $"namespace must be {expected} or a descendant");
-            if (feature >= 0 && owner != expected &&
-                !(feature + 2 < parts.Length && parts[feature + 2] == "Unity" &&
-                  owner == "Sandspire.Gameplay.Unity") &&
-                !(feature + 2 < parts.Length && parts[feature + 2] == "Tests" &&
-                  owner == "Sandspire.Tests.Core"))
+            if (feature >= 0 && owner != FeatureOwner(parts, feature, expected))
                 Add(errors, path, type, $"feature {expected} conflicts with assembly {owner}");
         }
+    }
+
+    static string FeatureOwner(string[] parts, int feature, string expected)
+    {
+        if (feature + 2 >= parts.Length) return expected;
+        return parts[feature + 2] switch
+        {
+            "Unity" => "Sandspire.Gameplay.Unity",
+            "Tests" => "Sandspire.Tests.Core",
+            _ => expected
+        };
     }
 
     static void CheckEngine(string path, SyntaxNode root, List<string> errors)

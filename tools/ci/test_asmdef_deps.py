@@ -23,7 +23,9 @@ class AssemblyChecks(unittest.TestCase):
             pathlib.Path(str(path) + ".meta").write_text("guid: " + guid + "\n")
 
     def run_check(self):
-        return subprocess.run([sys.executable, str(CHECK)], cwd=self.root, capture_output=True, text=True)
+        return subprocess.run(
+            [sys.executable, str(CHECK), str(self.root)], cwd=self.root, capture_output=True, text=True
+        )
 
     def test_names_and_guids(self):
         self.assembly("Sandspire.Foundation", guid="abc")
@@ -64,6 +66,18 @@ class AssemblyChecks(unittest.TestCase):
         self.assembly("Sandspire.Tests.Core", ["Sandspire.Presentation"])
         self.assertIn("forbidden test refs", self.run_check().stdout)
 
+    def test_playmode_and_editor_targets(self):
+        for name in ("Foundation", "Gameplay.Unity", "Editor", "Presentation"):
+            self.assembly("Sandspire." + name)
+        for area in ("PlayMode", "Editor"):
+            name = "Sandspire.Tests." + area
+            target = "Sandspire.Gameplay.Unity" if area == "PlayMode" else "Sandspire.Editor"
+            self.assembly(name, ["Sandspire.Foundation", target])
+            self.assertEqual(self.run_check().returncode, 0)
+            self.assembly(name, ["Sandspire.Presentation"])
+            self.assertIn("forbidden test refs", self.run_check().stdout)
+            self.assembly(name, [target])
+
     def test_package_guid(self):
         package = self.root / "Packages"
         package.mkdir()
@@ -80,6 +94,4 @@ class AssemblyChecks(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    result = subprocess.call([sys.executable, str(CHECK)])
-    suite = unittest.main(exit=False)
-    sys.exit(1 if result or not suite.result.wasSuccessful() else 0)
+    unittest.main()

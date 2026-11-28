@@ -21,9 +21,10 @@ ALLOWED = {  # docs/ARCHITECTURE.md section 3
 }
 MAX_REFS = {"Sandspire.Runs": 6, "Sandspire.Gameplay.Unity": 10, "Sandspire.Presentation": 6, "Sandspire.UI": 6, "Sandspire.Infrastructure": 6}
 PURE = {"Sandspire.Foundation", "Sandspire.Contracts", "Sandspire.Content"} | F  # must set noEngineReferences
+root = pathlib.Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else pathlib.Path(__file__).resolve().parents[2]
 errors, graph = [], {}
 definitions, guids = {}, {}
-for f in sorted(p for root in ("Assets", "Packages") for p in pathlib.Path(root).rglob("*.asmdef")):
+for f in sorted(p for directory in ("Assets", "Packages") for p in (root / directory).rglob("*.asmdef")):
     try:
         data = json.loads(f.read_text(encoding="utf-8-sig"))
         definitions.setdefault(data["name"], []).append((f, data))

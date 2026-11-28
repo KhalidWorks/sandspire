@@ -144,6 +144,10 @@ static class Tests
             string source = Path.Combine(featureDir, "Move.cs");
             File.WriteAllText(source, "namespace Sandspire.Movement." + area + "; class Move {} ");
             Check(!Boundaries.Check(root, new[] { source }).Any(), "feature " + area + " owner");
+            File.WriteAllText(Path.Combine(featureDir, "Target.asmref"),
+                "{\"reference\":\"Sandspire.Movement\"}");
+            Check(Boundaries.Check(root, new[] { source }).Any(x => x.Contains("conflicts")),
+                "feature " + area + " rejects feature assembly");
         }
         Directory.Delete(Path.Combine(root, "Assets/_Sandspire"), true);
     }
