@@ -21,7 +21,7 @@ public static class Determinism
     public static IReadOnlyList<Diagnostic> Check(string root, string[] files,
         IEnumerable<MetadataReference> references = null)
     {
-        var sources = files.Select(file => (File: file, Owner: Analysis.Assembly(file)))
+        var sources = files.Select(file => (File: file, Owner: Analysis.Assembly(root, file)))
             .Where(s => Boundaries.Pure.Contains(s.Owner) || s.Owner == "Sandspire.Gameplay.Unity")
             .ToDictionary(s => s.File, s => s.Owner, StringComparer.Ordinal);
         if (sources.Count == 0) return Array.Empty<Diagnostic>();

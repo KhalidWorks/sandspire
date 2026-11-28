@@ -18,7 +18,8 @@ internal sealed class UnorderedEnumeration
 
     static IEnumerable<(ISymbol Symbol, IOperation Value)> Writes(SemanticModel model) =>
         model.SyntaxTree.GetRoot().DescendantNodes()
-            .Where(node => node is AssignmentExpressionSyntax or EqualsValueClauseSyntax)
+            .Where(node => node is AssignmentExpressionSyntax or EqualsValueClauseSyntax or DeclarationPatternSyntax
+                or VarPatternSyntax or RecursivePatternSyntax)
             .SelectMany(node => Writes(model.GetOperation(node)));
 
     static IEnumerable<(ISymbol Symbol, IOperation Value)> Writes(IOperation operation) => operation switch
@@ -27,8 +28,23 @@ internal sealed class UnorderedEnumeration
             new[] { (Symbol: (ISymbol)declaration.Symbol, init.Value) },
         IFieldInitializerOperation init => init.InitializedFields.Select(field => ((ISymbol)field, init.Value)),
         IAssignmentOperation write => AssignmentWrites(write.Target, write.Value),
+        IDeclarationPatternOperation pattern => new[] { (pattern.DeclaredSymbol, MatchedValue(pattern)) },
+        IRecursivePatternOperation pattern => new[] { (pattern.DeclaredSymbol, MatchedValue(pattern)) },
         _ => []
     };
+
+    static IOperation MatchedValue(IPatternOperation pattern)
+    {
+        var parent = pattern.Parent;
+        while (parent is IBinaryPatternOperation or INegatedPatternOperation) parent = parent.Parent;
+        return parent switch
+        {
+            IIsPatternOperation test => test.Value,
+            IPatternCaseClauseOperation { Parent.Parent: ISwitchOperation statement } => statement.Value,
+            ISwitchExpressionArmOperation { Parent: ISwitchExpressionOperation expression } => expression.Value,
+            _ => null
+        };
+    }
 
     static IEnumerable<(ISymbol Symbol, IOperation Value)> AssignmentWrites(IOperation target, IOperation value)
     {
@@ -61,10 +77,36 @@ internal sealed class UnorderedEnumeration
         string type = DeterminismSymbols.MetadataType(method.ContainingType);
         if (type is "global::System.Linq.Enumerable" or "global::System.Linq.Queryable"
             or "global::System.Linq.ParallelEnumerable")
-            return Unordered(invocation.Instance) || invocation.Arguments.Any(a => Unordered(a.Value));
+            return Unordered(invocation.Instance) || invocation.Arguments.Any(a => EnumeratesArgument(method, a));
         if (method.Name != "GetEnumerator") return false;
         return Unordered(invocation.Instance ?? invocation.Arguments.FirstOrDefault()?.Value);
     }
+
+    bool EnumeratesArgument(IMethodSymbol method, IArgumentOperation argument)
+    {
+        if (argument.Parameter?.OriginalDefinition is not { } parameter) return false;
+        if (method.Name == "SelectMany" && parameter.Name == method.Parameters[1].Name)
+            return UnorderedSelector(argument.Value);
+        return DeterminismSymbols.MetadataType(parameter.Type) is
+            ("global::System.Collections.IEnumerable" or "global::System.Collections.Generic.IEnumerable<T>"
+            or "global::System.Linq.IQueryable<T>" or "global::System.Linq.ParallelQuery<TSource>")
+            && Unordered(argument.Value);
+    }
+
+    bool UnorderedSelector(IOperation selector) => selector switch
+    {
+        IConversionOperation conversion => UnorderedSelector(conversion.Operand),
+        IDelegateCreationOperation creation => UnorderedSelector(creation.Target),
+        IAnonymousFunctionOperation lambda => UnorderedReturn(lambda.Body),
+        _ => false
+    };
+
+    bool UnorderedReturn(IOperation operation) => operation switch
+    {
+        IAnonymousFunctionOperation or ILocalFunctionOperation => false,
+        IReturnOperation result => Unordered(result.ReturnedValue),
+        _ => operation.ChildOperations.Any(UnorderedReturn)
+    };
 
     bool Unordered(IOperation value) => Origin(value, new HashSet<ISymbol>(SymbolEqualityComparer.Default));
 
@@ -96,8 +138,9 @@ internal sealed class UnorderedEnumeration
 
     static IOperation ConditionalReceiver(IOperation receiver)
     {
-        for (var parent = receiver.Parent; parent != null; parent = parent.Parent)
-            if (parent is IConditionalAccessOperation access) return access.Operation;
+        for (var child = receiver; child.Parent != null; child = child.Parent)
+            if (child.Parent is IConditionalAccessOperation access && ReferenceEquals(access.WhenNotNull, child))
+                return access.Operation;
         return null;
     }
 

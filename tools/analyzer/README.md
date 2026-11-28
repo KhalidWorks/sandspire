@@ -96,8 +96,10 @@ work to its API calls. Record the path, configuration and result in the PR revie
 
 **Enumeration.** Roslyn follows typed receivers, conversions, dictionary views,
 conditional and switch expressions, and local and field initializers and writes
-in covered source. Writes include coalescing assignment and deconstruction of
-tuple expressions. Each traced write is a possible origin regardless of its
+in covered source. Origins include direct pattern bindings, coalescing assignment,
+and deconstruction of tuple expressions. LINQ checks sequence inputs and explicit
+lambda returns from SelectMany collection selectors, including translated queries.
+Each traced write is a possible origin regardless of its
 position in control flow. A finding can therefore include an origin that cannot
 reach a particular use. Only the body of the sole static CopyKeys method on the
 top-level Sandspire.Foundation.Ordered static type owned by Foundation receives

@@ -23,6 +23,7 @@ static class DeterminismTests
         UnitySymbols(root);
         Hashing(root);
         Enumeration(root);
+        EnumerationOrigins(root);
         CopyKeys(root);
         Scope(root);
         return _checks;
@@ -145,6 +146,29 @@ static class DeterminismTests
             "void M() { foreach (var key in field) { } } }", "DET003");
         Expect(root, CollectionBody("var values = new List<int>(); foreach (int value in values) { }"));
         Expect(root, Collections + " class Dictionary { } class C { object M() => new Dictionary(); }");
+    }
+
+    static void EnumerationOrigins(string root)
+    {
+        var rejected = new[]
+        {
+            "IDictionary<int,int> view = map; _ = view?.Keys?.GetEnumerator();",
+            "IDictionary<int,int> view = map; _ = view?.Values?.ToArray();",
+            "_ = new List<int>().SelectMany(x => set);",
+            "_ = new List<HashSet<int>>().SelectMany(s => { return s; });",
+            "_ = from a in new List<int>() from b in map select b;",
+            "_ = new List<int>().AsQueryable().SelectMany(x => set);",
+            "if (set is IEnumerable<int> view) foreach (var x in view) { }",
+            "switch (set) { case IEnumerable<int> view: _ = view.ToArray(); break; }",
+            "_ = new List<int>().Concat(set);",
+        };
+        foreach (string body in rejected) Expect(root, CollectionBody(body), "DET003");
+        Expect(root, CollectionBody("IDictionary<int,int> view = new SortedDictionary<int,int>(); " +
+            "_ = view?.Keys?.GetEnumerator();"));
+        Expect(root, Collections + " class C { int[] Values => new int[0]; object M(C x) => x?.Values?.ToArray(); }");
+        Expect(root, CollectionBody("_ = new List<int[]>().SelectMany(s => s);"));
+        Expect(root, CollectionBody("if (new List<int>() is IEnumerable<int> view) _ = view.ToArray();"));
+        Expect(root, CollectionBody("_ = new List<int>().Aggregate(set, (acc, x) => acc);"));
     }
 
     static string CollectionBody(string body) => Collections + " class C { void M(Dictionary<int,int> map, " +

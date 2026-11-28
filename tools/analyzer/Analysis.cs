@@ -116,7 +116,7 @@ public static class Analysis
     {
         var types = trees.SelectMany(t => t.GetRoot().DescendantNodes().OfType<TypeDeclarationSyntax>())
             .Where(t => t is ClassDeclarationSyntax or RecordDeclarationSyntax)
-            .GroupBy(t => Assembly(t.SyntaxTree.FilePath) + "|" + TypeName(t), StringComparer.Ordinal);
+            .GroupBy(t => Assembly(root, t.SyntaxTree.FilePath) + "|" + TypeName(t), StringComparer.Ordinal);
         foreach (var group in types)
         {
             var parts = group.ToArray();
@@ -145,33 +145,32 @@ public static class Analysis
         t.Ancestors().OfType<BaseNamespaceDeclarationSyntax>().Reverse().Select(n =>
         n.Name.ToString()).Concat(t.AncestorsAndSelf().OfType<TypeDeclarationSyntax>().Reverse().Select(n =>
         n.Identifier.Text + "`" + (n.TypeParameterList?.Parameters.Count ?? 0))));
-    public static string Assembly(string file)
+    public static string Assembly(string root, string file)
     {
         var dir = new DirectoryInfo(Path.GetDirectoryName(file));
+        root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
         bool editor = false;
-        while (dir != null)
+        while (dir != null && dir.FullName != root)
         {
             var definitions = dir.GetFiles("*.asmdef").Concat(dir.GetFiles("*.asmref"))
                 .OrderBy(x => x.Name, StringComparer.Ordinal).ToArray();
             if (definitions.Length > 1)
                 throw new InvalidDataException($"Ambiguous assembly boundary: {dir.FullName}");
             if (definitions.Length > 0)
-                return AssemblyName(dir, definitions[0]);
-            if (dir.Name is "Assets" or "Packages") break;
+                return AssemblyName(root, definitions[0]);
+            if (dir.Parent?.FullName == root && dir.Name is ("Assets" or "Packages")) break;
             if (dir.Name == "Editor") editor = true;
             dir = dir.Parent;
         }
         return editor ? "Editor" : "Assembly-CSharp";
     }
-    static string AssemblyName(DirectoryInfo dir, FileInfo definition)
+    static string AssemblyName(string root, FileInfo definition)
     {
         using var json = JsonDocument.Parse(File.ReadAllText(definition.FullName));
         string property = definition.Extension == ".asmdef" ? "name" : "reference";
         string name = json.RootElement.GetProperty(property).GetString() ?? throw new InvalidDataException(
             $"Missing {property} in {definition.FullName}");
         if (definition.Extension == ".asmdef") return name;
-        while (dir != null && dir.Name is not ("Assets" or "Packages")) dir = dir.Parent;
-        string root = dir?.Parent?.FullName ?? throw new InvalidDataException($"No project root for {definition}");
         var roots = new[] { Path.Combine(root, "Assets"), Path.Combine(root, "Packages") }
             .Where(Directory.Exists).ToArray();
         return ResolveAssemblyReference(roots, name);

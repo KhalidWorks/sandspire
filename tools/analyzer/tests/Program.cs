@@ -110,9 +110,14 @@ static class Tests
         Directory.CreateDirectory(package);
         File.Move(Path.Combine(a, "A.asmdef"), Path.Combine(package, "A.asmdef"));
         File.Move(Path.Combine(a, "A.asmdef.meta"), Path.Combine(package, "A.asmdef.meta"));
-        Check(Analysis.Assembly(second) == "Game", "package GUID asmref");
+        Check(Analysis.Assembly(root, second) == "Game", "package GUID asmref");
         File.WriteAllText(Path.Combine(b, "A.asmref"), "{\"reference\":\"Game\"}");
-        Check(Analysis.Assembly(second) == "Game", "package name asmref");
+        Check(Analysis.Assembly(root, second) == "Game", "package name asmref");
+        string nested = Path.Combine(b, "Packages");
+        Directory.CreateDirectory(nested);
+        Check(Analysis.Assembly(root, Path.Combine(nested, "Nested.cs")) == "Game", "nested Packages inherits owner");
+        File.Move(Path.Combine(b, "A.asmref"), Path.Combine(nested, "A.asmref"));
+        Check(Analysis.Assembly(root, Path.Combine(nested, "Nested.cs")) == "Game", "nested Packages asmref resolves");
         Directory.Delete(Path.Combine(root, "Packages"), true);
         Directory.Delete(a, true); Directory.Delete(b, true); Directory.Delete(c, true);
     }
