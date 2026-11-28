@@ -16,9 +16,8 @@ but still checked for scope. A pointer replaced by text counts the text side. Al
 including documentation, task specs and committed evidence, counts. Evidence may instead be an external reference.
 
 The task ID and module in the heading must match a row in `docs/PR_PLAN.md`; unknown tasks fail closed.
-Contracts, Economy and the explicit sensitive task IDs in `check_pr.py` use the 600-line limit.
-Content tasks whose plan library field is exactly JSON use the 2500-line data limit; other Content tasks use
-the gameplay limit. New sensitive tasks require an update to that explicit list. The controller is responsible for the truth of the
+The limit comes from `tools/plan/plan.py` and its `cap_for` function for the corresponding plan row.
+The controller is responsible for the truth of the
 review statement and reviewer identity; this gate validates consistency, not identity or review quality. Visual
 changes require human visual evaluation (Architecture 10.1). Set applicability explicitly and provide a reference
 for each applicable Android build, Android run, or visual evidence; otherwise provide a reason. An applicable
@@ -32,7 +31,7 @@ must state issues or `none`.
 ```json
 {
   "task": "PR-005B", "scope": "local CI", "author": "writer",
-  "delivery_sha": "0123456789012345678901234567890123456789", "category": "tools",
+  "delivery_sha": "0123456789012345678901234567890123456789",
   "status": "PASS", "build": "NOT APPLICABLE", "remaining": "none",
   "files": ["tools/ci/check_pr.py"], "actual_size": 10, "estimate": 450, "estimate_delta": -440,
   "checks": [{"command": "python tools/ci/run_all.py", "result": "PASS", "required": true}],

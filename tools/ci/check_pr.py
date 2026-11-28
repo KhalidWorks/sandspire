@@ -6,22 +6,10 @@ import subprocess
 import sys
 from pathlib import Path
 
-LIMITS = {'sensitive': 600, 'docs': 400, 'foundation': 800, 'gameplay': 1000,
-          'ui': 1000, 'tools': 800, 'data': 2500}
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'plan'))
+from plan import P, cap_for
+
 GENERATED = ('/Generated/', '/generated/')
-CATEGORIES = {
-    **dict.fromkeys(('CI', 'Editor', 'Tools', 'QA'), 'tools'),
-    **dict.fromkeys(('Foundation',), 'foundation'),
-    **dict.fromkeys(('Gameplay', 'Gameplay.Unity', 'Movement', 'Combat', 'Enemies', 'Bosses',
-                     'Rooms', 'Runs', 'Skills', 'Progression', 'Infrastructure', 'Unity', 'Content'), 'gameplay'),
-    **dict.fromkeys(('UI', 'Presentation', 'Art'), 'ui'),
-    'Data': 'data', 'Economy': 'sensitive',
-    'Docs': 'docs', 'Contracts': 'sensitive',
-}
-SENSITIVE_TASKS = frozenset(('PR-009', 'PR-012', 'PR-013A', 'PR-016', 'PR-019', 'PR-023',
-                             'PR-036', 'PR-048', 'PR-055', 'PR-065', 'PR-066', 'PR-067',
-                             'PR-068', 'PR-088', 'PR-089', 'PR-090', 'PR-091', 'PR-130',
-                             'PR-131', 'PR-132', 'PR-133'))
 PLAN = Path(__file__).resolve().parents[2] / 'docs/PR_PLAN.md'
 
 
@@ -57,26 +45,24 @@ def spec_data(spec):
     if not entries or len(entries) != len(lines):
         raise ValueError('task spec has invalid or missing Allowed paths')
     heading = re.match(r'^#\s+PR-\d+[A-Z]?\s+—\s+([\w.]+)', text)
-    if not heading or heading.group(1) not in CATEGORIES:
-        raise ValueError('task heading must specify a recognized category')
-    category = task_category(match.group(1), heading.group(1))
-    return match.group(1), [path(item, True) for item in entries], category
+    if not heading:
+        raise ValueError('task heading must specify a plan module')
+    limit = task_limit(match.group(1), heading.group(1))
+    return match.group(1), [path(item, True) for item in entries], limit
 
 
-def task_category(task, module):
-    plan = PLAN.read_text(encoding='utf-8')
-    row = re.search(r'^\|\s*' + re.escape(task) + r'\s*\|\s*([^|]+)\|([^|]+)\|', plan, re.M)
-    if not row or row.group(1).strip() != module:
-        raise ValueError('task category must match PR Plan')
-    if task in SENSITIVE_TASKS:
-        return 'sensitive'
-    if module == 'Content' and re.search(r'\|\s*JSON\s*\|\s*$', row_line(plan, task), re.M):
-        return 'data'
-    return CATEGORIES[module]
-
-
-def row_line(plan, task):
-    return re.search(r'^\|\s*' + re.escape(task) + r'\s*\|.*$', plan, re.M).group()
+def task_limit(task, module):
+    phases = ('G', 'F', 'P0', 'P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8')
+    number = 0
+    for row in sorted(P, key=lambda item: phases.index(item['phase'])):
+        if row.get('plan_id'):
+            row_id = row['plan_id']
+        else:
+            number += 1
+            row_id = f'PR-{number:03d}'
+        if row_id == task and row['module'] == module:
+            return cap_for(row)
+    raise ValueError('task module must match PR Plan')
 
 
 
@@ -143,14 +129,12 @@ def required(obj, key, kind):
 
 def validate_report(report, context):
     task, head, paths, actual = context
-    for key in ('task', 'scope', 'author', 'delivery_sha', 'category', 'status', 'build', 'remaining'):
+    for key in ('task', 'scope', 'author', 'delivery_sha', 'status', 'build', 'remaining'):
         required(report, key, str)
     if report['task'] != task:
         raise ValueError('task ID does not match spec')
     if report['delivery_sha'] != head:
         raise ValueError('delivery_sha must be the full current HEAD')
-    if report['category'] not in LIMITS:
-        raise ValueError('unknown category')
     validate_size_and_files(report, paths, actual)
     validate_checks(report)
     validate_review(report, head)
@@ -224,8 +208,7 @@ def validate_evidence(report):
         raise ValueError('applicable Android build must pass')
 
 
-def check_limit(actual, category):
-    limit = LIMITS[category]
+def check_limit(actual, limit):
     print(f'changed lines: {actual}; limit: {limit}')
     if actual > limit:
         raise ValueError('size exceeds category limit')
@@ -239,7 +222,7 @@ def main():
     args = parser.parse_args()
     try:
         spec = Path(args.spec)
-        task, allowed, category = spec_data(spec)
+        task, allowed, limit = spec_data(spec)
         spec_path = path(spec.resolve().relative_to(Path.cwd().resolve()).as_posix())
         if spec_path != 'docs/tasks/' + task + '.md':
             raise ValueError('spec path must match its task ID')
@@ -251,10 +234,8 @@ def main():
         if bad:
             raise ValueError('paths outside Allowed paths: ' + repr(bad))
         actual = size(ancestor, head)
-        check_limit(actual, category)
+        check_limit(actual, limit)
         validate_report(report, (task, head, paths, actual))
-        if report['category'] != category:
-            raise ValueError('report category does not match task spec')
         print('PASS: local inputs match')
     except (ValueError, OSError, UnicodeError, json.JSONDecodeError) as exc:
         print('FAIL:', exc, file=sys.stderr)

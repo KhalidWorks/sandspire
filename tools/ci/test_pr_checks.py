@@ -117,22 +117,24 @@ class DeliveryChecks(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.validate(report)
 
-    def test_plan_modules_and_sensitive_tasks(self):
-        cases = {'PR-009': ('Foundation', 'sensitive'), 'PR-012': ('Foundation', 'sensitive'),
-                 'PR-013': ('Contracts', 'sensitive'), 'PR-016': ('Editor', 'sensitive'),
-                 'PR-018': ('Movement', 'gameplay'), 'PR-027': ('Combat', 'gameplay'),
-                 'PR-024': ('Presentation', 'ui'), 'PR-007': ('Unity', 'gameplay'),
-                 'PR-001': ('Docs', 'docs'), 'PR-002': ('Foundation', 'foundation'),
-                 'PR-003': ('CI', 'tools'), 'PR-063': ('Economy', 'sensitive'),
-                 'PR-064': ('Economy', 'sensitive'), 'PR-078': ('Economy', 'sensitive'),
-                 'PR-074': ('Content', 'data'), 'PR-093': ('Content', 'data'),
-                 'PR-067': ('Runs', 'sensitive'), 'PR-090': ('Infrastructure', 'sensitive'),
-                 'PR-131': ('Infrastructure', 'sensitive'), 'PR-132': ('Infrastructure', 'sensitive')}
-        for task, (module, category) in cases.items():
-            with self.subTest(task=task):
-                self.assertEqual(check.task_category(task, module), category)
+    def test_plan_caps(self):
+        cases = {'PR-002': 'Foundation', 'PR-006': 'CI', 'PR-028': 'Combat',
+                 'PR-054': 'Rooms', 'PR-063': 'Economy', 'PR-074': 'Content',
+                 'PR-093': 'Content'}
+        phases = ('G', 'F', 'P0', 'P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8')
+        number = 0
+        for row in sorted(check.P, key=lambda item: phases.index(item['phase'])):
+            if row.get('plan_id'):
+                task = row['plan_id']
+            else:
+                number += 1
+                task = f'PR-{number:03d}'
+            if task in cases:
+                with self.subTest(task=task):
+                    self.assertEqual(check.task_limit(task, row['module']), check.cap_for(row))
+                    self.assertEqual(row['module'], cases[task])
         with self.assertRaises(ValueError):
-            check.task_category('PR-999', 'Foundation')
+            check.task_limit('PR-999', 'Foundation')
 
     def test_literal_git_names_and_generated_suffix(self):
         self.write('src/[literal].txt', 'text\n')
@@ -227,15 +229,15 @@ class DeliveryChecks(unittest.TestCase):
     def test_spec_category_is_derived_and_fails_closed(self):
         spec = Path('task.md')
         spec.write_text('# PR-002 — Foundation\n\n## Allowed paths\n- `src/`\n', encoding='utf-8')
-        self.assertEqual(check.spec_data(spec)[2], 'foundation')
+        self.assertEqual(check.spec_data(spec)[2], check.task_limit('PR-002', 'Foundation'))
         spec.write_text('# PR-002 — Unknown\n\n## Allowed paths\n- `src/`\n', encoding='utf-8')
-        with self.assertRaisesRegex(ValueError, 'category'):
+        with self.assertRaisesRegex(ValueError, 'module'):
             check.spec_data(spec)
 
     def test_limit_boundary(self):
-        check.check_limit(800, 'tools')
+        check.check_limit(800, 800)
         with self.assertRaisesRegex(ValueError, 'exceeds'):
-            check.check_limit(801, 'tools')
+            check.check_limit(801, 800)
 
 
 if __name__ == '__main__':
