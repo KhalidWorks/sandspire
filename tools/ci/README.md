@@ -9,7 +9,8 @@ python tools/ci/check_pr.py --report /tmp/delivery.json --base main --spec docs/
 The gate compares committed changes from the merge base of the explicit base and HEAD, not the working tree.
 It prints resolved commits, counts additions plus deletions in Git's rename-aware numstat, and checks both
 rename paths. Files include deleted paths and both rename endpoints. Allowed paths are literal files or directory
-prefixes ending in `/`; Windows separators in spec and report inputs are normalized; Git names remain literal. The task spec itself is allowed when its path matches
+prefixes ending in `/`; Windows separators in spec and report inputs are normalized; exact Git names take precedence, including literal
+backslashes and glob characters in report filenames. Git names remain literal. The task spec itself is allowed when its path matches
 its ID. Binary numstat entries, Git LFS pointer sides, `*.g.cs`, paths in `tools/ci/generated_baseline.json`, the rendered
 `docs/PR_PLAN.md`, and paths containing a `Generated` or `generated` directory are excluded from the count,
 but still checked for scope. A pointer replaced by text counts the text side. All other text,

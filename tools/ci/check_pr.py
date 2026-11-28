@@ -52,17 +52,15 @@ def spec_data(spec):
 
 
 def task_limit(task, module):
-    phases = ('G', 'F', 'P0', 'P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8')
-    number = 0
-    for row in sorted(P, key=lambda item: phases.index(item['phase'])):
-        if row.get('plan_id'):
-            row_id = row['plan_id']
-        else:
-            number += 1
-            row_id = f'PR-{number:03d}'
-        if row_id == task and row['module'] == module:
-            return cap_for(row)
-    raise ValueError('task module must match PR Plan')
+    rows = re.findall(r'^\| (PR-\d+[A-Z]?) \| ([^|]+) \| ([^|]+) \|',
+                      PLAN.read_text(encoding='utf-8'), re.M)
+    matches = [(name.strip(), title.strip()) for ident, name, title in rows if ident == task]
+    if len(matches) != 1 or matches[0][0] != module:
+        raise ValueError('task module must match PR Plan')
+    candidates = [row for row in P if (row['module'], row['title']) == matches[0]]
+    if len(candidates) != 1:
+        raise ValueError('task row must uniquely match plan generator')
+    return cap_for(candidates[0])
 
 
 
@@ -153,7 +151,7 @@ def validate_size_and_files(report, paths, actual):
 def validate_files(files, paths):
     if not isinstance(files, list) or any(not isinstance(p, str) for p in files):
         raise ValueError('files must be a list of paths')
-    normalized = [path(p) for p in files]
+    normalized = [p if p in paths else path(p) for p in files]
     if len(set(normalized)) != len(normalized) or set(normalized) != paths:
         raise ValueError('declared files do not match diff: ' + repr(sorted(paths ^ set(normalized))))
 

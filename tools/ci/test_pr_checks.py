@@ -121,18 +121,19 @@ class DeliveryChecks(unittest.TestCase):
         cases = {'PR-002': 'Foundation', 'PR-006': 'CI', 'PR-028': 'Combat',
                  'PR-054': 'Rooms', 'PR-063': 'Economy', 'PR-074': 'Content',
                  'PR-093': 'Content'}
-        phases = ('G', 'F', 'P0', 'P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8')
-        number = 0
-        for row in sorted(check.P, key=lambda item: phases.index(item['phase'])):
-            if row.get('plan_id'):
-                task = row['plan_id']
-            else:
-                number += 1
-                task = f'PR-{number:03d}'
-            if task in cases:
-                with self.subTest(task=task):
-                    self.assertEqual(check.task_limit(task, row['module']), check.cap_for(row))
-                    self.assertEqual(row['module'], cases[task])
+        rows = check.PLAN.read_text(encoding='utf-8').splitlines()
+        visited = set()
+        for line in rows:
+            parts = [part.strip() for part in line.split('|')]
+            if len(parts) < 5 or parts[1] not in cases:
+                continue
+            task, module, title = parts[1:4]
+            row = next(item for item in check.P if item['module'] == module and item['title'] == title)
+            with self.subTest(task=task):
+                self.assertEqual(module, cases[task])
+                self.assertEqual(check.task_limit(task, module), check.cap_for(row))
+            visited.add(task)
+        self.assertEqual(visited, set(cases))
         with self.assertRaises(ValueError):
             check.task_limit('PR-999', 'Foundation')
 
@@ -144,12 +145,26 @@ class DeliveryChecks(unittest.TestCase):
         self.git('commit', '-qm', 'names')
         head, _, ancestor, paths = check.diff(self.base)
         self.assertIn('src/[literal].txt', paths)
+        check.validate_files(sorted(paths), paths)
         self.assertEqual(check.size(ancestor, head), self.actual + 3)
 
     def test_literal_backslash_from_git(self):
         outputs = [b'head\n', b'base\n', b'ancestor\n', b'M\0src/back\\slash.txt\0']
         with mock.patch.object(check, 'git', side_effect=outputs):
-            self.assertIn('src/back\\slash.txt', check.diff('base')[3])
+            paths = check.diff('base')[3]
+            check.validate_files(['src/back\\slash.txt'], paths)
+
+    def test_diverged_base_uses_merge_base(self):
+        self.git('checkout', '-qb', 'other', self.base)
+        self.write('base-only.txt', 'other branch\n')
+        self.git('add', '-A')
+        self.git('commit', '-qm', 'other')
+        other = self.git('rev-parse', 'HEAD').strip()
+        self.git('checkout', '-q', '-')
+        head, resolved, ancestor, paths = check.diff(other)
+        self.assertEqual((head, resolved, ancestor), (self.head, other, self.base))
+        self.assertEqual(paths, self.paths)
+        self.assertNotIn('base-only.txt', paths)
 
     def test_pointer_replaced_by_text_and_generated_baseline(self):
         pointer = 'version https://git-lfs.github.com/spec/v1\noid sha256:' + 'a' * 64 + '\nsize 10\n'
