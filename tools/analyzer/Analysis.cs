@@ -170,9 +170,12 @@ public static class Analysis
             $"Missing {property} in {definition.FullName}");
         if (definition.Extension == ".asmdef") return name;
         while (dir != null && dir.Name != "Assets") dir = dir.Parent;
+        var roots = new[] { dir!.FullName, Path.Combine(dir.Parent!.FullName, "Packages") }
+            .Where(Directory.Exists).ToArray();
         if (!name.StartsWith("GUID:", StringComparison.OrdinalIgnoreCase))
         {
-            int count = Directory.GetFiles(dir!.FullName, "*.asmdef", SearchOption.AllDirectories).Count(path =>
+            int count = roots.SelectMany(r => Directory.GetFiles(r, "*.asmdef", SearchOption.AllDirectories))
+                .Count(path =>
             {
                 using var doc = JsonDocument.Parse(File.ReadAllText(path));
                 return doc.RootElement.GetProperty("name").GetString() == name;
@@ -180,7 +183,7 @@ public static class Analysis
             if (count != 1) throw new InvalidDataException($"Unresolved or ambiguous assembly reference {name}");
             return name;
         }
-        var matches = Directory.GetFiles(dir!.FullName, "*.asmdef.meta", SearchOption.AllDirectories)
+        var matches = roots.SelectMany(r => Directory.GetFiles(r, "*.asmdef.meta", SearchOption.AllDirectories))
             .Where(meta => File.ReadLines(meta).Any(line => line.Trim().Equals("guid: " + name.Substring(5),
                 StringComparison.OrdinalIgnoreCase))).ToArray();
         if (matches.Length != 1) throw new InvalidDataException($"Unresolved or ambiguous assembly reference {name}");

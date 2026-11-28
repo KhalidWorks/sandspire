@@ -41,7 +41,7 @@ events are excluded.
 The analyzer checks top-level types under `Assets/_Sandspire` against their nearest
 asmdef or asmref owner and feature directory. Namespaces may extend the assembly
 or feature root. Generated C# is checked too; legacy sources outside that tree
-are excluded. Pure assemblies, including Content, reject syntactic UnityEngine
+are excluded. Pure assemblies, including Content, reject syntactic UnityEngine and UnityEditor
 names and imports, including aliases. The asmdef checker validates references,
 GUIDs, cycles, limits and noEngineReferences independently of Unity.
 

@@ -1,6 +1,7 @@
 """Run every repo-level check. Agents must run this before opening a PR."""
 import subprocess, sys, pathlib
 here = pathlib.Path(__file__).parent
+# test_asmdef_deps.py also runs check_asmdef_deps.py on the repository.
 checks = ["check_line_limit.py", "check_readmes.py", "check_generated.py",
           "test_asmdef_deps.py", "check_content_ids.py", "test_fast_checks.py"]
 fail = 0

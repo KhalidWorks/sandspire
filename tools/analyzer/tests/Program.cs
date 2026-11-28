@@ -106,6 +106,14 @@ static class Tests
         File.WriteAllText(Path.Combine(b, "A.asmref"), "{\"reference\":\"GUID:abc123\"}");
         findings = Analysis.Analyze(root, new[] { first, second, third });
         Check(findings.Count == 1 && Has(findings.ToArray(), "fields", 20), "GUID asmref grouping");
+        string package = Path.Combine(root, "Packages", "Sample");
+        Directory.CreateDirectory(package);
+        File.Move(Path.Combine(a, "A.asmdef"), Path.Combine(package, "A.asmdef"));
+        File.Move(Path.Combine(a, "A.asmdef.meta"), Path.Combine(package, "A.asmdef.meta"));
+        Check(Analysis.Assembly(second) == "Game", "package GUID asmref");
+        File.WriteAllText(Path.Combine(b, "A.asmref"), "{\"reference\":\"Game\"}");
+        Check(Analysis.Assembly(second) == "Game", "package name asmref");
+        Directory.Delete(Path.Combine(root, "Packages"), true);
         Directory.Delete(a, true); Directory.Delete(b, true); Directory.Delete(c, true);
     }
     static void BoundaryChecks()
@@ -122,6 +130,21 @@ static class Tests
         Check(Boundaries.Check(root, new[] { file }).Any(x => x.Contains("UnityEngine")), "engine alias");
         File.WriteAllText(asm, "{\"name\":\"Sandspire.Combat\"}");
         Check(Boundaries.Check(root, new[] { file }).Any(x => x.Contains("conflicts")), "feature owner");
+        File.WriteAllText(asm, "{\"name\":\"Sandspire.Movement\"}");
+        File.WriteAllText(file, "using UnityEditor; namespace Sandspire.Movement; class Move {} ");
+        Check(Boundaries.Check(root, new[] { file }).Any(x => x.Contains("UnityEditor")), "editor API");
+        foreach (var (area, owner) in new[] { ("Unity", "Sandspire.Gameplay.Unity"),
+            ("Tests", "Sandspire.Tests.Core") })
+        {
+            string target = Path.Combine(root, "Assets", owner);
+            string featureDir = Path.Combine(Directory.GetParent(dir)!.FullName, area);
+            Directory.CreateDirectory(target); Directory.CreateDirectory(featureDir);
+            File.WriteAllText(Path.Combine(target, "Target.asmdef"), "{\"name\":\"" + owner + "\"}");
+            File.WriteAllText(Path.Combine(featureDir, "Target.asmref"), "{\"reference\":\"" + owner + "\"}");
+            string source = Path.Combine(featureDir, "Move.cs");
+            File.WriteAllText(source, "namespace Sandspire.Movement." + area + "; class Move {} ");
+            Check(!Boundaries.Check(root, new[] { source }).Any(), "feature " + area + " owner");
+        }
         Directory.Delete(Path.Combine(root, "Assets/_Sandspire"), true);
     }
     static (int, string) Run(string exe, string args, string cwd)

@@ -47,7 +47,11 @@ public static class Boundaries
                 .Reverse().Select(n => n.Name.ToString()));
             if (ns != expected && !ns.StartsWith(expected + ".", StringComparison.Ordinal))
                 Add(errors, path, type, $"namespace must be {expected} or a descendant");
-            if (feature >= 0 && owner != expected && !owner.StartsWith(expected + ".", StringComparison.Ordinal))
+            if (feature >= 0 && owner != expected &&
+                !(feature + 2 < parts.Length && parts[feature + 2] == "Unity" &&
+                  owner == "Sandspire.Gameplay.Unity") &&
+                !(feature + 2 < parts.Length && parts[feature + 2] == "Tests" &&
+                  owner == "Sandspire.Tests.Core"))
                 Add(errors, path, type, $"feature {expected} conflicts with assembly {owner}");
         }
     }
@@ -58,8 +62,9 @@ public static class Boundaries
         {
             if (name.Parent is NameSyntax) continue;
             string text = name.ToString().Replace("global::", "");
-            if (text == "UnityEngine" || text.StartsWith("UnityEngine.", StringComparison.Ordinal))
-                Add(errors, path, name, "UnityEngine API forbidden in pure assembly");
+            if (new[] { "UnityEngine", "UnityEditor" }.Any(api =>
+                text == api || text.StartsWith(api + ".", StringComparison.Ordinal)))
+                Add(errors, path, name, $"{text}: Unity API forbidden in pure assembly");
         }
     }
 

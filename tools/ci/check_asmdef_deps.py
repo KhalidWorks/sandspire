@@ -23,7 +23,7 @@ MAX_REFS = {"Sandspire.Runs": 6, "Sandspire.Gameplay.Unity": 10, "Sandspire.Pres
 PURE = {"Sandspire.Foundation", "Sandspire.Contracts", "Sandspire.Content"} | F  # must set noEngineReferences
 errors, graph = [], {}
 definitions, guids = {}, {}
-for f in sorted(pathlib.Path("Assets").rglob("*.asmdef")):
+for f in sorted(p for root in ("Assets", "Packages") for p in pathlib.Path(root).rglob("*.asmdef")):
     try:
         data = json.loads(f.read_text(encoding="utf-8-sig"))
         definitions.setdefault(data["name"], []).append((f, data))
@@ -60,8 +60,11 @@ for name, entries in sorted(definitions.items()):
             "Sandspire.Tests.PlayMode", "Sandspire.Tests.Editor"
         }:
             errors.append(f"{f}: unknown Sandspire assembly")
-        if name.startswith("Sandspire.Tests.") and len(refs - {"Sandspire.Foundation"}) > 1:
-            errors.append(f"{f}: test assembly may reference only Foundation and one tested assembly")
+        test_targets = {"Sandspire.Tests.Core": PURE,
+                        "Sandspire.Tests.PlayMode": {"Sandspire.Gameplay.Unity"},
+                        "Sandspire.Tests.Editor": {"Sandspire.Editor"}}
+        if name in test_targets and not refs <= test_targets[name] | {"Sandspire.Foundation"}:
+            errors.append(f"{f}: forbidden test refs: {sorted(refs - test_targets[name] - {'Sandspire.Foundation'})}")
         if name in ALLOWED and not refs <= ALLOWED[name]:
             errors.append(f"{f}: forbidden refs: {sorted(refs - ALLOWED[name])}")
         internal = refs - {"Sandspire.Foundation", "Sandspire.Contracts"}

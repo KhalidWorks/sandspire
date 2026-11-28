@@ -56,6 +56,22 @@ class AssemblyChecks(unittest.TestCase):
         self.assembly("Sandspire.Runs", ["Sandspire." + name for name in names])
         self.assertIn("7 internal refs (max 6)", self.run_check().stdout)
 
+    def test_test_assembly_targets(self):
+        for name in ("Foundation", "Movement", "Combat", "Presentation"):
+            self.assembly("Sandspire." + name)
+        self.assembly("Sandspire.Tests.Core", ["Sandspire.Foundation", "Sandspire.Movement", "Sandspire.Combat"])
+        self.assertEqual(self.run_check().returncode, 0)
+        self.assembly("Sandspire.Tests.Core", ["Sandspire.Presentation"])
+        self.assertIn("forbidden test refs", self.run_check().stdout)
+
+    def test_package_guid(self):
+        package = self.root / "Packages"
+        package.mkdir()
+        (package / "External.asmdef").write_text(json.dumps({"name": "External"}))
+        (package / "External.asmdef.meta").write_text("guid: abc\n")
+        self.assembly("Sandspire.Foundation", ["GUID:abc"])
+        self.assertEqual(self.run_check().returncode, 0)
+
     def test_ambiguous_guid(self):
         self.assembly("Sandspire.Foundation", guid="abc")
         self.assembly("Sandspire.Contracts", guid="abc")

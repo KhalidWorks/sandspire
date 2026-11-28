@@ -62,8 +62,7 @@ for p in P:
     if p["phase"]!=cur:
         cur=p["phase"]; w(f"\n### {PH[cur]}\n\n| PR | الوحدة | المحتوى | الكاتب | كود | اختبار | المكتبات |\n| --- | --- | --- | --- | --- | --- | --- |")
     row = f'| {p["id"]} | {p["module"]} | {p["title"]} | {p["owner"]} | {p["code"]} | {p["test"]} | {p["libs"]} |'
-    w(row.replace(" | ", "|").replace("؛ ", "؛").replace("، ", "،").replace("| ", "|").replace(" |", "|")
-      if p["id"] in ("PR-005", "PR-005A") else row)
+    w(row)
 # coverage
 w("\n## 7. مصفوفة تغطية المحتوى\n")
 w("أي عنصر بلا PR تنفيذ = فجوة في الخطة. ولا يُعتبر عنصر مكتملًا لمجرد اجتياز Schema؛ القبول يُسجَّل بنسخة البناء التي اجتاز عليها.\n")
