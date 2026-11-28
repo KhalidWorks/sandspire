@@ -15,16 +15,19 @@ def run_runner(analyzer_exit, mutate=False):
     if mutate:
         source = source.replace('fail |= subprocess.call(["dotnet", "run",',
                                 'subprocess.call(["dotnet", "run",')
-    calls = [0] * 8 + [analyzer_exit]
-    with mock.patch.object(subprocess, 'call', side_effect=calls) as call:
+    def result_for(command, **kwargs):
+        return analyzer_exit if command[:2] == ['dotnet', 'run'] else 0
+
+    namespace = {'__file__': str(SCRIPT)}
+    with mock.patch.object(subprocess, 'call', side_effect=result_for) as call:
         with contextlib.redirect_stdout(io.StringIO()):
             try:
-                exec(compile(source, str(SCRIPT), 'exec'), {'__file__': str(SCRIPT)})
+                exec(compile(source, str(SCRIPT), 'exec'), namespace)
             except SystemExit as result:
                 code = result.code
             else:
                 raise AssertionError('runner did not exit')
-    assert call.call_count == 9
+    assert call.call_count == len(namespace['checks']) + 3
     assert all(c.kwargs.get('cwd') == ROOT for c in call.call_args_list[-2:])
     return code
 

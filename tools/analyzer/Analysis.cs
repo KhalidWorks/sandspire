@@ -145,7 +145,7 @@ public static class Analysis
         t.Ancestors().OfType<BaseNamespaceDeclarationSyntax>().Reverse().Select(n =>
         n.Name.ToString()).Concat(t.AncestorsAndSelf().OfType<TypeDeclarationSyntax>().Reverse().Select(n =>
         n.Identifier.Text + "`" + (n.TypeParameterList?.Parameters.Count ?? 0))));
-    static string Assembly(string file)
+    public static string Assembly(string file)
     {
         var dir = new DirectoryInfo(Path.GetDirectoryName(file));
         bool editor = false;
@@ -153,6 +153,8 @@ public static class Analysis
         {
             var definitions = dir.GetFiles("*.asmdef").Concat(dir.GetFiles("*.asmref"))
                 .OrderBy(x => x.Name, StringComparer.Ordinal).ToArray();
+            if (definitions.Length > 1)
+                throw new InvalidDataException($"Ambiguous assembly boundary: {dir.FullName}");
             if (definitions.Length > 0)
                 return AssemblyName(dir, definitions[0]);
             if (dir.Name == "Editor") editor = true;
@@ -166,14 +168,26 @@ public static class Analysis
         string property = definition.Extension == ".asmdef" ? "name" : "reference";
         string name = json.RootElement.GetProperty(property).GetString() ?? throw new InvalidDataException(
             $"Missing {property} in {definition.FullName}");
-        if (!name.StartsWith("GUID:", StringComparison.OrdinalIgnoreCase)) return name;
+        if (definition.Extension == ".asmdef") return name;
         while (dir != null && dir.Name != "Assets") dir = dir.Parent;
-        foreach (string meta in Directory.GetFiles(dir!.FullName, "*.asmdef.meta", SearchOption.AllDirectories))
-            if (File.ReadLines(meta).Any(line => line.Trim() == "guid: " + name.Substring(5)))
+        var roots = new[] { dir!.FullName, Path.Combine(dir.Parent!.FullName, "Packages") }
+            .Where(Directory.Exists).ToArray();
+        if (!name.StartsWith("GUID:", StringComparison.OrdinalIgnoreCase))
+        {
+            int count = roots.SelectMany(r => Directory.GetFiles(r, "*.asmdef", SearchOption.AllDirectories))
+                .Count(path =>
             {
-                using var target = JsonDocument.Parse(File.ReadAllText(meta.Substring(0, meta.Length - 5)));
-                return target.RootElement.GetProperty("name").GetString()!;
-            }
-        throw new InvalidDataException($"Unresolved assembly reference {name}");
+                using var doc = JsonDocument.Parse(File.ReadAllText(path));
+                return doc.RootElement.GetProperty("name").GetString() == name;
+            });
+            if (count != 1) throw new InvalidDataException($"Unresolved or ambiguous assembly reference {name}");
+            return name;
+        }
+        var matches = roots.SelectMany(r => Directory.GetFiles(r, "*.asmdef.meta", SearchOption.AllDirectories))
+            .Where(meta => File.ReadLines(meta).Any(line => line.Trim().Equals("guid: " + name.Substring(5),
+                StringComparison.OrdinalIgnoreCase))).ToArray();
+        if (matches.Length != 1) throw new InvalidDataException($"Unresolved or ambiguous assembly reference {name}");
+        using var target = JsonDocument.Parse(File.ReadAllText(matches[0][..^5]));
+        return target.RootElement.GetProperty("name").GetString()!;
     }
 }

@@ -1,3 +1,4 @@
+import ast
 import contextlib
 import io
 import json
@@ -138,13 +139,19 @@ class FastChecks(unittest.TestCase):
 
     def test_aggregate_fails_when_check_fails(self):
         script = Path(lines.__file__).with_name('run_all.py')
-        with mock.patch('subprocess.call', side_effect=[0, 1, 0, 0, 0, 0, 0, 0, 0]) as calls:
+        tree = ast.parse(script.read_text(encoding='utf-8'))
+        checks = next(node.value for node in tree.body if isinstance(node, ast.Assign)
+                      and any(isinstance(target, ast.Name) and target.id == 'checks' for target in node.targets))
+        call_count = len(ast.literal_eval(checks)) + 3  # Analyzer runner, restore, and run.
+        results = [0] * call_count
+        results[1] = 1
+        with mock.patch('subprocess.call', side_effect=results) as calls:
             with mock.patch.object(sys, 'argv', [str(script)]), contextlib.redirect_stdout(io.StringIO()):
                 with self.assertRaises(SystemExit) as result:
                     import runpy
                     runpy.run_path(str(script), run_name='__main__')
         self.assertNotEqual(result.exception.code, 0)
-        self.assertEqual(calls.call_count, 9)
+        self.assertEqual(calls.call_count, call_count)
         self.assertEqual(calls.call_args_list[-2].args[0][:2], ['dotnet', 'restore'])
         self.assertEqual(calls.call_args_list[-1].args[0][:2], ['dotnet', 'run'])
 

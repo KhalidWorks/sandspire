@@ -74,7 +74,7 @@ Configuration values below are initial GDD values, not hard-coded constants.
   `GetHashCode` or `HashCode` are forbidden outside `GetHashCode` overrides. Ordered iteration is mandatory for `Dictionary` and `HashSet`: everyone uses
   `Sandspire.Foundation.Ordered.CopyKeys`, which PR-011 (Foundation utilities) builds to copy keys into a caller-owned buffer and sort in place without allocation. Until PR-011 merges, no feature PR may enumerate `Dictionary` or `HashSet` in simulation code. Once available, only its body may enumerate these collections; ban `foreach`
   and LINQ over them and their key/value, `IDictionary` or `IEnumerable` views elsewhere. Every simulation sort must use a deterministic total, tie-free order between distinct items, including the Ordered comparers;
-  tests cover this and indirect enumeration. Presentation callbacks cannot decide outcomes. Roslyn enforcement belongs in PR-005; it does not yet exist. Scope: Sandspire.Foundation, Sandspire.Contracts, Sandspire.Movement, Sandspire.Combat, Sandspire.Skills, Sandspire.Enemies, Sandspire.Bosses,
+  tests cover this and indirect enumeration. Presentation callbacks cannot decide outcomes. Roslyn enforcement belongs in PR-005A; it does not yet exist. Scope: Sandspire.Foundation, Sandspire.Contracts, Sandspire.Movement, Sandspire.Combat, Sandspire.Skills, Sandspire.Enemies, Sandspire.Bosses,
   Sandspire.Rooms, Sandspire.Runs, Sandspire.Economy, Sandspire.Progression and Sandspire.Content. Simulation-facing Sandspire.Gameplay.Unity adapters, including collision candidates and
   spawning, follow the same rules and are reviewed for them. Checks reject banned symbols and collection enumeration in scope; aliased views and total ordering require
   review where not mechanically checkable. Dependency checks reject Presentation references from simulation.
@@ -244,6 +244,6 @@ durable success. Failure returns to the caller as a typed result outside the ste
 3. تُعتمد حدود الملفات وسياسة الاختبارات في Architecture §§1 و10.1 عند اختلافها مع GDD §§14.9 و14.12.
 4. يُعتمد توقف الضربة لضربات السيف المباشرة بما فيها القاضية، وهزيمة الزعيم مهما كان مصدر الضرر بمدة 100 ms، دون سائر الحرق والضرر غير المباشر والأخطار وضرر اللاعب، مع قواعد التداخل ورصيد الإبطاء وأولوية الموت المذكورة أعلاه.
 5. تُعتمد صيغة قوالب الغرف في GDD §6.6 مثل `T01-01`، وتُحدّث قائمة AGENTS.md وفحص CI وفقها.
-6. يُضاف فحص الحتمية المذكور أعلاه إلى PR-005، بما يشمل Content ومحولات Gameplay.Unity المتصلة بالمحاكاة، مع مراجعة ما لا يمكن فحصه آليًا؛ الفحص لم يُنفذ بعد.
+6. يُضاف فحص الحتمية المذكور أعلاه إلى PR-005A، بما يشمل Content ومحولات Gameplay.Unity المتصلة بالمحاكاة، مع مراجعة ما لا يمكن فحصه آليًا؛ الفحص لم يُنفذ بعد.
 7. يُضاف PR-013A الصغير من P0 بعنوان Runs: minimal SimulationHost بعد PR-012 وPR-013 وقبل PR-020، لامتلاك الساعة وتيارات العشوائية وتنفيذ IHitStopRequester وIEntityIdAllocator وترتيب الخطوة وتغذية الساعة وواجهة أوامر المحاكاة وجزء حالة الإيقاف من RunManager، ويُستكمل RunManager في PR-048.
 8. يملك PR-011 (Foundation utilities) تنفيذ `Sandspire.Foundation.Ordered.CopyKeys`.
