@@ -8,10 +8,22 @@ from pathlib import Path
 
 LIMITS = {'sensitive': 600, 'docs': 400, 'foundation': 800, 'gameplay': 1000,
           'ui': 1000, 'tools': 800, 'data': 2500}
-GENERATED = ('/Generated/', '/generated/', '.g.cs')
-CATEGORIES = {'CI': 'tools', 'Editor': 'tools', 'Foundation': 'foundation',
-              'Gameplay': 'gameplay', 'UI': 'ui', 'Data': 'data', 'Docs': 'docs',
-              'Sensitive': 'sensitive'}
+GENERATED = ('/Generated/', '/generated/')
+CATEGORIES = {
+    **dict.fromkeys(('CI', 'Editor', 'Tools', 'QA'), 'tools'),
+    **dict.fromkeys(('Foundation',), 'foundation'),
+    **dict.fromkeys(('Gameplay', 'Gameplay.Unity', 'Movement', 'Combat', 'Enemies', 'Bosses',
+                     'Rooms', 'Runs', 'Skills', 'Progression', 'Infrastructure', 'Unity', 'Content'), 'gameplay'),
+    **dict.fromkeys(('UI', 'Presentation', 'Art'), 'ui'),
+    'Data': 'data',
+    'Docs': 'docs', 'Contracts': 'sensitive',
+}
+SENSITIVE = re.compile(
+    r'(?i)clock|rng|random|event.?bus|collision|save|billing|purchase|economy|ledger|'
+    r'generat|مولّد|مولد|توليد|الساعة|الأحداث|التصادم|الحفظ|المال|المشتريات'
+)
+PLAN = Path(__file__).resolve().parents[2] / 'docs/PR_PLAN.md'
+
 
 
 def git(*args):
@@ -44,10 +56,22 @@ def spec_data(spec):
     lines = [line for line in section.group(1).splitlines() if line.strip()]
     if not entries or len(entries) != len(lines):
         raise ValueError('task spec has invalid or missing Allowed paths')
-    heading = re.match(r'^#\s+PR-\d+[A-Z]?\s+—\s+(\w+)\b', text)
+    heading = re.match(r'^#\s+PR-\d+[A-Z]?\s+—\s+([\w.]+)', text)
     if not heading or heading.group(1) not in CATEGORIES:
         raise ValueError('task heading must specify a recognized category')
-    return match.group(1), [path(item, True) for item in entries], CATEGORIES[heading.group(1)]
+    category = task_category(match.group(1), heading.group(1))
+    return match.group(1), [path(item, True) for item in entries], category
+
+
+def task_category(task, module):
+    plan = PLAN.read_text(encoding='utf-8')
+    row = re.search(r'^\|\s*' + re.escape(task) + r'\s*\|\s*([^|]+)\|([^|]+)\|', plan, re.M)
+    if not row or row.group(1).strip() != module:
+        raise ValueError('task category must match PR Plan')
+    if SENSITIVE.search(row.group(2)):
+        return 'sensitive'
+    return CATEGORIES[module]
+
 
 
 def diff(base):
@@ -61,7 +85,7 @@ def diff(base):
         status = raw[i].decode('ascii')
         count = 2 if status.startswith(('R', 'C')) else 1
         for item in raw[i + 1:i + 1 + count]:
-            paths.add(path(item.decode('utf-8', 'surrogateescape')))
+            paths.add(item.decode('utf-8', 'surrogateescape'))
         i += count + 1
     return head, resolved, ancestor, paths
 
@@ -69,7 +93,9 @@ def diff(base):
 def lfs_blob(revision, name):
     result = subprocess.run(['git', 'show', revision + ':' + name], stdout=subprocess.PIPE,
                             stderr=subprocess.DEVNULL)
-    return result.returncode == 0 and result.stdout.startswith(b'version https://git-lfs.github.com/spec/v1\n')
+    return result.returncode == 0 and bool(re.fullmatch(
+        rb'version https://git-lfs.github.com/spec/v1\noid sha256:[0-9a-f]{64}\nsize [0-9]+\n',
+        result.stdout))
 
 
 def size(ancestor, head):
@@ -86,7 +112,7 @@ def size(ancestor, head):
             old = name
         old = old.decode('utf-8', 'surrogateescape')
         name = name.decode('utf-8', 'surrogateescape')
-        generated = any(token in '/' + name for token in GENERATED)
+        generated = name.endswith('.g.cs') or any(token in '/' + name for token in GENERATED)
         if added == b'-' or generated or lfs_blob(ancestor, old) or lfs_blob(head, name):
             continue
         total += int(added) + int(deleted)
@@ -101,7 +127,8 @@ def required(obj, key, kind):
     return value
 
 
-def validate_report(report, task, head, paths, actual):
+def validate_report(report, context):
+    task, head, paths, actual = context
     for key in ('task', 'scope', 'author', 'delivery_sha', 'category', 'status', 'build', 'remaining'):
         required(report, key, str)
     if report['task'] != task:
@@ -110,6 +137,13 @@ def validate_report(report, task, head, paths, actual):
         raise ValueError('delivery_sha must be the full current HEAD')
     if report['category'] not in LIMITS:
         raise ValueError('unknown category')
+    validate_size_and_files(report, paths, actual)
+    validate_checks(report)
+    validate_review(report, head)
+    validate_evidence(report)
+
+
+def validate_size_and_files(report, paths, actual):
     for key in ('actual_size', 'estimate', 'estimate_delta'):
         if type(report.get(key)) is not int:
             raise ValueError(key + ' must be an integer')
@@ -121,9 +155,6 @@ def validate_report(report, task, head, paths, actual):
     normalized = [path(p) for p in files]
     if len(set(normalized)) != len(normalized) or set(normalized) != paths:
         raise ValueError('declared files do not match diff: ' + repr(sorted(paths ^ set(normalized))))
-    validate_checks(report)
-    validate_review(report, head)
-    validate_evidence(report)
 
 
 def validate_checks(report):
@@ -131,18 +162,25 @@ def validate_checks(report):
         raise ValueError('invalid status')
     if report['build'] not in ('PASS', 'FAIL', 'NOT RUN', 'NOT APPLICABLE'):
         raise ValueError('invalid build status')
+    if report['status'] != 'PASS':
+        raise ValueError('delivery status must be PASS')
+    if report['build'] in ('FAIL', 'NOT RUN'):
+        raise ValueError('build did not pass')
     checks = required(report, 'checks', list)
     if not any(isinstance(item, dict) and item.get('required') is True for item in checks):
         raise ValueError('at least one required check must be recorded')
     for check in checks:
-        required(check, 'command', str)
-        result = required(check, 'result', str)
-        if result not in ('PASS', 'FAIL', 'NOT RUN') or type(check.get('required')) is not bool:
-            raise ValueError('invalid check result or required flag')
-        if report['status'] == 'PASS' and check['required'] and result != 'PASS':
-            raise ValueError('required check did not pass: ' + check['command'])
-    if report['status'] == 'PASS' and report['build'] in ('FAIL', 'NOT RUN'):
-        raise ValueError('build did not pass')
+        validate_check(check)
+
+
+def validate_check(check):
+    required(check, 'command', str)
+    result = required(check, 'result', str)
+    if result not in ('PASS', 'FAIL', 'NOT RUN') or type(check.get('required')) is not bool:
+        raise ValueError('invalid check result or required flag')
+    if check['required'] and result != 'PASS':
+        raise ValueError('required check did not pass: ' + check['command'])
+
 
 
 def validate_review(report, head):
@@ -195,7 +233,7 @@ def main():
             raise ValueError('paths outside Allowed paths: ' + repr(bad))
         actual = size(ancestor, head)
         check_limit(actual, category)
-        validate_report(report, task, head, paths, actual)
+        validate_report(report, (task, head, paths, actual))
         if report['category'] != category:
             raise ValueError('report category does not match task spec')
         print('PASS: local inputs match')

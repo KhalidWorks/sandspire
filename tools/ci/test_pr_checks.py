@@ -3,6 +3,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -54,7 +55,7 @@ class DeliveryChecks(unittest.TestCase):
                            'p0': 'CLOSED', 'p1': 'CLOSED'}, 'evidence': evidence}
 
     def validate(self, report):
-        check.validate_report(report, 'PR-005B', self.head, self.paths, self.actual)
+        check.validate_report(report, ('PR-005B', self.head, self.paths, self.actual))
 
     def test_valid_and_size(self):
         self.validate(self.report)
@@ -96,6 +97,55 @@ class DeliveryChecks(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'required check'):
             self.validate(report)
 
+    def test_non_pass_delivery_and_build_are_rejected(self):
+        for status in ('BLOCKED', 'INCOMPLETE'):
+            for result in ('FAIL', 'NOT RUN'):
+                report = copy.deepcopy(self.report)
+                report['status'] = status
+                report['checks'][0]['result'] = result
+                report['build'] = result
+                with self.subTest(status=status, result=result), self.assertRaises(ValueError):
+                    self.validate(report)
+        for result in ('FAIL', 'NOT RUN'):
+            report = copy.deepcopy(self.report)
+            report['build'] = result
+            with self.assertRaises(ValueError):
+                self.validate(report)
+
+    def test_plan_modules_and_sensitive_tasks(self):
+        cases = {'PR-009': ('Foundation', 'sensitive'), 'PR-012': ('Foundation', 'sensitive'),
+                 'PR-013': ('Contracts', 'sensitive'), 'PR-016': ('Editor', 'sensitive'),
+                 'PR-018': ('Movement', 'gameplay'), 'PR-027': ('Combat', 'gameplay'),
+                 'PR-024': ('Presentation', 'ui'), 'PR-007': ('Unity', 'gameplay')}
+        for task, (module, category) in cases.items():
+            with self.subTest(task=task):
+                self.assertEqual(check.task_category(task, module), category)
+        with self.assertRaises(ValueError):
+            check.task_category('PR-999', 'Foundation')
+
+    def test_literal_git_names_and_generated_suffix(self):
+        self.write('src/back\\slash.txt', 'text\n')
+        self.write('src/[literal].txt', 'text\n')
+        self.write('src/x.g.cs.py', 'text\n')
+        self.write('src/x.g.cs/child.txt', 'text\n')
+        self.git('add', '-A')
+        self.git('commit', '-qm', 'names')
+        head, _, ancestor, paths = check.diff(self.base)
+        self.assertIn('src/back\\slash.txt', paths)
+        self.assertIn('src/[literal].txt', paths)
+        self.assertEqual(check.size(ancestor, head), self.actual + 4)
+
+    def test_lfs_pointer_requires_complete_format(self):
+        prefix = 'version https://git-lfs.github.com/spec/v1\n'
+        self.write('src/pointer', prefix + 'oid sha256:' + 'a' * 64 + '\nsize 10\n')
+        self.write('src/text', prefix + 'ordinary text\n')
+        self.git('add', '-A')
+        self.git('commit', '-qm', 'lfs')
+        head, _, ancestor, _ = check.diff(self.base)
+        self.assertTrue(check.lfs_blob(head, 'src/pointer'))
+        self.assertFalse(check.lfs_blob(head, 'src/text'))
+        self.assertEqual(check.size(ancestor, head), self.actual + 2)
+
     def test_paths_and_git_failure(self):
         self.assertEqual(check.path('src\\file.txt'), 'src/file.txt')
         for bad in ('../x', '/x', 'C:\\x', '//server/x', 'src/*.txt'):
@@ -108,8 +158,8 @@ class DeliveryChecks(unittest.TestCase):
         spec = '# PR-005B — CI\n\n## Allowed paths\n- `src/`\n\n## End\n'
         self.write('docs/tasks/PR-005B.md', spec)
         self.write('report.json', json.dumps(self.report))
-        script = Path(self.cwd) / 'tools/ci/check_pr.py'
-        cmd = ['python', str(script), '--base', self.base, '--spec', 'docs/tasks/PR-005B.md',
+        script = Path(check.__file__).resolve()
+        cmd = [sys.executable, str(script), '--base', self.base, '--spec', 'docs/tasks/PR-005B.md',
                '--report', 'report.json']
         self.assertEqual(subprocess.run(cmd, capture_output=True).returncode, 0)
         self.write('docs/tasks/PR-005B.md', spec.replace('src/', 'sr/'))
@@ -126,10 +176,31 @@ class DeliveryChecks(unittest.TestCase):
         Path('report.json').unlink()
         self.assertNotEqual(subprocess.run(cmd, capture_output=True).returncode, 0)
 
+    def test_scope_component_boundaries(self):
+        self.write('src-other/x', 'sibling\n')
+        self.git('add', '-A')
+        self.git('commit', '-qm', 'sibling')
+        head, _, ancestor, paths = check.diff(self.base)
+        actual = check.size(ancestor, head)
+        report = self.make_report()
+        report.update(delivery_sha=head, files=sorted(paths), actual_size=actual,
+                      estimate_delta=actual - report['estimate'])
+        report['review']['sha'] = head
+        self.write('report.json', json.dumps(report))
+        script = str(Path(check.__file__).resolve())
+        cmd = [sys.executable, script, '--base', self.base, '--spec', 'docs/tasks/PR-005B.md',
+               '--report', 'report.json']
+        for allowed in ('src/', 'src'):
+            self.write('docs/tasks/PR-005B.md',
+                       f'# PR-005B — CI\n\n## Allowed paths\n- `{allowed}`\n')
+            result = subprocess.run(cmd, capture_output=True)
+            self.assertIn(b'outside Allowed paths', result.stderr)
+            self.assertIn(b'src-other/x' if allowed.endswith('/') else b'src/added.txt', result.stderr)
+
     def test_spec_category_is_derived_and_fails_closed(self):
         spec = Path('task.md')
         spec.write_text('# PR-002 — Foundation\n\n## Allowed paths\n- `src/`\n', encoding='utf-8')
-        self.assertEqual(check.spec_data(spec)[2], 'foundation')
+        self.assertEqual(check.spec_data(spec)[2], 'sensitive')
         spec.write_text('# PR-002 — Unknown\n\n## Allowed paths\n- `src/`\n', encoding='utf-8')
         with self.assertRaisesRegex(ValueError, 'category'):
             check.spec_data(spec)
