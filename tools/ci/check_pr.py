@@ -9,7 +9,6 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'plan'))
 from plan import P, cap_for
 
-GENERATED = ('/Generated/', '/generated/')
 PLAN = Path(__file__).resolve().parents[2] / 'docs/PR_PLAN.md'
 
 
@@ -93,6 +92,10 @@ def generated_paths():
     return set(json.loads(baseline.read_text(encoding='utf-8'))['files']) | {'docs/PR_PLAN.md'}
 
 
+def counted(revision, name, generated_files):
+    return name not in generated_files and not name.endswith('.g.cs') and not lfs_blob(revision, name)
+
+
 def size(ancestor, head):
     fields = git('diff', '--numstat', '-z', '-M', ancestor, head).split(b'\0')
     total = 0
@@ -108,12 +111,10 @@ def size(ancestor, head):
             old = name
         old = old.decode('utf-8', 'surrogateescape')
         name = name.decode('utf-8', 'surrogateescape')
-        generated = name in generated_files or name.endswith('.g.cs') or any(
-            token in '/' + name for token in GENERATED)
-        if added == b'-' or generated:
+        if added == b'-':
             continue
-        total += 0 if lfs_blob(head, name) else int(added)
-        total += 0 if lfs_blob(ancestor, old) else int(deleted)
+        total += int(added) if counted(head, name, generated_files) else 0
+        total += int(deleted) if counted(ancestor, old, generated_files) else 0
     return total
 
 

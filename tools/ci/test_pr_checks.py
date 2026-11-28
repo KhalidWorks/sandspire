@@ -60,7 +60,7 @@ class DeliveryChecks(unittest.TestCase):
 
     def test_valid_and_size(self):
         self.validate(self.report)
-        self.assertEqual(self.actual, 3)
+        self.assertEqual(self.actual, 4)
         self.assertIn('src/old name.txt', self.paths)
         self.assertIn('src/new name.txt', self.paths)
         self.assertIn('src/deleted.txt', self.paths)
@@ -178,6 +178,24 @@ class DeliveryChecks(unittest.TestCase):
         self.git('commit', '-qm', 'text')
         head, _, ancestor, _ = check.diff(base)
         self.assertEqual(check.size(ancestor, head), 2)
+
+    def test_rename_across_generated_boundary_counts_each_side(self):
+        self.write('src/handwritten.txt', 'one\ntwo\nthree\nfour\n')
+        self.git('add', '-A')
+        self.git('commit', '-qm', 'handwritten')
+        base = self.git('rev-parse', 'HEAD').strip()
+        self.git('mv', 'src/handwritten.txt', 'src/generated.g.cs')
+        self.write('src/generated.g.cs', 'one\ntwo\nthree\nchanged\n')
+        self.git('add', '-A')
+        self.git('commit', '-qm', 'generated')
+        head, _, ancestor, _ = check.diff(base)
+        self.assertEqual(check.size(ancestor, head), 1)
+        self.git('mv', 'src/generated.g.cs', 'src/restored.txt')
+        self.write('src/restored.txt', 'one\ntwo\nthree\nagain\n')
+        self.git('add', '-A')
+        self.git('commit', '-qm', 'restored')
+        new_head, _, ancestor, _ = check.diff(head)
+        self.assertEqual(check.size(ancestor, new_head), 1)
 
     def test_lfs_pointer_requires_complete_format(self):
         prefix = 'version https://git-lfs.github.com/spec/v1\n'

@@ -12,8 +12,9 @@ rename paths. Files include deleted paths and both rename endpoints. Allowed pat
 prefixes ending in `/`; Windows separators in spec and report inputs are normalized; exact Git names take precedence, including literal
 backslashes and glob characters in report filenames. Git names remain literal. The task spec itself is allowed when its path matches
 its ID. Binary numstat entries, Git LFS pointer sides, `*.g.cs`, paths in `tools/ci/generated_baseline.json`, the rendered
-`docs/PR_PLAN.md`, and paths containing a `Generated` or `generated` directory are excluded from the count,
-but still checked for scope. A pointer replaced by text counts the text side. All other text,
+and `docs/PR_PLAN.md` are excluded from the count, but still checked for scope. Each side of a rename is
+classified separately; a pointer replaced by text counts the text side. Other text, including text in a
+directory named `Generated`, counts unless it is a known generated output. All other text,
 including documentation, task specs and committed evidence, counts. Evidence may instead be an external reference.
 
 The task ID and module in the heading must match a row in `docs/PR_PLAN.md`; unknown tasks fail closed.
