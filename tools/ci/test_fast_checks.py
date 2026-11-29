@@ -205,6 +205,25 @@ class ControllerPlanChecks(unittest.TestCase):
             with self.subTest(ident=ident), self.assertRaisesRegex(ValueError, 'ID and module'):
                 plan.task_limit(self.root, ident, module)
 
+    def test_generated_command_checks_foundation_in_json_mode(self):
+        self.write_plan()
+        name = 'Assets/_Sandspire/Generated/Catalog.g.cs'
+        output = self.root / name
+        output.parent.mkdir(parents=True)
+        output.write_bytes(b'generated\n')
+        baseline = self.root / generated.BASELINE
+        baseline.parent.mkdir(parents=True)
+        baseline.write_text(json.dumps({'files': {name: plan.digest(b'generated\n')}}), encoding='utf-8')
+
+        with mock.patch.object(generated, 'ROOT', self.root):
+            with contextlib.redirect_stdout(io.StringIO()) as report:
+                self.assertFalse(generated.main())
+            self.assertEqual(report.getvalue(), 'generated: PASS\n')
+            output.write_bytes(b'changed\n')
+            with contextlib.redirect_stdout(io.StringIO()) as report:
+                self.assertTrue(generated.main())
+            self.assertIn(f'{name}: generated content differs', report.getvalue())
+
     def test_invalid_controller_plan_schema(self):
         for field, value in [('schema_version', True), ('rows', []), ('markdown_sha256', 'bad')]:
             with self.subTest(field=field), mock.patch.dict(self.data, {field: value}):
