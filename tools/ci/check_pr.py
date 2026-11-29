@@ -7,9 +7,10 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'plan'))
-from plan import P, cap_for
+from read_plan import MARKDOWN, ROW_ID, has_controller_plan, read_json
+from read_plan import task_limit as plan_task_limit
 
-PLAN = Path(__file__).resolve().parents[2] / 'docs/PR_PLAN.md'
+PLAN = Path(__file__).resolve().parents[2] / MARKDOWN
 
 
 
@@ -35,32 +36,80 @@ def path(value, directory=False):
 
 def spec_data(spec):
     text = spec.read_text(encoding='utf-8')
+    entries = spec_path_entries(text)
+    if has_controller_plan(PLAN.parent.parent):
+        task, limit = controller_spec_row(text)
+    else:
+        task, limit = legacy_spec_row(text)
+    return task, [path(item, True) for item in entries], limit
+
+
+def legacy_spec_row(text):
     match = re.search(r'^#\s+(PR-\d+[A-Z]?)\b', text, re.M)
+    if not match:
+        raise ValueError('task spec needs an ID and Allowed paths section')
+    heading = re.match(r'^#\s+PR-\d+[A-Z]?\s+—\s+([\w.]+)', text)
+    if not heading:
+        raise ValueError('task heading must specify a plan module')
+    task = match.group(1)
+    return task, task_limit(task, heading.group(1))
+
+
+def spec_path_entries(text):
     section = re.search(r'^## Allowed paths\s*\n(.*?)(?=^## |\Z)', text, re.M | re.S)
-    if not match or not section:
+    if not section:
         raise ValueError('task spec needs an ID and Allowed paths section')
     entries = re.findall(r'^\s*-\s+`([^`]+)`\s*$', section.group(1), re.M)
     lines = [line for line in section.group(1).splitlines() if line.strip()]
     if not entries or len(entries) != len(lines):
         raise ValueError('task spec has invalid or missing Allowed paths')
-    heading = re.match(r'^#\s+PR-\d+[A-Z]?\s+—\s+([\w.]+)', text)
-    if not heading:
+    return entries
+
+
+def controller_spec_row(text):
+    first_line = text.partition('\n')[0]
+    heading = re.fullmatch(rf'#[ \t]+({ROW_ID})[ \t]+—[ \t]+(.+)', first_line)
+    if not heading or not heading.group(2).strip():
         raise ValueError('task heading must specify a plan module')
-    limit = task_limit(match.group(1), heading.group(1))
-    return match.group(1), [path(item, True) for item in entries], limit
+    task, module = heading.groups()
+    return task, plan_task_limit(PLAN.parent.parent, task, module.strip(), allow_phase=True)
 
 
 def task_limit(task, module):
-    rows = re.findall(r'^\| (PR-\d+[A-Z]?) \| ([^|]+) \| ([^|]+) \|',
-                      PLAN.read_text(encoding='utf-8'), re.M)
-    matches = [(name.strip(), title.strip()) for ident, name, title in rows if ident == task]
-    if len(matches) != 1 or matches[0][0] != module:
-        raise ValueError('task module must match PR Plan')
-    candidates = [row for row in P if (row['module'], row['title']) == matches[0]]
-    if len(candidates) != 1:
-        raise ValueError('task row must uniquely match plan generator')
-    return cap_for(candidates[0])
+    return plan_task_limit(PLAN.parent.parent, task, module)
 
+
+def contract_data(contract):
+    data = read_json(contract)
+    if not isinstance(data, dict) or data.keys() != {'id', 'module', 'cap', 'paths'}:
+        raise ValueError('contract must contain id, module, cap and paths')
+    task = required(data, 'id', str)
+    module = required(data, 'module', str)
+    if task.strip() != task or module.strip() != module:
+        raise ValueError('contract ID and module must have no surrounding whitespace')
+    limit = data['cap']
+    if type(limit) is not int or limit <= 0:
+        raise ValueError('contract cap must be positive')
+    allowed = [contract_path(item) for item in required(data, 'paths', list)]
+    return task, allowed, limit
+
+
+def contract_path(item):
+    normalized = path(item, True)
+    if normalized != item or '\0' in item or '//' in item:
+        raise ValueError('contract paths must use literal repository paths with forward slashes')
+    return normalized
+
+
+def delivery_scope(args):
+    if args.contract is not None:
+        return (*contract_data(Path(args.contract)), None)
+    spec = Path(args.spec)
+    task, allowed, limit = spec_data(spec)
+    spec_path = path(spec.resolve().relative_to(Path.cwd().resolve()).as_posix())
+    if spec_path != 'docs/tasks/' + task + '.md':
+        raise ValueError('spec path must match its task ID')
+    return task, allowed, limit, spec_path
 
 
 def diff(base):
@@ -217,14 +266,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--report', required=True)
     parser.add_argument('--base', required=True)
-    parser.add_argument('--spec', required=True)
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument('--spec')
+    source.add_argument('--contract')
     args = parser.parse_args()
     try:
-        spec = Path(args.spec)
-        task, allowed, limit = spec_data(spec)
-        spec_path = path(spec.resolve().relative_to(Path.cwd().resolve()).as_posix())
-        if spec_path != 'docs/tasks/' + task + '.md':
-            raise ValueError('spec path must match its task ID')
+        task, allowed, limit, spec_path = delivery_scope(args)
         report = json.loads(Path(args.report).read_text(encoding='utf-8'))
         head, base, ancestor, paths = diff(args.base)
         print(f'base {args.base}: {base}\nmerge-base: {ancestor}\nHEAD: {head}')

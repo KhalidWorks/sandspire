@@ -1,4 +1,4 @@
-"""Check FoundationGenerator outputs against reviewed hashes and render the PR plan."""
+"""Check FoundationGenerator outputs against reviewed hashes and verify the active PR plan."""
 import json
 from pathlib import Path
 import shutil
