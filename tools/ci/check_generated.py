@@ -1,5 +1,4 @@
 """Check FoundationGenerator outputs against reviewed hashes and render the PR plan."""
-import hashlib
 import json
 from pathlib import Path
 import shutil
@@ -8,12 +7,11 @@ import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'tools/plan'))
+from read_plan import JSON_PLAN, digest, has_controller_plan, read_controller_plan
+
 BASELINE = 'tools/ci/generated_baseline.json'
 PREFIX = 'Assets/_Sandspire/'
-
-
-def digest(data):
-    return hashlib.sha256(data.replace(b'\r\n', b'\n')).hexdigest()
 
 
 def candidates(root):
@@ -53,6 +51,16 @@ def check_baseline(root):
 
 
 def check_plan(root):
+    try:
+        if has_controller_plan(root):
+            read_controller_plan(root)
+            return []
+    except (OSError, ValueError) as exc:
+        return [f'{JSON_PLAN}: {exc}']
+    return check_legacy_plan(root)
+
+
+def check_legacy_plan(root):
     try:
         with tempfile.TemporaryDirectory() as tmp:
             temp = Path(tmp)

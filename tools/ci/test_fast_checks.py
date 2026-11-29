@@ -12,6 +12,7 @@ from unittest import mock
 import check_generated as generated
 import check_line_limit as lines
 import check_readmes as readmes
+import read_plan as plan
 
 
 class FastChecks(unittest.TestCase):
@@ -154,6 +155,90 @@ class FastChecks(unittest.TestCase):
         self.assertEqual(calls.call_count, call_count)
         self.assertEqual(calls.call_args_list[-2].args[0][:2], ['dotnet', 'restore'])
         self.assertEqual(calls.call_args_list[-1].args[0][:2], ['dotnet', 'run'])
+
+    def test_legacy_plan_lookup(self):
+        root = Path(plan.__file__).resolve().parents[2]
+        for ident, module, cap in [('PR-002', 'Foundation', 600), ('PR-005B', 'CI', 800)]:
+            with self.subTest(ident=ident):
+                self.assertEqual(plan.legacy_task_limit(root, ident, module), cap)
+                with self.assertRaisesRegex(ValueError, 'module'):
+                    plan.legacy_task_limit(root, ident, 'Foundation + CI')
+
+
+class ControllerPlanChecks(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.markdown = self.root / plan.MARKDOWN
+        self.markdown.parent.mkdir()
+        self.markdown.write_bytes('خطة\r\n'.encode('utf-8'))
+        self.json_path = self.root / plan.JSON_PLAN
+        self.data = {
+            'schema_version': 1,
+            'markdown_sha256': plan.digest('خطة\n'.encode('utf-8')),
+            'rows': [
+                {'id': 'PR-002', 'module': 'Foundation', 'cap': 711},
+                {'id': 'PR-005B', 'module': 'CI', 'cap': 812},
+                {'id': 'PR-901', 'module': 'CI', 'cap': 50},
+                {'id': 'PR-901A', 'module': 'CI + Tools', 'cap': 75},
+            ],
+        }
+
+    def write_plan(self):
+        self.json_path.write_text(json.dumps(self.data), encoding='utf-8')
+
+    def test_crlf_and_exact_lookup(self):
+        self.write_plan()
+        self.assertFalse(generated.check_plan(self.root))
+        for row in self.data['rows']:
+            with self.subTest(ident=row['id']):
+                self.assertEqual(plan.task_limit(self.root, row['id'], row['module']), row['cap'])
+        for ident, module in [('PR-901A', 'CI'), ('PR-901B', 'CI'), ('PR-005', 'CI')]:
+            with self.subTest(ident=ident), self.assertRaisesRegex(ValueError, 'ID and module'):
+                plan.task_limit(self.root, ident, module)
+
+    def test_invalid_controller_plan_schema(self):
+        for field, value in [('schema_version', True), ('rows', []), ('markdown_sha256', 'bad')]:
+            with self.subTest(field=field), mock.patch.dict(self.data, {field: value}):
+                self.write_plan()
+                self.assertIn(plan.JSON_PLAN, generated.check_plan(self.root)[0])
+        for field, value in [('id', 'PR-901AA'), ('module', ''), ('cap', True), ('cap', 0)]:
+            with self.subTest(field=field), mock.patch.dict(self.data['rows'][0], {field: value}):
+                self.write_plan()
+                self.assertIn(plan.JSON_PLAN, generated.check_plan(self.root)[0])
+        self.data['rows'].append(self.data['rows'][0].copy())
+        self.write_plan()
+        self.assertIn('duplicate plan row ID', generated.check_plan(self.root)[0])
+
+    def test_missing_required_data(self):
+        for field in ('schema_version', 'rows', 'markdown_sha256'):
+            with self.subTest(field=field):
+                value = self.data.pop(field)
+                self.write_plan()
+                self.assertIn(field, generated.check_plan(self.root)[0])
+                self.data[field] = value
+        del self.data['rows'][0]['cap']
+        self.write_plan()
+        self.assertIn('delivery cap', generated.check_plan(self.root)[0])
+
+    def test_strict_json(self):
+        for raw, message in [(b'{"rows": [], "rows": []}', 'duplicate JSON key'),
+                             (b'{"row": {"id": 1, "id": 2}}', 'duplicate JSON key'),
+                             (b'{"version": NaN}', 'invalid JSON constant'),
+                             (b'\xff', 'utf-8')]:
+            with self.subTest(raw=raw):
+                self.json_path.write_bytes(raw)
+                self.assertIn(message, generated.check_plan(self.root)[0])
+
+    def test_markdown_missing_invalid_or_changed(self):
+        self.write_plan()
+        self.markdown.unlink()
+        self.assertIn(plan.MARKDOWN, generated.check_plan(self.root)[0])
+        self.markdown.write_bytes(b'\xff')
+        self.assertIn('utf-8', generated.check_plan(self.root)[0])
+        self.markdown.write_bytes(b'changed')
+        self.assertIn('Markdown digest differs', generated.check_plan(self.root)[0])
 
 
 if __name__ == '__main__':
