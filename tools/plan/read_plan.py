@@ -5,8 +5,9 @@ import re
 
 
 MARKDOWN = 'docs/PR_PLAN.md'
-JSON_PLAN = 'docs/PR_PLAN.json'
-ROW_ID = r'PR-[0-9]+[A-Z]?'
+JSON_PLAN = 'docs/plan/plan.json'
+ROW_ID = r'PR-[0-9]{3}[A-Z]*'
+LEGACY_ROW_ID = r'PR-[0-9]+[A-Z]?'
 
 
 def digest(data):
@@ -59,7 +60,7 @@ def read_controller_plan(root):
     if not isinstance(data, dict):
         raise ValueError('plan must be an object')
     version = data.get('schema_version')
-    if type(version) is not int or version != 1:
+    if type(version) is not int or version != 6:
         raise ValueError('unsupported plan schema_version')
     rows = data.get('rows')
     if not isinstance(rows, list) or not rows:
@@ -91,7 +92,7 @@ def legacy_task_limit(root, task, module):
     from plan import P, cap_for
 
     markdown = (root / MARKDOWN).read_text(encoding='utf-8')
-    rows = re.findall(rf'^\| ({ROW_ID}) \| ([^|]+) \| ([^|]+) \|', markdown, re.M)
+    rows = re.findall(rf'^\| ({LEGACY_ROW_ID}) \| ([^|]+) \| ([^|]+) \|', markdown, re.M)
     matches = [(name.strip(), title.strip()) for ident, name, title in rows if ident == task]
     if len(matches) != 1 or matches[0][0] != module:
         raise ValueError('task module must match PR Plan')
@@ -101,10 +102,12 @@ def legacy_task_limit(root, task, module):
     return cap_for(candidates[0])
 
 
-def task_limit(root, task, module):
+def task_limit(root, task, module, *, allow_phase=False):
     if not has_controller_plan(root):
         return legacy_task_limit(root, task, module)
     row = read_controller_plan(root).get(task)
-    if row is None or row['module'] != module:
-        raise ValueError('task ID and module must match PR Plan')
-    return row['cap']
+    if row is not None:
+        exact = row['module']
+        if module == exact or (allow_phase and re.fullmatch(rf'{re.escape(exact)}\s+\([^()]+\)', module)):
+            return row['cap']
+    raise ValueError('task ID and module must match PR Plan')

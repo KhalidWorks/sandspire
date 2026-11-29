@@ -173,27 +173,31 @@ class FastChecks(unittest.TestCase):
 
 
 class ControllerPlanChecks(unittest.TestCase):
+    @staticmethod
+    def write_fixture(path, raw):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(raw)
+
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
         self.markdown = self.root / plan.MARKDOWN
-        self.markdown.parent.mkdir()
-        self.markdown.write_bytes('خطة\r\n'.encode('utf-8'))
+        self.write_fixture(self.markdown, 'خطة\r\n'.encode('utf-8'))
         self.json_path = self.root / plan.JSON_PLAN
         self.data = {
-            'schema_version': 1,
+            'schema_version': 6,
             'markdown_sha256': plan.digest('خطة\n'.encode('utf-8')),
             'rows': [
                 {'id': 'PR-002', 'module': 'Foundation', 'cap': 711},
                 {'id': 'PR-005B', 'module': 'CI', 'cap': 812},
                 {'id': 'PR-901', 'module': 'CI', 'cap': 50},
-                {'id': 'PR-901A', 'module': 'CI + Tools', 'cap': 75},
+                {'id': 'PR-901AA', 'module': 'CI + Tools', 'cap': 75},
             ],
         }
 
     def write_plan(self):
-        self.json_path.write_text(json.dumps(self.data), encoding='utf-8')
+        self.write_fixture(self.json_path, json.dumps(self.data).encode('utf-8'))
 
     def test_crlf_and_exact_lookup(self):
         self.write_plan()
@@ -201,7 +205,7 @@ class ControllerPlanChecks(unittest.TestCase):
         for row in self.data['rows']:
             with self.subTest(ident=row['id']):
                 self.assertEqual(plan.task_limit(self.root, row['id'], row['module']), row['cap'])
-        for ident, module in [('PR-901A', 'CI'), ('PR-901B', 'CI'), ('PR-005', 'CI')]:
+        for ident, module in [('PR-901AA', 'CI'), ('PR-901B', 'CI'), ('PR-005', 'CI')]:
             with self.subTest(ident=ident), self.assertRaisesRegex(ValueError, 'ID and module'):
                 plan.task_limit(self.root, ident, module)
 
@@ -225,11 +229,12 @@ class ControllerPlanChecks(unittest.TestCase):
             self.assertIn(f'{name}: generated content differs', report.getvalue())
 
     def test_invalid_controller_plan_schema(self):
-        for field, value in [('schema_version', True), ('rows', []), ('markdown_sha256', 'bad')]:
+        invalid = [('schema_version', version) for version in (1, True, 6.0, '6')]
+        for field, value in invalid + [('rows', []), ('markdown_sha256', 'bad')]:
             with self.subTest(field=field), mock.patch.dict(self.data, {field: value}):
                 self.write_plan()
                 self.assertIn(plan.JSON_PLAN, generated.check_plan(self.root)[0])
-        for field, value in [('id', 'PR-901AA'), ('module', ''), ('cap', True), ('cap', 0)]:
+        for field, value in [('id', 'PR-9010AA'), ('module', ''), ('cap', True), ('cap', 0)]:
             with self.subTest(field=field), mock.patch.dict(self.data['rows'][0], {field: value}):
                 self.write_plan()
                 self.assertIn(plan.JSON_PLAN, generated.check_plan(self.root)[0])
@@ -254,17 +259,17 @@ class ControllerPlanChecks(unittest.TestCase):
                              (b'{"version": NaN}', 'invalid JSON constant'),
                              (b'\xff', 'utf-8')]:
             with self.subTest(raw=raw):
-                self.json_path.write_bytes(raw)
+                self.write_fixture(self.json_path, raw)
                 self.assertIn(message, generated.check_plan(self.root)[0])
 
     def test_markdown_missing_invalid_or_changed(self):
         self.write_plan()
         self.markdown.unlink()
         self.assertIn(plan.MARKDOWN, generated.check_plan(self.root)[0])
-        self.markdown.write_bytes(b'\xff')
+        self.write_fixture(self.markdown, b'\xff')
         self.assertIn(f'{plan.MARKDOWN}:', generated.check_plan(self.root)[0])
         self.assertIn('utf-8', generated.check_plan(self.root)[0])
-        self.markdown.write_bytes(b'changed')
+        self.write_fixture(self.markdown, b'changed')
         self.assertIn('Markdown digest differs', generated.check_plan(self.root)[0])
 
 
