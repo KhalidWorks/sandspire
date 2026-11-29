@@ -157,12 +157,19 @@ class FastChecks(unittest.TestCase):
         self.assertEqual(calls.call_args_list[-1].args[0][:2], ['dotnet', 'run'])
 
     def test_legacy_plan_lookup(self):
-        root = Path(plan.__file__).resolve().parents[2]
+        self.write(plan.MARKDOWN, (
+            '| PR-002 | Foundation | المجلدات و21 asmdef بمولد حتمي + اختبار DAG + Composition Root فارغ + README |\n'
+            '| PR-005B | CI | فحص محلي لتقرير التسليم والمراجعة المستقلة وSHA الرأس ونتيجة P0/P1، '
+            'ونطاق فرق Git وطرفَي إعادة التسمية، وتطبيع مسارات Windows، واحتساب السقف والأدلة والأصول الثنائية وفق §3؛ '
+            'توثيق صيغة التقرير وإدراج test_pr_checks.py في run_all.py؛ بعد PR-005 |\n'
+        ))
         for ident, module, cap in [('PR-002', 'Foundation', 600), ('PR-005B', 'CI', 800)]:
             with self.subTest(ident=ident):
-                self.assertEqual(plan.legacy_task_limit(root, ident, module), cap)
+                self.assertEqual(plan.task_limit(self.root, ident, module), cap)
                 with self.assertRaisesRegex(ValueError, 'module'):
-                    plan.legacy_task_limit(root, ident, 'Foundation + CI')
+                    plan.task_limit(self.root, ident, 'Foundation + CI')
+        with self.assertRaisesRegex(ValueError, 'module'):
+            plan.task_limit(self.root, 'PR-005', 'CI')
 
 
 class ControllerPlanChecks(unittest.TestCase):
@@ -236,6 +243,7 @@ class ControllerPlanChecks(unittest.TestCase):
         self.markdown.unlink()
         self.assertIn(plan.MARKDOWN, generated.check_plan(self.root)[0])
         self.markdown.write_bytes(b'\xff')
+        self.assertIn(f'{plan.MARKDOWN}:', generated.check_plan(self.root)[0])
         self.assertIn('utf-8', generated.check_plan(self.root)[0])
         self.markdown.write_bytes(b'changed')
         self.assertIn('Markdown digest differs', generated.check_plan(self.root)[0])

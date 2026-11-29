@@ -45,6 +45,15 @@ def validate_row(row):
         raise ValueError(f'{ident}: invalid delivery cap')
 
 
+def read_markdown_bytes(root):
+    try:
+        markdown = (root / MARKDOWN).read_bytes()
+        markdown.decode('utf-8')
+    except (OSError, UnicodeError) as exc:
+        raise ValueError(f'{MARKDOWN}: {exc}') from exc
+    return markdown
+
+
 def read_controller_plan(root):
     data = read_json(root / JSON_PLAN)
     if not isinstance(data, dict):
@@ -58,9 +67,7 @@ def read_controller_plan(root):
     expected = data.get('markdown_sha256')
     if not isinstance(expected, str) or not re.fullmatch(r'[0-9a-f]{64}', expected):
         raise ValueError('invalid markdown_sha256')
-    markdown = (root / MARKDOWN).read_bytes()
-    markdown.decode('utf-8')
-    if digest(markdown) != expected:
+    if digest(read_markdown_bytes(root)) != expected:
         raise ValueError(f'{MARKDOWN}: Markdown digest differs')
     indexed = {}
     for row in rows:
