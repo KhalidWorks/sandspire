@@ -1,0 +1,117 @@
+{
+  "baseline": "ADR-0005, Unity 6000.6.10f1. Cinemachine requests 3.1.8 and resolves to the editor-built-in 6.6.0.",
+  "defaultRegistry": "https://packages.unity.com",
+  "scopedRegistries": [],
+  "packageColumns": ["source", "resolvedVersion", "directRequest"],
+  "packages": {
+    "com.unity.burst": ["builtin", "2.0.0", null],
+    "com.unity.cinemachine": ["builtin", "6.6.0", "3.1.8"],
+    "com.unity.cloud.gltfast": ["registry", "6.21.0", "6.21.0"],
+    "com.unity.collections": ["builtin", "6.6.0", null],
+    "com.unity.ext.nunit": ["builtin", "2.1.0", null],
+    "com.unity.ide.rider": ["registry", "3.1.0", "3.1.0"],
+    "com.unity.ide.visualstudio": ["registry", "2.0.26", "2.0.26"],
+    "com.unity.inputsystem": ["registry", "1.20.1", "1.20.1"],
+    "com.unity.mathematics": ["builtin", "1.4.0", null],
+    "com.unity.nuget.mono-cecil": ["registry", "1.11.6", null],
+    "com.unity.settings-manager": ["registry", "2.1.1", null],
+    "com.unity.splines": ["registry", "2.9.2", null],
+    "com.unity.test-framework": ["builtin", "1.8.0", null],
+    "com.unity.test-framework.performance": ["builtin", "6.6.0", null],
+    "com.unity.modules.accessibility": ["builtin", "1.0.0", "1.0.0"],
+    "com.unity.modules.adaptiveperformance": ["builtin", "1.0.0", "1.0.0"],
+    "com.unity.modules.ai": ["builtin", "1.0.0", "1.0.0"],
+    "com.unity.modules.androidjni": ["builtin", "1.0.0", "1.0.0"],
+    "com.unity.modules.animation": ["builtin", "1.0.0", "1.0.0"],
+    "com.unity.modules.assetbundle": ["builtin", "1.0.0", "1.0.0"],
+    "com.unity.modules.audio": ["builtin", "1.0.0", "1.0.0"],
+    "com.unity.modules.cloth": ["builtin", "1.0.0", "1.0.0"],
+    "com.unity.modules.director": ["builtin", "1.0.0", "1.0.0"],
+    "com.unity.modules.hierarchycore": ["builtin", "1.0.0", null],
+    "com.unity.modules.imageconversion": ["builtin", "1.0.0", "1.0.0"],
+    "com.unity.modules.imgui": ["builtin", "1.0.0", "1.0.0"],
+    "com.unity.modules.jsonserialize": ["builtin", "1.0.0", "1.0.0"],
+    "com.unity.modules.particlesystem": ["builtin", "1.0.0", "1.0.0"],
+    "com.unity.modules.physics": ["builtin", "1.0.0", "1.0.0"],
+    "com.unity.modules.physics2d": ["builtin", "1.0.0", "1.0.0"],
+    "com.unity.modules.physicscore2d": ["builtin", "1.0.0", "1.0.0"],
+    "com.unity.modules.screencapture": ["builtin", "1.0.0", "1.0.0"],
+    "com.unity.modules.subsystems": ["builtin", "1.0.0", null],
+    "com.unity.modules.terrain": ["builtin", "1.0.0", "1.0.0"],
+    "com.unity.modules.terrainphysics": ["builtin", "1.0.0", "1.0.0"],
+    "com.unity.modules.tetgen": ["builtin", "1.0.0", "1.0.0"],
+    "com.unity.modules.tilemap": ["builtin", "1.0.0", "1.0.0"],
+    "com.unity.modules.timelinefoundation": ["builtin", "1.0.0", "1.0.0"],
+    "com.unity.modules.ui": ["builtin", "1.0.0", "1.0.0"],
+    "com.unity.modules.uielements": ["builtin", "1.0.0", "1.0.0"],
+    "com.unity.modules.umbra": ["builtin", "1.0.0", "1.0.0"],
+    "com.unity.modules.unityanalytics": ["builtin", "1.0.0", "1.0.0"],
+    "com.unity.modules.unitywebrequest": ["builtin", "1.0.0", "1.0.0"],
+    "com.unity.modules.unitywebrequestassetbundle": ["builtin", "1.0.0", "1.0.0"],
+    "com.unity.modules.unitywebrequestaudio": ["builtin", "1.0.0", "1.0.0"],
+    "com.unity.modules.unitywebrequesttexture": ["builtin", "1.0.0", "1.0.0"],
+    "com.unity.modules.unitywebrequestwww": ["builtin", "1.0.0", "1.0.0"],
+    "com.unity.modules.vectorgraphics": ["builtin", "1.0.0", "1.0.0"],
+    "com.unity.modules.vehicles": ["builtin", "1.0.0", "1.0.0"],
+    "com.unity.modules.video": ["builtin", "1.0.0", "1.0.0"],
+    "com.unity.modules.wind": ["builtin", "1.0.0", "1.0.0"],
+    "com.unity.modules.xr": ["builtin", "1.0.0", "1.0.0"]
+  },
+  "dependencies": {
+    "com.unity.cinemachine": {"com.unity.splines": "2.8.4", "com.unity.modules.imgui": "1.0.0"},
+    "com.unity.cloud.gltfast": {
+      "com.unity.burst": "1.8.30", "com.unity.collections": "2.6.8", "com.unity.mathematics": "1.3.3",
+      "com.unity.modules.jsonserialize": "1.0.0", "com.unity.modules.unitywebrequest": "1.0.0"
+    },
+    "com.unity.collections": {
+      "com.unity.burst": "1.8.25", "com.unity.nuget.mono-cecil": "1.11.6",
+      "com.unity.test-framework": "1.4.6", "com.unity.test-framework.performance": "3.2.0"
+    },
+    "com.unity.ide.visualstudio": {"com.unity.test-framework": "1.1.33"},
+    "com.unity.inputsystem": {"com.unity.modules.uielements": "1.0.0"},
+    "com.unity.splines": {
+      "com.unity.mathematics": "1.2.1", "com.unity.modules.imgui": "1.0.0", "com.unity.settings-manager": "1.0.3"
+    },
+    "com.unity.test-framework": {
+      "com.unity.ext.nunit": "2.1.0", "com.unity.modules.imgui": "1.0.0", "com.unity.modules.jsonserialize": "1.0.0"
+    },
+    "com.unity.test-framework.performance": {"com.unity.test-framework": "1.1.33", "com.unity.modules.jsonserialize": "1.0.0"},
+    "com.unity.modules.adaptiveperformance": {"com.unity.modules.subsystems": "1.0.0"},
+    "com.unity.modules.androidjni": {"com.unity.modules.jsonserialize": "1.0.0"},
+    "com.unity.modules.cloth": {"com.unity.modules.physics": "1.0.0"},
+    "com.unity.modules.director": {"com.unity.modules.audio": "1.0.0", "com.unity.modules.animation": "1.0.0"},
+    "com.unity.modules.physics2d": {"com.unity.modules.physicscore2d": "1.0.0"},
+    "com.unity.modules.screencapture": {"com.unity.modules.imageconversion": "1.0.0"},
+    "com.unity.modules.subsystems": {"com.unity.modules.jsonserialize": "1.0.0"},
+    "com.unity.modules.terrainphysics": {"com.unity.modules.physics": "1.0.0", "com.unity.modules.terrain": "1.0.0"},
+    "com.unity.modules.tilemap": {"com.unity.modules.physics2d": "1.0.0"},
+    "com.unity.modules.timelinefoundation": {"com.unity.modules.jsonserialize": "1.0.0"},
+    "com.unity.modules.uielements": {
+      "com.unity.modules.ui": "1.0.0", "com.unity.modules.imgui": "1.0.0", "com.unity.modules.jsonserialize": "1.0.0",
+      "com.unity.modules.hierarchycore": "1.0.0", "com.unity.modules.physics": "1.0.0", "com.unity.modules.animation": "1.0.0"
+    },
+    "com.unity.modules.unityanalytics": {"com.unity.modules.unitywebrequest": "1.0.0", "com.unity.modules.jsonserialize": "1.0.0"},
+    "com.unity.modules.unitywebrequestassetbundle": {
+      "com.unity.modules.assetbundle": "1.0.0", "com.unity.modules.unitywebrequest": "1.0.0"
+    },
+    "com.unity.modules.unitywebrequestaudio": {"com.unity.modules.unitywebrequest": "1.0.0", "com.unity.modules.audio": "1.0.0"},
+    "com.unity.modules.unitywebrequesttexture": {
+      "com.unity.modules.unitywebrequest": "1.0.0", "com.unity.modules.imageconversion": "1.0.0"
+    },
+    "com.unity.modules.unitywebrequestwww": {
+      "com.unity.modules.unitywebrequest": "1.0.0", "com.unity.modules.unitywebrequestassetbundle": "1.0.0",
+      "com.unity.modules.unitywebrequestaudio": "1.0.0", "com.unity.modules.audio": "1.0.0",
+      "com.unity.modules.assetbundle": "1.0.0", "com.unity.modules.imageconversion": "1.0.0"
+    },
+    "com.unity.modules.vectorgraphics": {
+      "com.unity.modules.uielements": "1.0.0", "com.unity.modules.imageconversion": "1.0.0", "com.unity.modules.imgui": "1.0.0"
+    },
+    "com.unity.modules.vehicles": {"com.unity.modules.physics": "1.0.0"},
+    "com.unity.modules.video": {
+      "com.unity.modules.audio": "1.0.0", "com.unity.modules.ui": "1.0.0", "com.unity.modules.unitywebrequest": "1.0.0"
+    },
+    "com.unity.modules.xr": {
+      "com.unity.modules.physics": "1.0.0", "com.unity.modules.jsonserialize": "1.0.0", "com.unity.modules.subsystems": "1.0.0"
+    }
+  }
+}
