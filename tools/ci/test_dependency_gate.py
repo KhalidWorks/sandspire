@@ -101,6 +101,12 @@ class DependencyGateTests(unittest.TestCase):
         self.prepare()
         self.assertEqual(check(self.root), 3)
 
+    def test_rejects_conflicting_registry_scopes_without_a_registry_package(self):
+        registries = [SCOPED, {**SCOPED, "name": "Other", "url": "https://other.example.com"}]
+        self.policy["scopedRegistries"] = registries
+        self.manifest["scopedRegistries"] = registries
+        self.reject(r"manifest.json: duplicate registry scope: rejected 'com.example'")
+
     def test_rejects_local_and_archive_sources(self):
         for request in ("file:../outside", "file:tool.tgz", "https://example.com/tool.tar.gz"):
             with self.subTest(request=request):
@@ -138,6 +144,18 @@ class DependencyGateTests(unittest.TestCase):
         self.records[MATH]["dependencies"][CAMERA] = "6.6.0"
         self.reject(r"com.example.math: edge to com.example.camera")
 
+    def test_rejects_non_version_edges_even_if_listed_in_policy(self):
+        for request in ("https://example.com/math.git#main", "file:math.tgz", "^1.3.3", "1.3.3-01"):
+            with self.subTest(request=request):
+                self.records[CAMERA]["dependencies"][MATH] = request
+                self.policy["dependencies"][CAMERA][MATH] = request
+                self.reject(r"com.example.camera: edge to com.example.math requires a version")
+
+    def test_rejects_invalid_embedded_version_even_if_listed_in_policy(self):
+        self.write(f"Packages/{TOOL}/package.json", {"name": TOOL})
+        self.policy["packages"][TOOL] = ["embedded", None, None]
+        self.reject(r"package.json: embedded version for com.example.tool: rejected None")
+
     def test_rejects_missing_and_malformed_lock(self):
         self.prepare()
         (self.root / LOCK).unlink()
@@ -166,7 +184,7 @@ class DependencyGateTests(unittest.TestCase):
                         check(self.root)
 
     def test_rejects_inconsistent_resolutions_and_depths(self):
-        for name, field, value in ((CAMERA, "version", "3.1.8"), (CAMERA, "depth", 1),
+        for name, field, value in ((CAMERA, "version", "3.1.8"), (CAMERA, "version", None), (CAMERA, "depth", 1),
                                    (MATH, "depth", 0), (MATH, "depth", True), (MATH, "depth", 2)):
             with self.subTest(package=name, field=field, value=value):
                 original = self.records[name][field]

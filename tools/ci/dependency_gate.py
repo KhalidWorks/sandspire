@@ -10,7 +10,12 @@ ROOT = Path(__file__).resolve().parents[2]
 MANIFEST = "Packages/manifest.json"
 LOCK = "Packages/packages-lock.json"
 UNITY_REGISTRY = "https://packages.unity.com"
-VERSION = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?")
+NUMBER = r"(?:0|[1-9][0-9]*)"
+PRERELEASE = rf"(?:{NUMBER}|[0-9]*[A-Za-z-][0-9A-Za-z-]*)"
+BUILD = r"[0-9A-Za-z-]+"
+VERSION = re.compile(
+    rf"{NUMBER}\.{NUMBER}\.{NUMBER}(?:-{PRERELEASE}(?:\.{PRERELEASE})*)?(?:\+{BUILD}(?:\.{BUILD})*)?"
+)
 COMMIT = re.compile(r"[0-9a-fA-F]{40}")
 
 
@@ -55,18 +60,25 @@ def dependency_map(value, location):
 
 def check_edges(actual, expected, location):
     for name in sorted(actual.keys() | expected.keys()):
-        require(actual.get(name) == expected.get(name), location,
-                f"edge to {name} (expected {expected.get(name)!r})", actual.get(name))
+        request = actual.get(name)
+        require(request == expected.get(name), location,
+                f"edge to {name} (expected {expected.get(name)!r})", request)
+        require(isinstance(request, str) and VERSION.fullmatch(request),
+                location, f"edge to {name} requires a version", request)
 
 
 def matching_registry(name, registries, default):
-    matches = {}
+    matches = [scope for scope in registries if name == scope or name.startswith(scope + ".")]
+    return registries[max(matches, key=len)] if matches else default
+
+
+def registry_routes(registries, location):
+    routes = {}
     for registry in registries:
         for scope in registry["scopes"]:
-            if name == scope or name.startswith(scope + "."):
-                require(scope not in matches, MANIFEST, f"ambiguous scope for {name}", scope)
-                matches[scope] = registry["url"]
-    return matches[max(matches, key=len)] if matches else default
+            require(scope not in routes, location, "duplicate registry scope", scope)
+            routes[scope] = registry["url"]
+    return routes
 
 
 def check_registries(manifest, policy):
@@ -78,7 +90,7 @@ def check_registries(manifest, policy):
     for registry in scoped:
         require(registry in policy["scopedRegistries"], MANIFEST, "scoped registry", registry)
         require(scoped.count(registry) == 1, MANIFEST, "duplicate scoped registry", registry)
-    return scoped
+    return registry_routes(scoped, MANIFEST)
 
 
 def git_commit(request, location):
@@ -119,6 +131,7 @@ def check_embedded(root, policy):
         approved = policy["packages"].get(name)
         require(package.get("name") == name, path, f"embedded name (expected {name})", package.get("name"))
         require(approved is not None, path, f"unapproved embedded package {name}", version)
+        require(isinstance(version, str) and VERSION.fullmatch(version), path, f"embedded version for {name}", version)
         require(approved[:2] == ["embedded", version], path, f"embedded source/version for {name}", version)
         edges = dependency_map(package.get("dependencies", {}), path)
         check_edges(edges, policy["dependencies"].get(name, {}), path)
@@ -129,7 +142,7 @@ def check_embedded(root, policy):
 def check_registry_record(name, record, policy, scoped):
     location = f"{LOCK}: {name}"
     default = policy["defaultRegistry"]
-    expected = matching_registry(name, policy["scopedRegistries"], default)
+    expected = matching_registry(name, policy["registryRoutes"], default)
     actual = matching_registry(name, scoped, default)
     require(actual == expected, location, f"configured registry (expected {expected})", actual)
     require(record.get("url") == expected, location, f"registry URL (expected {expected})", record.get("url"))
@@ -155,6 +168,9 @@ def check_resolution(name, record, policy, scoped):
         version = direct
     else:
         require(source == "builtin", location, "unsupported source", source)
+    if source in {"builtin", "registry"}:
+        resolved = record.get("version")
+        require(isinstance(resolved, str) and VERSION.fullmatch(resolved), location, "resolved version", resolved)
     require(record.keys() == allowed, location, "lock fields", sorted(record))
     require(record["version"] == version, location, f"resolved version (expected {version})", record["version"])
 
@@ -200,6 +216,7 @@ def check(root):
     require(manifest.get("enableLockFile", True) is True, MANIFEST, "enableLockFile", manifest.get("enableLockFile"))
     requests = dependency_map(manifest.get("dependencies"), MANIFEST)
     scoped = check_registries(manifest, policy)
+    policy["registryRoutes"] = registry_routes(policy["scopedRegistries"], "dependency-allowlist.json")
     check_direct(requests, policy["packages"])
     embedded = check_embedded(root, policy)
     lock = read_object(root / LOCK)
