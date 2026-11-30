@@ -89,8 +89,9 @@ A → B تعني A تعتمد على B. لا مرجع غير مذكور هنا �
 | 16 | Sandspire.Infrastructure | Foundation, Contracts, Economy | نعم |
 | 17 | Sandspire.Composition | Foundation + الكل (مستثنى) | نعم |
 | 18 | Sandspire.Editor | Foundation + الكل (Editor فقط) | نعم |
-| 19–21 | Sandspire.Tests.Core / PlayMode / Editor | Foundation + الوحدة المختبرة | حسب النوع |
+| 19–21 | Sandspire.Tests.Core / PlayMode / Editor | قوائم الحواف المباشرة في ADR-test-assembly-references | حسب النوع |
 
+- سياسة قوائم حواف الاختبارات في `ADR/ADR-test-assembly-references.md` مقترحة؛ لا تفعّل قبل اعتماد خالد.
 - وفق ADR-0001، يجوز لكل assembly الاعتماد على Foundation؛ اعتُمد من خالد 2026-11-26.
 - حد المراجع الداخلية المباشرة (غير Foundation وContracts): **4** للوحدات المنطقية، **6** لـRuns وPresentation وUI وInfrastructure، **10** لـGameplay.Unity لأنه طبقة الربط لكل الميزات، وComposition وEditor مستثنيان.
 - الوحدات المنطقية (1–12) تفعّل `noEngineReferences`.
