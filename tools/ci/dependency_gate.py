@@ -31,9 +31,15 @@ def unique_object(pairs):
     return result
 
 
+def reject_constant(value):
+    raise GateError(f"invalid JSON constant {value!r}")
+
+
 def read_object(path):
+    require(not path.is_symlink(), path, "JSON file symlink", path)
     try:
-        value = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_object)
+        value = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_object,
+                           parse_constant=reject_constant)
     except (OSError, ValueError) as exc:
         raise GateError(f"{path}: {exc}") from exc
     require(isinstance(value, dict), path, "expected JSON object", value)
@@ -76,7 +82,7 @@ def check_registries(manifest, policy):
 
 
 def git_commit(request, location):
-    remote, _, commit = request.rpartition("#")
+    remote, _, commit = request.partition("#")
     require(bool(remote) and COMMIT.fullmatch(commit), location, "Git request needs a full commit SHA", request)
     try:
         url = urlsplit(remote)
@@ -106,7 +112,7 @@ def check_direct(requests, packages):
 def check_embedded(root, policy):
     embedded = set()
     for path in sorted((root / "Packages").glob("*/package.json")):
-        require(not path.is_symlink() and not path.parent.is_symlink(), path, "embedded package symlink", path)
+        require(not path.parent.is_symlink(), path, "embedded package directory symlink", path.parent)
         package = read_object(path)
         name = path.parent.name
         version = package.get("version")
@@ -197,6 +203,7 @@ def check(root):
     check_direct(requests, policy["packages"])
     embedded = check_embedded(root, policy)
     lock = read_object(root / LOCK)
+    require(lock.keys() == {"dependencies"}, LOCK, "lock fields", sorted(lock))
     records = lock.get("dependencies")
     require(isinstance(records, dict), LOCK, "dependencies", records)
     check_records(records, policy, scoped, embedded)

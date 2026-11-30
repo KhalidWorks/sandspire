@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 from dependency_gate import GateError, LOCK, MANIFEST, check
 
@@ -114,8 +115,9 @@ class DependencyGateTests(unittest.TestCase):
         sha = "a" * 40
         pin = f"{remote}#{sha}"
         self.policy["packages"][TOOL] = ["git", "1.0.0", pin]
-        for request in (remote, f"{remote}#main", f"{remote}#{sha[:12]}"):
+        for request in (remote, f"{remote}#main", f"{remote}#{sha[:12]}", f"git+{remote}#main#{sha}"):
             with self.subTest(request=request):
+                self.policy["packages"][TOOL][2] = request
                 self.requests[TOOL] = request
                 self.reject(r"manifest.json: com.example.tool: Git request needs a full commit SHA")
         self.requests[TOOL] = f"https://[malformed/tool.git#{sha}"
@@ -144,6 +146,24 @@ class DependencyGateTests(unittest.TestCase):
         self.write(LOCK, {"dependencies": []})
         with self.assertRaisesRegex(GateError, r"packages-lock.json: dependencies"):
             check(self.root)
+
+    def test_rejects_unknown_lock_fields_and_invalid_json_constants(self):
+        self.prepare()
+        self.write(LOCK, {"dependencies": self.records, "extra": {}})
+        with self.assertRaisesRegex(GateError, r"packages-lock.json: lock fields"):
+            check(self.root)
+        (self.root / LOCK).write_text('{"dependencies": NaN}', encoding="utf-8")
+        with self.assertRaisesRegex(GateError, r"packages-lock.json: invalid JSON constant 'NaN'"):
+            check(self.root)
+
+    def test_rejects_symlinked_manifest_and_lock(self):
+        self.prepare()
+        for name in (MANIFEST, LOCK):
+            with self.subTest(file=name):
+                path = self.root / name
+                with patch.object(Path, "is_symlink", lambda candidate: candidate == path):
+                    with self.assertRaisesRegex(GateError, rf"{path.name}: JSON file symlink"):
+                        check(self.root)
 
     def test_rejects_inconsistent_resolutions_and_depths(self):
         for name, field, value in ((CAMERA, "version", "3.1.8"), (CAMERA, "depth", 1),
