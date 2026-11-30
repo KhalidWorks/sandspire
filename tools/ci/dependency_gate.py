@@ -9,6 +9,7 @@ from urllib.parse import urlsplit
 ROOT = Path(__file__).resolve().parents[2]
 MANIFEST = "Packages/manifest.json"
 LOCK = "Packages/packages-lock.json"
+UNITY_REGISTRY = "https://packages.unity.com"
 VERSION = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?")
 COMMIT = re.compile(r"[0-9a-fA-F]{40}")
 
@@ -64,7 +65,8 @@ def matching_registry(name, registries, default):
 
 def check_registries(manifest, policy):
     default = policy["defaultRegistry"]
-    require(manifest.get("registry", default) == default, MANIFEST, "registry", manifest.get("registry"))
+    actual = manifest.get("registry", UNITY_REGISTRY)
+    require(actual == default, MANIFEST, f"registry (expected {default})", actual)
     scoped = manifest.get("scopedRegistries", [])
     require(isinstance(scoped, list), MANIFEST, "scopedRegistries", scoped)
     for registry in scoped:
@@ -83,6 +85,8 @@ def git_commit(request, location):
     scheme = url.scheme.removeprefix("git+")
     require(scheme in {"https", "http", "ssh", "git"} and bool(url.hostname),
             location, "Git remote", remote)
+    if scheme in {"https", "http"}:
+        require(url.scheme.startswith("git+") or url.path.endswith(".git"), location, "Git remote", remote)
     return commit
 
 
@@ -102,6 +106,7 @@ def check_direct(requests, packages):
 def check_embedded(root, policy):
     embedded = set()
     for path in sorted((root / "Packages").glob("*/package.json")):
+        require(not path.is_symlink() and not path.parent.is_symlink(), path, "embedded package symlink", path)
         package = read_object(path)
         name = path.parent.name
         version = package.get("version")
@@ -109,7 +114,6 @@ def check_embedded(root, policy):
         require(package.get("name") == name, path, f"embedded name (expected {name})", package.get("name"))
         require(approved is not None, path, f"unapproved embedded package {name}", version)
         require(approved[:2] == ["embedded", version], path, f"embedded source/version for {name}", version)
-        require(path.resolve().parent.parent == root / "Packages", path, "embedded package path", path.resolve())
         edges = dependency_map(package.get("dependencies", {}), path)
         check_edges(edges, policy["dependencies"].get(name, {}), path)
         embedded.add(name)
@@ -183,6 +187,8 @@ def check_depths(records, roots):
 
 def check(root):
     root = root.resolve()
+    packages_directory = root / "Packages"
+    require(not packages_directory.is_symlink(), packages_directory, "package directory symlink", packages_directory)
     policy = read_object(root / "dependency-allowlist.json")
     manifest = read_object(root / MANIFEST)
     require(manifest.get("enableLockFile", True) is True, MANIFEST, "enableLockFile", manifest.get("enableLockFile"))

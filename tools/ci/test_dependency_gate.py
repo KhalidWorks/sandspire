@@ -89,6 +89,17 @@ class DependencyGateTests(unittest.TestCase):
         del self.manifest["scopedRegistries"]
         self.reject(r"com.example.tool: configured registry")
 
+    def test_omitted_registry_uses_unitys_default(self):
+        alternate = SCOPED["url"]
+        self.policy["defaultRegistry"] = alternate
+        self.requests[TOOL] = "1.0.0"
+        self.policy["packages"][TOOL] = ["registry", "1.0.0", "1.0.0"]
+        self.records[TOOL] = record("1.0.0", 0, "registry", url=alternate)
+        self.reject(r"manifest.json: registry .*rejected 'https://packages.unity.com'")
+        self.manifest["registry"] = alternate
+        self.prepare()
+        self.assertEqual(check(self.root), 3)
+
     def test_rejects_local_and_archive_sources(self):
         for request in ("file:../outside", "file:tool.tgz", "https://example.com/tool.tar.gz"):
             with self.subTest(request=request):
@@ -109,6 +120,11 @@ class DependencyGateTests(unittest.TestCase):
                 self.reject(r"manifest.json: com.example.tool: Git request needs a full commit SHA")
         self.requests[TOOL] = f"https://[malformed/tool.git#{sha}"
         self.reject(r"com.example.tool: invalid Git remote")
+        archive = f"https://example.com/tool.tgz#{sha}"
+        self.policy["packages"][TOOL][2] = archive
+        self.requests[TOOL] = archive
+        self.reject(r"com.example.tool: Git remote")
+        self.policy["packages"][TOOL][2] = pin
         self.requests[TOOL] = pin
         self.records[TOOL] = record(pin, 0, "git", hash="b" * 40)
         self.reject(r"com.example.tool: Git lock hash")
