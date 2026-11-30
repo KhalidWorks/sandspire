@@ -110,6 +110,7 @@ in that order of containment; references and subscriptions cannot outlive their 
 | Projectile state | Combat / projectile system | Enemies, Bosses, Skills, Rooms, Presentation | Enemies and other producers request spawns through Contracts; Combat advances and resolves impact |
 | Entity spawn sequence | Runs / SimulationHost per-attempt allocator state | Movement, Combat, Enemies, Bosses, Skills, Rooms | Runs implements `IEntityIdAllocator` in Contracts; Composition wires it to spawners, which request IDs in deterministic order; reset at attempt start |
 | Simulation event bus partitions and event sequence | Contracts / TypedEventBus owns both partitions; Runs / SimulationHost manages their simulation lifecycle | All publishers and subscribers | Composition supplies the one app-lifetime bus to Runs and out-of-run systems; publishers enqueue through Contracts; bus assigns sequence and flushes in order |
+| Training target state, colliders and hit registry (temporary, room attempt) | Gameplay.Unity / training step participant | Presentation via copied snapshots | Direct hit and kill resolution and charge restoration; reset via `ITrainingResetParticipant.ResetTraining(RoomAttemptId)` before the first step; PR-013AE, PR-023C and PR-023D |
 | Hit registry, damage and combo resolution | Combat / CombatResolver | Skills, Runs, Presentation, UI | ApplyHit or hazard request; registered modifiers via contract |
 | Player skill levels and all skill runtime state, including timed buffs and skill-created area effects | Skills / SkillSystem | Combat, Runs, UI | Run selection; Combat calls `ISkillRuntime.Tick(step)` through Contracts at the start of combat |
 | Room plan, objective and completion | Rooms / RoomManager | Runs, Presentation, UI | Run starts room; direct combat outcome/objective calls |
@@ -217,11 +218,21 @@ event and 30 sim event types; listeners cannot synchronously republish. A listen
 requests later work through an explicit command, never mutates combat during dispatch.
 Within a step flush in enqueue order; each event's consumers run in the table order,
 omitting absent consumers. Save completion is an infrastructure notification outside
-simulation; it cannot change a completed simulation step. Publishers enqueue out-of-step events on the main thread; Infrastructure marshals async completions to the main thread (details PR-013). At the start of every Tick, SimulationHost drains all queued out-of-step events on the main thread after their operations complete, including RewardGranted, SaveCompleted and shop/menu events. This runs with no active run, during pause and during the durable-save wait; dispatch never interrupts a step. The combat partition carries DashStarted, HitResolved, EnemyKilled, PlayerDamaged and PlayerDied. The room partition carries RoomCleared, RunEnded, RewardGranted and SaveCompleted, including out-of-step events. Payload fields are values copied at publish time, not references to mutable or pooled entities.
+simulation; it cannot change a completed simulation step. Publishers enqueue out-of-step events on
+the main thread; Infrastructure marshals async completions to the main thread (details PR-013). At
+the start of every Tick, SimulationHost drains all queued out-of-step events on the main thread
+after their operations complete, including RewardGranted, SaveCompleted and shop/menu events. This
+runs with no active run, during pause and during the durable-save wait; dispatch never interrupts a
+step. The combat partition carries DashStarted, HitResolved, EnemyKilled, training hit and kill
+notifications, PlayerDamaged and PlayerDied. The room partition carries RoomCleared, RunEnded,
+RewardGranted and SaveCompleted, including out-of-step events. Payload fields are values copied at
+publish time, not references to mutable or pooled entities.
 
 | Event | Single publisher | Consumers in order | Payload fields | Raised when |
 | --- | --- | --- | --- | --- |
 | DashStarted | Movement / DashModel | Presentation, UI, Infrastructure / LocalAnalyticsService | event_id, dash_id, player entity_id | Accepted dash starts and charge decision commits |
+| TrainingHitConfirmed | Gameplay.Unity / training step participant | Presentation | event_id, room_attempt_id, dash_id, target entity_id, applied damage | Once per target and dash after confirmed hit and its consequences, including a killing hit |
+| TrainingTargetKilled | Gameplay.Unity / training step participant | Presentation | event_id, room_attempt_id, dash_id, target entity_id | Once when death and its consequences commit, after the confirmed hit notification is enqueued |
 | HitResolved | Combat / CombatResolver | Presentation, UI, Infrastructure / LocalAnalyticsService | event_id, dash_id if present, target entity_id, applied damage | A valid hit has been applied |
 | EnemyKilled | Combat / CombatResolver | Presentation, UI, Infrastructure / LocalAnalyticsService | event_id, dash_id if present, enemy entity_id, enemy content_id | Death and kill consequences commit, including E, M and B content IDs (enemies, mini-bosses and bosses) |
 | PlayerDamaged | Combat / CombatResolver | Presentation, UI, Infrastructure / LocalAnalyticsService | event_id, player entity_id, source type (always set), source content_id if present, source entity_id if present, applied damage, remaining health | Damage is applied after defenses |
@@ -230,6 +241,13 @@ simulation; it cannot change a completed simulation step. Publishers enqueue out
 | RewardGranted | Economy / RewardLedger | Presentation, UI, Infrastructure / LocalAnalyticsService | operation_id, transaction_id, reward_key, reward and amount | A new entitlement is committed once; retry emits no new grant |
 | RunEnded | Runs / RunManager | Presentation, UI, Infrastructure / LocalAnalyticsService | event_id for in-step ending or operation_id for out-of-step ending, run_id, outcome | Run completes, fails, or withdrawal is confirmed |
 | SaveCompleted | Infrastructure / SaveRepository | UI, Infrastructure / LocalAnalyticsService | save_request_id | Durable save succeeds |
+
+The temporary training participant publishes copied target snapshots and notifications after direct resolution;
+CombatResolver replaces it in P1. Composition registers movement then training for steps, and movement,
+aim-slowing policy then training for reset (PR-023C). Each reset restores targets, colliders and hit registry
+under the new attempt ID. Presentation listens to DashStarted and TrainingHitConfirmed and calls
+`IHapticsService`; a killing hit follows the same hit notification path for one pulse, not a second kill pulse.
+Pulse durations and implementation are in PR-024D; PR-027E resolves the GDD §§4.8/12.8 conflict with Khalid.
 
 Room, run and economy transitions that affect gameplay are direct orchestration calls;
 notifications are not the mechanism for objective progress, charge restoration or
