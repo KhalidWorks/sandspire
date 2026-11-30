@@ -27,11 +27,11 @@
 | Input System (EnhancedTouch) | Allowed Now | 1.20.1 | Gameplay.Unity فقط | خلف `IInputSource` و`TouchInputAdapter`؛ Movement وCombat لا يرون Touch API |
 | Cinemachine 3 | Allowed Now | 3.1.8 | Presentation فقط | خلف `CameraRigAdapter` |
 | UI Toolkit + Advanced Text Generator | Allowed Now (TASK-0005) | مدمج | UI | العربي عبر ATG (HarfBuzz/ICU)، dynamic font assets فقط؛ الشاشات عبر `UIFlowController` وViewModels؛ الشاشة لا تمنح ذهبًا |
-| Unity Localization | Allowed Now (TASK-0005) | com.unity.localization، يُقفل الإصدار المتوافق مع 6.6 | UI، Editor | النصوص في String Tables بمفاتيح ثابتة (`ui.run.start`)؛ لا نصوص نهائية في C#؛ JSON المحتوى يحمل `localization_key` فقط؛ العربية افتراضية |
+| Unity Localization | Allowed Now (TASK-0005) | com.unity.localization 1.5.14؛ القفل وفق ADR-localization-dependencies | UI، Editor | النصوص في String Tables بمفاتيح ثابتة (`ui.run.start`)؛ لا نصوص نهائية في C#؛ JSON المحتوى يحمل `localization_key` فقط؛ العربية افتراضية |
 | glTFast | Allowed Now (استيراد فقط) | 6.21.0 | Editor / الاستيراد | لا تحميل GLB وقت اللعب؛ Core لا يعتمد عليه؛ يُتحقق أن كود اللعبة لا يستدعيه في Runtime |
 | Newtonsoft.Json | Allowed Now (TASK-0003) | com.unity.nuget.newtonsoft-json من Unity Registry، يُقفل الإصدار | Content، Infrastructure، Editor | خلف `IContentLoader` و`ISaveRepository`؛ DTOs عند الحدود ثم نماذج نطاق؛ ممنوع داخل محاكاة 120Hz وممنوع في Core |
 | Unity Awaitable | Allowed Now | مدمج | Gameplay.Unity، Presentation، UI، Infrastructure | لا async في المحاكاة؛ العقود تستخدم Task/ValueTask؛ لا `async void`؛ التحميل قابل للإلغاء |
-| Addressables | Approved for P3 | com.unity.addressables، يُقفل عند P3 | Infrastructure، Editor | خلف `IAssetLoadingService` |
+| Addressables | تبعية Localization مقفلة في P0؛ الاستخدام المباشر في P3 | 2.11.2 وفق ADR-localization-dependencies | Infrastructure، Editor للاستخدام المباشر في P3 | خلف `IAssetLoadingService`؛ لا إدراج مباشر في manifest أو استخدام API مباشر في P0 |
 | SQLite | Approved for P3 بشرط ADR مستقل | المزوّد يُختار في ADR بعد اختبار Android ARM64 وiOS IL2CPP | Infrastructure فقط | خلف `ISaveRepository` |
 | Unity LevelPlay (وسيط الإعلانات) | Approved for P7 | الإصدار يُقفل في P7 | Infrastructure فقط | خلف `IAdService`؛ مكافأة بعد تأكيد الاكتمال بمعرّف في RewardLedger؛ ضوابط GDD 13.1 |
 | Unity External Dependency Manager (EDM) | Approved for P7 | حزمة Unity الرسمية (بديل EDM4U من Google المتوقف منذ 26 أكتوبر 2026) | Editor/Build | لا يُثبت EDM4U معه إلا بعد فحص توافق الوسيط |
@@ -108,6 +108,19 @@
 - `UnityEngine.AddressableAssets` في Infrastructure وEditor فقط
 - محظور تمامًا الآن: `DG.Tweening`، `Cysharp.Threading.Tasks`، `UnityEngine.Purchasing` و`Firebase.*` و`Unity.Services.LevelPlay` قبل P7
 
+استثناء P0 المعتمد في `ADR/ADR-localization-dependencies.md` يسمح فقط بحافة الحزم المقفلة
+`com.unity.localization` → `com.unity.addressables`، ومرجع `Unity.ResourceManager` الخارجي من
+`Sandspire.UI` و`Sandspire.Editor` فقط عند استدعاءات Localization التي ترجع `AsyncOperationHandle`.
+يمنع البوابة الإدراج المباشر لـAddressables في P0 والحواف الأخرى والمستهلكين غير المصرح لهم.
+الاستخدام المباشر ومرجع API المباشر يبقيان في P3 وفق عقد Infrastructure وEditor أعلاه.
+
+PR-006F ينفذ الاستثناء واختبارات السماح والمنع في DependencyGate و`FoundationLayout.cs`.
+توضع حواف الاختبارات الداخلية المباشرة وحصص أسطرها، بما فيها المكتشفة أثناء التنفيذ، في
+`TestAssemblyReferenceAllowlist.cs`؛ المراجع الخارجية تبقى في `FoundationLayout.cs`.
+PR-025D يملك إدخال الحزم والقفل الدقيق وتفعيل المراجع وإثبات ترجمة استدعاءات UI وEditor.
+يقارن PR-025D حل Unity الفعلي حرفيًا بالقائمة الكاملة المعتمدة في ADR، بما فيها الإصدارات والمصادر
+وجميع الحواف ومراجع assemblies ومصادرها؛ عند أي اختلاف يوقف الإدخال ويبلغ `NEEDS_LIBRARY: yes`.
+
 **شرط قبول TASK-0001:** DependencyGate يكتشف ويرفض حزمة تجريبية غير معتمدة دخلت من UPM ومن DLL ومن Native Plugin (اختبار السماح والمنع معًا).
 
 ## 8. متى تدخل كل مكتبة
@@ -118,8 +131,8 @@
 | TASK-0001B | URP + Shader Graph، وتعطيل الوحدات غير المطلوبة |
 | TASK-0002 / 0004 | لا مكتبات جديدة |
 | TASK-0003 | Newtonsoft.Json وjsonschema |
-| TASK-0005 (0.3) | UI Toolkit + Localization + ATG |
+| TASK-0005 (0.3) | UI Toolkit + Localization 1.5.14 + ATG؛ تبعية Addressables 2.11.2 المقفلة فقط وفق ADR |
 | P1 | Code Coverage، Memory Profiler، Blender في الخط |
-| P3 | Addressables؛ SQLite بـADR مستقل |
+| P3 | إدراج Addressables المباشر واستخدام API في Infrastructure وEditor؛ SQLite بـADR مستقل |
 | P7 | LevelPlay، EDM، Unity IAP، Firebase Analytics وCrashlytics |
 | بعد الإطلاق | السحابة ولوحات الترتيب بـADR وموافقة خالد |
