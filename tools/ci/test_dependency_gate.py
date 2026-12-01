@@ -21,6 +21,8 @@ class DependencyGateTests(unittest.TestCase):
         self.policy = {
             "defaultRegistry": REGISTRY,
             "scopedRegistries": [],
+            "plugins": {},
+            "pluginLicenseApprovals": {},
             "builtinModules": {"version": "1.0.0", "direct": [], "transitive": []},
             "packages": {
                 CAMERA: {"source": "builtin", "version": "6.6.0", "request": "3.1.8"},
