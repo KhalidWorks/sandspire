@@ -1,0 +1,565 @@
+name: Unity EditMode
+run-name: >-
+  unity-editmode/${{ inputs.attempt_id }} purpose=${{ inputs.purpose }} not_after=${{ inputs.not_after }}
+  candidate_sha=${{ inputs.candidate_sha }} base_sha=${{ inputs.base_sha }}
+on:
+  workflow_dispatch:
+    inputs:
+      purpose:
+        type: choice
+        options: [test, recovery]
+        required: true
+      attempt_id:
+        type: string
+        required: true
+      not_after:
+        type: string
+        required: true
+      candidate_sha:
+        type: string
+      base_sha:
+        type: string
+permissions:
+  contents: read
+jobs:
+  editmode:
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' &&
+      github.repository == 'KhalidWorks/sandspire' && github.run_attempt == 1 &&
+      github.actor_id == vars.UNITY_REMOTE_CONTROLLER_ID &&
+      vars.UNITY_REMOTE_ACTIVATION_AUDITED == 'direct-client-v1'
+    runs-on: windows-2022
+    environment: 'Unity ID'
+    timeout-minutes: 30
+    concurrency:
+      group: sandspire-unity-editmode-seat
+      cancel-in-progress: false
+    env:
+      ATTEMPT: ${{ inputs.attempt_id }}
+      PURPOSE: ${{ inputs.purpose }}
+      DEADLINE: ${{ inputs.not_after }}
+      CANDIDATE: ${{ inputs.candidate_sha }}
+      BASE: ${{ inputs.base_sha }}
+      RETURN_AUTHORITY: ${{ vars.UNITY_REMOTE_RETURN_AUTHORITY }}
+    steps:
+      - name: Validate dispatch
+        run: |
+          if ($env:RUNNER_DEBUG -eq '1') { throw 'Disable Actions debug logging' }
+          if ($env:ATTEMPT -cnotmatch '\A[A-Za-z0-9][A-Za-z0-9_-]{0,79}\z') { throw 'Invalid attempt' }
+          if ($env:PURPOSE -ceq 'test') {
+            if ($env:CANDIDATE -cnotmatch '\A[0-9a-f]{40}\z' -or $env:BASE -cnotmatch '\A[0-9a-f]{40}\z') {
+              throw 'Invalid test inputs'
+            }
+            if ($env:BASE -cne $env:GITHUB_SHA) { throw 'Dispatch base differs from protected main' }
+          } elseif ($env:PURPOSE -cne 'recovery' -or $env:CANDIDATE -or $env:BASE) {
+            throw 'Invalid recovery inputs'
+          }
+          if ($env:DEADLINE -cnotmatch '\A[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z\z') {
+            throw 'Invalid deadline'
+          }
+          if ([DateTimeOffset]::UtcNow.AddMinutes(30) -ge [DateTimeOffset]::Parse($env:DEADLINE)) {
+            throw 'Dispatch expired before setup'
+          }
+          Add-Content $env:GITHUB_ENV "EDITOR_DEADLINE=$([DateTimeOffset]::UtcNow.AddMinutes(24).ToUnixTimeSeconds())"
+      - name: Qualify pinned PowerShell
+        id: qualify-shell
+        # GitHub writes scripts for custom shells without a .ps1 extension.
+        shell: >-
+          C:\PROGRA~1\PowerShell\7\pwsh.exe -NoLogo -NoProfile -NonInteractive
+          -Command "& ([scriptblock]::Create([IO.File]::ReadAllText('{0}')))"
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $fs = New-Object -ComObject Scripting.FileSystemObject
+          $programs = $fs.GetFolder($env:ProgramFiles)
+          $expected = $fs.GetFolder((Join-Path $programs.Path 'PowerShell/7'))
+          $expectedExe = $fs.GetFile((Join-Path $expected.Path 'pwsh.exe'))
+          if ($programs.ShortPath -ine 'C:\PROGRA~1' -or
+              $fs.GetFolder($PSHOME).ShortPath -ine $expected.ShortPath -or
+              $fs.GetFile([Environment]::ProcessPath).ShortPath -ine $expectedExe.ShortPath) {
+            throw 'Pinned PowerShell path differs from the expected runner installation'
+          }
+      - name: Install pinned standalone Unity Editor
+        env:
+          EXPECTED_INSTALLER: ${{ vars.UNITY_REMOTE_EDITOR_INSTALLER_SHA256 }}
+          EXPECTED_CLIENT: ${{ vars.UNITY_REMOTE_LICENSE_CLIENT_SHA256 }}
+        run: |
+          if ($env:EXPECTED_INSTALLER -notmatch '\A[0-9a-f]{64}\z' -or
+              $env:EXPECTED_CLIENT -notmatch '\A[0-9a-f]{64}\z' -or
+              $env:RETURN_AUTHORITY -cnotmatch '\Ahttps://[a-z0-9.-]+(/[a-zA-Z0-9_-]+)*\z') {
+            throw 'Missing approved installer, client or licensing authority'
+          }
+          $install = Join-Path $env:ProgramFiles 'SandspireUnity'
+          $installer = Join-Path $env:RUNNER_TEMP 'UnitySetup64.exe'
+          $download = 'https://download.unity3d.com/download_unity/40e81493c67d'
+          $url = "$download/Windows64EditorInstaller/UnitySetup64-6000.6.10f1.exe"
+          if (Test-Path -LiteralPath $install) { throw 'Unity install path already exists' }
+          Invoke-WebRequest $url -OutFile $installer -MaximumRedirection 0
+          if ((Get-FileHash -LiteralPath $installer).Hash -ne $env:EXPECTED_INSTALLER) {
+            throw 'Unity installer digest mismatch'
+          }
+          $setup = Start-Process $installer -ArgumentList "/S /D=$install" -Wait -PassThru
+          if ($setup.ExitCode -ne 0) { throw 'Standalone Unity installation failed' }
+          $editor = Join-Path $install 'Editor/Unity.exe'
+          $client = Join-Path $install 'Editor/Data/Resources/Licensing/Client/Unity.Licensing.Client.exe'
+          if (!(Test-Path -LiteralPath $editor -PathType Leaf) -or
+              (Get-FileHash -LiteralPath $client).Hash -ne $env:EXPECTED_CLIENT) {
+            throw 'Unity installation failed provenance checks'
+          }
+          Add-Content $env:GITHUB_ENV "UNITY_EDITOR_PATH=$editor"
+          Add-Content $env:GITHUB_ENV "UNITY_LICENSING_CLIENT_PATH=$client"
+          Add-Content $env:GITHUB_ENV "LICENSE_CLIENT_SHA256=$env:EXPECTED_CLIENT"
+      - name: Activate Personal license
+        env:
+          UNITY_USERNAME: ${{ secrets.UNITY_USERNAME }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          $deadline = [DateTimeOffset]::Parse($env:DEADLINE)
+          if ([DateTimeOffset]::UtcNow.AddMinutes(30) -ge $deadline) { throw 'Activation deadline expired' }
+          if (!$env:UNITY_USERNAME -or !$env:UNITY_PASSWORD) { throw 'Missing Unity credentials' }
+          $scratch = New-Item -ItemType Directory -Path "$env:RUNNER_TEMP/unity-license-scratch"
+          Add-Content $env:GITHUB_ENV "LICENSE_SCRATCH=$($scratch.FullName)"
+          Add-Content $env:GITHUB_ENV 'LICENSE_RETURN_REQUIRED=true'
+          Set-Location -LiteralPath $scratch.FullName
+          $env:TEMP = $env:TMP = $scratch.FullName
+          $PSNativeCommandArgumentPassing = 'Standard'
+          $activateArgs = @('--activate-ulf','--username',$env:UNITY_USERNAME,
+            '--password',$env:UNITY_PASSWORD,'--include-personal')
+          & $env:UNITY_LICENSING_CLIENT_PATH @activateArgs *> $null
+          if ($LASTEXITCODE) { throw 'Unity Personal activation failed' }
+      - name: Verify activation cleanup boundary
+        run: |
+          Get-Process Unity.Licensing.Client -ErrorAction SilentlyContinue | ForEach-Object {
+            Stop-Process -InputObject $_ -Force
+            if (!$_.WaitForExit(5000)) { throw 'Licensing client still running after activation' }
+          }
+          $common = Join-Path $env:ProgramData 'Unity'
+          $grant = Join-Path $common 'Unity_lic.ulf'
+          $roots = @($common, $env:LICENSE_SCRATCH)
+          $localLow = Join-Path $env:USERPROFILE 'AppData/LocalLow'
+          foreach ($parent in @($env:ProgramData, $env:LOCALAPPDATA, $env:APPDATA, $env:USERPROFILE, $localLow)) {
+            if (!(Test-Path -LiteralPath $parent)) { continue }
+            $roots += Get-ChildItem -LiteralPath $parent -Force | Where-Object Name -Like 'Unity*' |
+              ForEach-Object FullName
+          }
+          foreach ($key in @('HKCU:/Software/Unity Technologies', 'HKCU:/Software/UnityHub')) {
+            if (Test-Path -LiteralPath $key) { Remove-Item -LiteralPath $key -Recurse -Force }
+            if (Test-Path -LiteralPath $key) { throw 'Activation registry state remains' }
+          }
+          foreach ($root in ($roots | Sort-Object -Unique)) {
+            if (!(Test-Path -LiteralPath $root)) { continue }
+            $items = @(Get-Item -LiteralPath $root -Force)
+            $items += Get-ChildItem -LiteralPath $root -Recurse -Force
+            if ($items | Where-Object { $_.Attributes -band [IO.FileAttributes]::ReparsePoint }) {
+              throw 'Unexpected redirect in activation storage'
+            }
+            if ($root -eq $common) {
+              Get-ChildItem -LiteralPath $common -Force | Where-Object FullName -NE $grant |
+                Remove-Item -Recurse -Force
+              $remaining = @(Get-ChildItem -LiteralPath $common -Force)
+              if ($remaining.Count -ne 1 -or $remaining[0].FullName -ne $grant -or
+                  $remaining[0].PSIsContainer -or $remaining[0].LinkType -or !$remaining[0].Length -or
+                  (Get-Item -LiteralPath $grant -Stream * | Where-Object Stream -NE ':$DATA')) {
+                throw 'Expected only the machine-bound Unity license grant'
+              }
+            } else {
+              Remove-Item -LiteralPath $root -Recurse -Force
+              if (Test-Path -LiteralPath $root) { throw 'Activation login material remains' }
+            }
+          }
+      - name: Allocate fresh test workspace
+        if: inputs.purpose == 'test'
+        run: |
+          $name = "unity-$([Guid]::NewGuid().ToString('N').Substring(0,12))"
+          $root = Join-Path $env:SystemDrive $name
+          New-Item -ItemType Directory -Path $root | Out-Null
+          New-Item -ItemType Directory -Path "$root/outputs","$root/project" | Out-Null
+          @'
+          function Stop-Candidate($Sid) {
+            for ($sweep = 0; $sweep -lt 4; $sweep++) {
+              $found = $false
+              foreach ($process in Get-CimInstance Win32_Process) {
+                $owner = Invoke-CimMethod -InputObject $process -MethodName GetOwnerSid -ErrorAction SilentlyContinue
+                if ($owner.Sid -ne $Sid) { continue }
+                $candidate = Get-Process -Id $process.ProcessId -ErrorAction SilentlyContinue
+                if (!$candidate) { continue }
+                $found = $true
+                try {
+                  Stop-Process -InputObject $candidate -Force -ErrorAction Stop
+                } catch {
+                  if (!$candidate.HasExited) { throw }
+                }
+                if (!$candidate.WaitForExit(5000)) { throw 'Candidate process did not exit' }
+              }
+              if (!$found) { return }
+            }
+            throw 'Unable to verify candidate process cleanup'
+          }
+          '@ | Set-Content -LiteralPath (Join-Path $env:RUNNER_TEMP 'stop-candidate.ps1')
+          Add-Content $env:GITHUB_ENV "ISOLATION=$root"
+      - name: Checkout trusted package inputs
+        if: inputs.purpose == 'test'
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          path: trusted
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /Packages/manifest.json
+            /Packages/packages-lock.json
+            /ProjectSettings/ProjectVersion.txt
+      - name: Checkout exact candidate
+        if: inputs.purpose == 'test'
+        env:
+          GIT_CONFIG_COUNT: 1
+          GIT_CONFIG_KEY_0: lfs.url
+          GIT_CONFIG_VALUE_0: https://github.com/KhalidWorks/sandspire.git/info/lfs
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ inputs.candidate_sha }}
+          lfs: true
+          fetch-depth: 0
+          path: candidate
+          persist-credentials: false
+      - name: Verify candidate and LFS objects
+        if: inputs.purpose == 'test'
+        working-directory: candidate
+        run: |
+          if ((git rev-parse HEAD) -cne $env:CANDIDATE -or $LASTEXITCODE) { throw 'Wrong candidate checkout' }
+          git merge-base --is-ancestor $env:BASE $env:CANDIDATE
+          if ($LASTEXITCODE) { throw 'Base is not an ancestor' }
+          git lfs fsck --objects --pointers HEAD
+          if ($LASTEXITCODE) { throw 'LFS verification failed' }
+          if (git lfs ls-files | Select-String '^[0-9a-f]+ - ') { throw 'Unmaterialized LFS objects' }
+          if ($LASTEXITCODE) { throw 'Unable to inspect LFS checkout' }
+          $revision = Get-Content -LiteralPath 'ProjectSettings/ProjectVersion.txt'
+          if ('m_EditorVersionWithRevision: 6000.6.10f1 (40e81493c67d)' -cnotin $revision) {
+            throw 'Candidate Editor revision differs from the installed revision'
+          }
+          if (git ls-tree -r HEAD | Select-String '^120000 |^160000 ') { throw 'Unsupported checkout entry' }
+          if ($LASTEXITCODE) { throw 'Unable to inspect checkout entries' }
+      - name: Run isolated EditMode
+        if: inputs.purpose == 'test'
+        shell: >-
+          C:\PROGRA~1\PowerShell\7\pwsh.exe -NoLogo -NoProfile -NonInteractive
+          -Command "& ([scriptblock]::Create([IO.File]::ReadAllText('{0}')))"
+        run: |
+          $ErrorActionPreference = 'Stop'
+          function Grant-Directory($Path, $Account) {
+            & icacls $Path /grant:r "${Account}:(OI)(CI)M" /Q | Out-Null
+            if ($LASTEXITCODE) { throw 'Unable to restrict Unity workspace' }
+          }
+          . (Join-Path $env:RUNNER_TEMP 'stop-candidate.ps1')
+          function Invoke-CandidateProcess($Executable, $Directory, [string[]]$Arguments, [int]$Seconds) {
+            $start = [Diagnostics.ProcessStartInfo]::new($Executable)
+            $start.UseShellExecute = $false
+            $start.UserName = $name
+            $start.Domain = '.'
+            $start.Password = $password
+            $start.LoadUserProfile = $true
+            $start.RedirectStandardInput = $true
+            $start.RedirectStandardOutput = $true
+            $start.RedirectStandardError = $true
+            $start.WorkingDirectory = $Directory
+            $start.Environment.Clear()
+            $systemVariables = @('SystemRoot','SystemDrive','ProgramFiles','ProgramData','ALLUSERSPROFILE','ComSpec')
+            foreach ($key in $systemVariables) {
+              $start.Environment[$key] = [Environment]::GetEnvironmentVariable($key)
+            }
+            $start.Environment['PATH'] = ("$env:SystemRoot\System32;$env:SystemRoot")
+            $start.Environment['USERPROFILE'] = $profile
+            $start.Environment['APPDATA'] = $roaming
+            $start.Environment['LOCALAPPDATA'] = $local
+            $start.Environment['UPM_CACHE_ROOT'] = $packageCache
+            $start.Environment['TEMP'] = $temp
+            $start.Environment['TMP'] = $temp
+            foreach ($arg in $Arguments) {
+              $start.ArgumentList.Add($arg)
+            }
+            $child = [Diagnostics.Process]::Start($start)
+            try {
+              $child.StandardInput.Close()
+              $null = $child.StandardOutput.BaseStream.CopyToAsync([IO.Stream]::Null)
+              $null = $child.StandardError.BaseStream.CopyToAsync([IO.Stream]::Null)
+              if (!$child.WaitForExit($Seconds * 1000)) { throw 'Isolated process timed out' }
+              return $child.ExitCode
+            } finally { $child.Dispose() }
+          }
+          function Invoke-Editor($Directory, [string[]]$Arguments) {
+            $budget = [long]$env:EDITOR_DEADLINE - [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+            if ($budget -le 0) { throw 'No Editor time remains' }
+            $editorArgs = @('-batchmode','-nographics','-projectPath',$Directory) + $Arguments
+            if ((Invoke-CandidateProcess $env:UNITY_EDITOR_PATH $Directory $editorArgs $budget) -ne 0) {
+              throw 'Unity failed'
+            }
+          }
+          function Protect-Directory($Path, $Rights, $Mask) {
+            $directoryInfo = Get-Item -LiteralPath $Path -Force
+            if (!$directoryInfo.PSIsContainer -or ($directoryInfo.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+              throw 'Unexpected path at candidate ACL boundary'
+            }
+            & "$env:SystemRoot/System32/icacls.exe" $Path /deny "${identity}:(OI)(CI)$Rights" /Q | Out-Null
+            if ($LASTEXITCODE) { throw 'Unable to apply candidate deny ACL' }
+            $rules = (Get-Acl -LiteralPath $Path).GetAccessRules($true, $false, [Security.Principal.SecurityIdentifier])
+            if (!($rules | Where-Object {
+              $_.IdentityReference -eq $user.SID -and $_.AccessControlType -eq 'Deny' -and
+              $_.InheritanceFlags -eq [Security.AccessControl.InheritanceFlags]'ContainerInherit, ObjectInherit' -and
+              $_.PropagationFlags -eq 'None' -and
+              ($_.FileSystemRights -band $Mask) -eq $Mask
+            })) { throw 'Candidate deny ACL readback failed' }
+          }
+          $isolation = $env:ISOLATION
+          $name = Split-Path $isolation -Leaf
+          $password = ConvertTo-SecureString ([Guid]::NewGuid().ToString('N') + 'aA!7') -AsPlainText -Force
+          $user = New-LocalUser -Name $name -Password $password
+          $users = 'S-1-5-32-545'
+          if ($user.SID -notin (Get-LocalGroupMember -SID $users).SID) {
+            Add-LocalGroupMember -SID $users -Member $user
+          }
+          $identity = "*$($user.SID.Value)"
+          $project = Join-Path $isolation 'project'
+          $outputs = Join-Path $isolation 'outputs'
+          $results = Join-Path $outputs 'results.xml'
+          $log = Join-Path $outputs 'Editor.log'
+          $worker = (Get-Process Runner.Worker -ErrorAction Stop | Select-Object -First 1).Path
+          $runnerInstall = Split-Path (Split-Path $worker)
+          $gitRoot = Join-Path $env:ProgramFiles 'Git'
+          $workRoot = Split-Path $env:RUNNER_TEMP
+          foreach ($directory in @($workRoot, "$workRoot/_actions", $env:RUNNER_TEMP, $env:GITHUB_WORKSPACE,
+              "$env:GITHUB_WORKSPACE/trusted", "$env:GITHUB_WORKSPACE/candidate", $runnerInstall, $env:USERPROFILE)) {
+            Protect-Directory $directory 'F' ([Security.AccessControl.FileSystemRights]::FullControl)
+          }
+          $writeRights = 'Write, Delete, DeleteSubdirectoriesAndFiles, ChangePermissions, TakeOwnership'
+          $writeMask = [Security.AccessControl.FileSystemRights]$writeRights
+          foreach ($directory in @($gitRoot, $PSHOME, (Split-Path (Split-Path $env:UNITY_EDITOR_PATH)),
+              (Join-Path $env:ProgramData 'Unity'))) {
+            Protect-Directory $directory '(WD,AD,WEA,WA,DE,DC,WDAC,WO)' $writeMask
+          }
+          # Keep the runner's executable search inside OS-managed and verified roots.
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot;$PSHOME;$gitRoot\cmd"
+          Add-Content $env:GITHUB_ENV "PATH=$env:PATH"
+          $systemModules = "$env:SystemRoot/System32/WindowsPowerShell/v1.0/Modules"
+          $env:PSModulePath = "$PSHOME/Modules;$systemModules"
+          Add-Content $env:GITHUB_ENV "PSModulePath=$env:PSModulePath"
+          foreach ($variable in Get-ChildItem Env:PYTHON*) {
+            Add-Content $env:GITHUB_ENV "$($variable.Name)="
+            Remove-Item -LiteralPath "Env:$($variable.Name)"
+          }
+          $warmup = Join-Path $isolation 'warmup'
+          $packageCache = Join-Path $isolation 'upm'
+          $temp = Join-Path $isolation 'temp'
+          $profile = Join-Path $isolation 'profile'
+          $roaming = Join-Path $profile 'AppData/Roaming'
+          $local = Join-Path $profile 'AppData/Local'
+          New-Item -Type Directory -Path $packageCache,$temp,$roaming,$local,"$warmup/Assets" -Force | Out-Null
+          Copy-Item trusted/Packages,trusted/ProjectSettings $warmup -Recurse
+          $manifest = Get-Content (Join-Path $warmup 'Packages/manifest.json') -Raw | ConvertFrom-Json
+          $locked = Get-Content (Join-Path $warmup 'Packages/packages-lock.json') -Raw | ConvertFrom-Json
+          if ($manifest.scopedRegistries -or $manifest.registry -or !$locked.dependencies) {
+            throw 'Unexpected Unity registry configuration'
+          }
+          foreach ($package in $manifest.dependencies.PSObject.Properties) {
+            $entry = $locked.dependencies.($package.Name)
+            if (!$entry -or $package.Value -cnotmatch '\A[0-9]+\.[0-9]+\.[0-9]+(?:-[a-zA-Z0-9.-]+)?\z' -or
+                ($entry.source -cne 'builtin' -and $entry.version -cne $package.Value)) {
+              throw 'Manifest dependency differs from the protected-main lockfile'
+            }
+          }
+          foreach ($package in $locked.dependencies.PSObject.Properties.Value) {
+            if ($package.source -cne 'builtin' -and
+                ($package.source -cne 'registry' -or $package.url -cne 'https://packages.unity.com')) {
+              throw 'Unexpected Unity lockfile source'
+            }
+          }
+          foreach ($directory in @($warmup, $packageCache, $temp, $profile)) {
+            Grant-Directory $directory $identity
+          }
+          try {
+            Invoke-Editor $warmup @('-quit','-logFile',(Join-Path $temp 'Setup.log'))
+          } finally {
+            Stop-Candidate $user.SID.Value
+          }
+          Set-NetFirewallProfile -Profile Domain,Private,Public -Enabled True
+          $profiles = @(Get-NetFirewallProfile -PolicyStore ActiveStore)
+          if ($profiles.Count -ne 3 -or ($profiles | Where-Object { $_.Enabled -ne 'True' })) {
+            throw 'Windows Firewall is inactive in the effective policy'
+          }
+          $probeIP = [Net.Dns]::GetHostAddresses('github.com') | Where-Object AddressFamily -EQ InterNetwork |
+            Select-Object -First 1
+          if (!$probeIP) { throw 'No public firewall probe address' }
+          $probe = @'
+          $socket = [Net.Sockets.TcpClient]::new()
+          try {
+            $pending = $socket.ConnectAsync([Net.IPAddress]::Parse('PROBE_IP'), 443)
+            if (!$pending.Wait(5000)) { exit 74 }
+            exit 0
+          } catch {
+            $errorCause = $_.Exception.GetBaseException()
+            if ($errorCause -is [Net.Sockets.SocketException] -and $errorCause.NativeErrorCode -eq 10013) { exit 73 }
+            exit 74
+          } finally { $socket.Dispose() }
+          '@
+          $probe = $probe.Replace('PROBE_IP', $probeIP.IPAddressToString)
+          $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($probe))
+          $probeArgs = @('-NoLogo','-NoProfile','-NonInteractive','-EncodedCommand',$encoded)
+          $shell = Join-Path $PSHOME 'pwsh.exe'
+          if ((Invoke-CandidateProcess $shell $warmup $probeArgs 15) -ne 0) {
+            throw 'Firewall probe destination was unreachable before applying the block'
+          }
+          $localUser = "D:(A;;CC;;;$($user.SID.Value))"
+          New-NetFirewallRule -Name $name -DisplayName $name -Direction Outbound -Action Block `
+            -Profile Any -LocalUser $localUser | Out-Null
+          try {
+            $effectiveRule = Get-NetFirewallRule -Name $name -PolicyStore ActiveStore
+            if ($effectiveRule.Enabled -ne 'True' -or $effectiveRule.Action -ne 'Block' -or
+                $effectiveRule.Direction -ne 'Outbound' -or $effectiveRule.Profile -ne 'Any' -or
+                ($effectiveRule | Get-NetFirewallSecurityFilter).LocalUser -ne $localUser) {
+              throw 'Outbound block is absent from the active firewall policy'
+            }
+            if ((Invoke-CandidateProcess $shell $warmup $probeArgs 15) -ne 73) {
+              throw 'Candidate account did not demonstrate denied egress'
+            }
+            $control = [Net.Sockets.TcpClient]::new()
+            try {
+              if (!$control.ConnectAsync($probeIP, 443).Wait(5000)) { throw 'Firewall control probe timed out' }
+            } finally { $control.Dispose() }
+            $copyFlags = @('/E','/XJ','/XD','.git','/R:0','/W:0','/NFL','/NDL','/NJH','/NJS','/NP')
+            & "$env:SystemRoot/System32/robocopy.exe" "$env:GITHUB_WORKSPACE/candidate" $project @copyFlags |
+              Out-Null
+            if ($LASTEXITCODE -notin @(0,1)) { throw 'Candidate staging failed' }
+            Grant-Directory $project $identity
+            Grant-Directory $outputs $identity
+            & "$env:SystemRoot/System32/icacls.exe" $outputs /deny "${identity}:(DE)" /Q | Out-Null
+            if ($LASTEXITCODE) { throw 'Unable to protect the result directory' }
+            # Checkout's pinned post hook returns immediately when .git/config is absent.
+            foreach ($checkout in @('trusted', 'candidate')) {
+              $gitConfig = Join-Path $env:GITHUB_WORKSPACE "$checkout/.git/config"
+              Remove-Item -LiteralPath $gitConfig -Force
+              if (Test-Path -LiteralPath $gitConfig) { throw 'Checkout post-hook input remains' }
+            }
+            Set-Location -LiteralPath $env:RUNNER_TEMP
+            [Environment]::CurrentDirectory = $env:RUNNER_TEMP
+            Invoke-Editor $project @('-buildTarget','win64','-job-worker-count','2','-runTests',
+              '-testPlatform','EditMode','-testResults',$results,'-logFile',$log)
+          } finally {
+            Disable-LocalUser -Name $name
+            Stop-Candidate $user.SID.Value
+            Remove-NetFirewallRule -Name $name
+          }
+          for ($dir = [IO.DirectoryInfo]::new($outputs); $dir; $dir = $dir.Parent) {
+            if (!$dir.Exists -or ($dir.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+              throw 'Unsafe NUnit result directory'
+            }
+          }
+          $file = Get-Item -LiteralPath $results -Force
+          if ($file -isnot [IO.FileInfo] -or $file.LinkType -or
+              ($file.Attributes -band [IO.FileAttributes]::ReparsePoint) -or $file.Length -gt 32MB) {
+            throw 'Unsafe NUnit result file'
+          }
+          $xmlSettings = [Xml.XmlReaderSettings]::new()
+          $xmlSettings.DtdProcessing = [Xml.DtdProcessing]::Prohibit
+          $xmlSettings.XmlResolver = $null
+          $xmlSettings.MaxCharactersInDocument = 32MB
+          $stream = [IO.File]::Open($results, 'Open', 'Read', 'Read')
+          try {
+            $reader = [Xml.XmlReader]::Create($stream, $xmlSettings)
+            try {
+              $document = [Xml.XmlDocument]::new()
+              $document.XmlResolver = $null
+              $document.Load($reader)
+            } finally { $reader.Dispose() }
+          } finally { $stream.Dispose() }
+          $report = $document.DocumentElement
+          $counts = [ordered]@{}
+          foreach ($key in @('total','passed','failed','skipped','inconclusive','warnings')) {
+            $value = $report.GetAttribute($key)
+            if (!$report.HasAttribute($key) -and $key -in @('inconclusive','warnings')) { $value = '0' }
+            if ($value -cnotmatch '\A[0-9]{1,10}\z') { throw 'Invalid NUnit counters' }
+            $counts[$key] = [long]$value
+          }
+          $cases = $report.SelectNodes('.//test-case')
+          if ($report.get_Name() -cne 'test-run' -or $report.get_NamespaceURI() -or
+              $report.GetAttribute('result') -cne 'Passed' -or
+              !$counts.passed -or $counts.failed -or $counts.inconclusive -or $counts.warnings -or
+              $counts.total -ne ($counts.passed + $counts.skipped) -or $cases.Count -ne $counts.total -or
+              $report.SelectNodes(".//test-case[@result='Passed']").Count -ne $counts.passed -or
+              $report.SelectNodes(".//test-case[@result='Skipped']").Count -ne $counts.skipped) {
+            throw 'EditMode evidence requires consistent positive passing NUnit counts'
+          }
+          $evidence = [Xml.XmlDocument]::new()
+          $element = $evidence.CreateElement('test-run')
+          foreach ($key in $counts.Keys) { $element.SetAttribute($key, [string]$counts[$key]) }
+          $element.SetAttribute('candidate-sha', $env:CANDIDATE)
+          $element.SetAttribute('base-sha', $env:BASE)
+          $element.SetAttribute('controller-attempt-id', $env:ATTEMPT)
+          $element.SetAttribute('purpose', 'test')
+          $element.SetAttribute('result', 'Passed')
+          $null = $evidence.AppendChild($element)
+          $target = New-Item -ItemType Directory -Path "$env:RUNNER_TEMP/unity-$env:ATTEMPT"
+          $evidence.Save((Join-Path $target.FullName 'results.xml'))
+      - name: Return license and verify authority receipt
+        id: license-return
+        if: >-
+          always() && steps.qualify-shell.outcome == 'success' && env.LICENSE_RETURN_REQUIRED == 'true'
+        shell: >-
+          C:\PROGRA~1\PowerShell\7\pwsh.exe -NoLogo -NoProfile -NonInteractive
+          -Command "& ([scriptblock]::Create([IO.File]::ReadAllText('{0}')))"
+        working-directory: ${{ runner.temp }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $systemModules = "$env:SystemRoot/System32/WindowsPowerShell/v1.0/Modules"
+          $env:PSModulePath = "$PSHOME/Modules;$systemModules"
+          if ($env:ISOLATION) {
+            $name = Split-Path $env:ISOLATION -Leaf
+            $account = Get-LocalUser | Where-Object Name -CEQ $name
+            if ($account) {
+              Disable-LocalUser -SID $account.SID
+              . (Join-Path $env:RUNNER_TEMP 'stop-candidate.ps1')
+              Stop-Candidate $account.SID.Value
+            }
+          }
+          if ((Get-FileHash -LiteralPath $env:UNITY_LICENSING_CLIENT_PATH).Hash -ne $env:LICENSE_CLIENT_SHA256) {
+            throw 'Licensing client digest mismatch before return'
+          }
+          $start = [Diagnostics.ProcessStartInfo]::new($env:UNITY_LICENSING_CLIENT_PATH)
+          $start.UseShellExecute = $false
+          $start.WorkingDirectory = $env:RUNNER_TEMP
+          $start.Arguments = '--return-ulf'
+          $start.RedirectStandardOutput = $true
+          $start.RedirectStandardError = $true
+          $return = [Diagnostics.Process]::Start($start)
+          try {
+            $null = $return.StandardOutput.BaseStream.CopyToAsync([IO.Stream]::Null)
+            $null = $return.StandardError.BaseStream.CopyToAsync([IO.Stream]::Null)
+            if (!$return.WaitForExit(120000)) {
+              $return.Kill($true)
+              throw 'Unity license return timed out'
+            }
+            $returnCode = $return.ExitCode
+          } finally { $return.Dispose() }
+          Get-Process Unity.Licensing.Client -ErrorAction SilentlyContinue | ForEach-Object {
+            Stop-Process -InputObject $_ -Force
+            if (!$_.WaitForExit(5000)) { throw 'Licensing client still running after return' }
+          }
+          if ($returnCode) { throw 'Unity license return command failed' }
+          $uri = "$env:RETURN_AUTHORITY/$env:GITHUB_REPOSITORY/$env:GITHUB_RUN_ID/$env:GITHUB_RUN_ATTEMPT"
+          $receipt = Invoke-RestMethod $uri -MaximumRedirection 0 -TimeoutSec 30
+          $expected = if ($env:PURPOSE -ceq 'recovery') { 'recovered' } else { 'returned' }
+          if ($receipt -is [array] -or $receipt.repository -cne $env:GITHUB_REPOSITORY -or
+              [string]$receipt.run_id -cne $env:GITHUB_RUN_ID -or
+              [string]$receipt.run_attempt -cne $env:GITHUB_RUN_ATTEMPT -or
+              $receipt.controller_attempt -cne $env:ATTEMPT -or $receipt.license -cne $expected -or
+              $receipt.evidence_sha256 -isnot [string] -or $receipt.evidence_sha256 -cnotmatch '\A[0-9a-f]{64}\z') {
+            throw 'Licensing authority did not confirm the bound seat release'
+          }
+          Add-Content $env:GITHUB_OUTPUT "receipt=$($receipt.evidence_sha256)"
+          $summary = "Unity license $expected. Authority receipt SHA-256:"
+          Add-Content $env:GITHUB_STEP_SUMMARY "$summary $($receipt.evidence_sha256)"
+      - name: Upload NUnit evidence
+        if: inputs.purpose == 'test' && steps.license-return.outputs.receipt != ''
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: unity-editmode-${{ inputs.attempt_id }}
+          path: ${{ runner.temp }}/unity-${{ inputs.attempt_id }}/results.xml
+          if-no-files-found: error
+          retention-days: 7
