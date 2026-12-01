@@ -1,0 +1,45 @@
+from contextlib import redirect_stderr, redirect_stdout
+from io import StringIO
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest import TestCase, main as run_tests
+from dependency_gate import LOCK, MANIFEST, POLICY, main
+from toolchain_locks import ANALYZER, TESTS
+ROOT = Path(__file__).resolve().parents[2]
+EDITOR, REQUIREMENTS = "ProjectSettings/ProjectVersion.txt", "requirements.txt"
+TOOLS, NOTICES = "tools.lock.json", "THIRD_PARTY_NOTICES.md"
+NUGET, TEST_LOCK = (str(Path(name).with_name("packages.lock.json")) for name in (ANALYZER, TESTS))
+PIN = "sample==1.0 --hash=sha256:"
+FILES = (POLICY, MANIFEST, LOCK, EDITOR, ANALYZER, TESTS, NUGET, TEST_LOCK, "global.json", REQUIREMENTS, TOOLS, NOTICES)
+class ToolchainTests(TestCase):
+    def test_gate(self):
+        cases = (
+            ("", "", "", "DependencyGate: PASS"), (NUGET, "", None, "No such file"),
+            (NUGET, '"version": 1', '"version": true', "version"),
+            (NUGET, '[5.9.0,', '[6.0.0,', "requested"), (TEST_LOCK, "7JGDA0", "ZZGDA0", "contentHash"),
+            (NUGET, '"net10.0": {', '"net10.0": {"Unapproved.Package": {},', "Unapproved.Package"),
+            (REQUIREMENTS, "", "sample>=1.0\n", "sample>=1.0"), (REQUIREMENTS, "", PIN + "b" * 64, PIN),
+            (EDITOR, "6000.6.10f1", "6000.6.11f1", "m_EditorVersion"),
+            (EDITOR, "40e81493c67d", "000000000000", "m_EditorVersionWithRevision"),
+            (TOOLS, ', "license": "PSF-2.0"', "", "Python license"), (NOTICES, "| Python | PSF-2.0 |", "", "Python"),
+        )
+        for name, before, after, diagnostic in cases:
+            with self.subTest(file=name, diagnostic=diagnostic), TemporaryDirectory() as tmp:
+                inputs = {file: (ROOT / file).read_text(encoding="utf-8") for file in FILES}
+                if diagnostic == PIN:
+                    pins = f'"pythonRequirements": ["{PIN}{"a" * 64}"]'
+                    inputs[POLICY] = inputs[POLICY].replace('"pythonRequirements": []', pins)
+                if after is None:
+                    del inputs[name]
+                elif name:
+                    inputs[name] = inputs[name].replace(before, after, 1) if before else after
+                root, output = Path(tmp), StringIO()
+                for file, content in inputs.items():
+                    (root / file).parent.mkdir(parents=True, exist_ok=True)
+                    (root / file).write_text(content, encoding="utf-8")
+                with redirect_stdout(output), redirect_stderr(output):
+                    self.assertEqual(main(root), int(bool(name)))
+                self.assertIn(name, output.getvalue())
+                self.assertIn(diagnostic, output.getvalue())
+if __name__ == "__main__":
+    run_tests()

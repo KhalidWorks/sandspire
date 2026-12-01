@@ -1,0 +1,6 @@
+{
+  "Unity Editor": {"version": "6000.6.10f1", "revision": "40e81493c67d",
+                   "source": "Unity Hub", "license": "Unity Editor Software Terms"},
+  ".NET SDK": {"pin": "global.json", "source": "Microsoft .NET distribution", "license": "MIT"},
+  "Python": {"version": "3.12.3", "source": "Ubuntu Python 3.12 distribution", "license": "PSF-2.0"}
+}

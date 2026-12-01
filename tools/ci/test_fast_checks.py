@@ -145,13 +145,13 @@ class FastChecks(unittest.TestCase):
                       and any(isinstance(target, ast.Name) and target.id == 'checks' for target in node.targets))
         call_count = len(ast.literal_eval(checks)) + 3  # Analyzer runner, restore, and run.
         results = [0] * call_count
-        results[0] = 1
+        results[0] = 8
         with mock.patch('subprocess.call', side_effect=results) as calls:
             with mock.patch.object(sys, 'argv', [str(script)]), contextlib.redirect_stdout(io.StringIO()):
                 with self.assertRaises(SystemExit) as result:
                     import runpy
                     runpy.run_path(str(script), run_name='__main__')
-        self.assertNotEqual(result.exception.code, 0)
+        self.assertEqual(result.exception.code, results[0])
         self.assertEqual(calls.call_count, call_count)
         self.assertEqual(calls.call_args_list[-2].args[0][:2], ['dotnet', 'restore'])
         self.assertEqual(calls.call_args_list[-1].args[0][:2], ['dotnet', 'run'])

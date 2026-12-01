@@ -1,0 +1,1 @@
+# Python 3.12 lock. PR-006C uses only the standard library.

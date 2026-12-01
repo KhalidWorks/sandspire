@@ -7,6 +7,7 @@ from collections import deque
 from pathlib import Path
 
 from plugin_inventory import InventoryError, check_plugins
+from toolchain_locks import check_toolchain
 
 POLICY = "dependency-allowlist.json"
 MANIFEST = "Packages/manifest.json"
@@ -232,12 +233,14 @@ def check(root):
         check_plugins(root, policy)
     except (InventoryError, OSError) as exc:
         raise GateError(str(exc)) from exc
+    return policy
 
 
 def main(root=None):
     try:
-        check(Path(__file__).resolve().parents[2] if root is None else root)
-    except GateError as exc:
+        root = Path(__file__).resolve().parents[2] if root is None else root
+        check_toolchain(root, object_value(check(root).get("toolchain"), f"{POLICY} toolchain"), read_object)
+    except (ValueError, OSError, KeyError, TypeError) as exc:
         print(f"DependencyGate: {exc}", file=sys.stderr)
         return 1
     print("DependencyGate: PASS")
