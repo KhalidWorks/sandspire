@@ -2,6 +2,8 @@
   "defaultRegistry": "https://packages.unity.com",
   "scopedRegistries": [],
   "notes": "ADR-0005: the pinned Unity editor resolves the direct Cinemachine 3.1.8 request to built-in 6.6.0.",
+  "plugins": {},
+  "pluginLicenseApprovals": {},
   "builtinModules": {
     "version": "1.0.0",
     "direct": [

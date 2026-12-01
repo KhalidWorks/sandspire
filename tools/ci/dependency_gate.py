@@ -1,10 +1,12 @@
-"""Validate the project's Unity package graph against the ADR-0005 allowlist."""
+"""Validate the project's Unity package graph and local plug-ins against the ADR-0005 allowlist."""
 
 import json
 import re
 import sys
 from collections import deque
 from pathlib import Path
+
+from plugin_inventory import InventoryError, check_plugins
 
 POLICY = "dependency-allowlist.json"
 MANIFEST = "Packages/manifest.json"
@@ -226,10 +228,15 @@ def check(root):
             require(name in embedded, f"{LOCK} {name}: missing embedded package.json")
     check_depths(records, dict.fromkeys([*requests, *embedded]))
 
-
-def main():
     try:
-        check(Path(__file__).resolve().parents[2])
+        check_plugins(root, policy)
+    except (InventoryError, OSError) as exc:
+        raise GateError(str(exc)) from exc
+
+
+def main(root=None):
+    try:
+        check(Path(__file__).resolve().parents[2] if root is None else root)
     except GateError as exc:
         print(f"DependencyGate: {exc}", file=sys.stderr)
         return 1
