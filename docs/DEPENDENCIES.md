@@ -56,8 +56,8 @@
 | Blender | Allowed Now (P1) | إصدار مسجل في `tools.lock.json` | معالجة الأصول، **وتحويل خامات WebP إلى PNG** قبل الاستيراد (glTFast لا يقرأ EXT_texture_webp) |
 
 تستخدم بوابة EditMode المستضافة مراجعة Unity Editor من `ProjectSettings/ProjectVersion.txt`.
-تُثبّت إجراءات `checkout` و`upload-artifact` وإعداد Unity من Buildalon وتفعيل ترخيص Personal من Buildalon
-على SHA لكل إجراء وفق [قرار استضافة Unity EditMode](ADR/hosted-unity-editmode.md).
+يُثبّت مثبّت المحرر المستقل ببصمة SHA-256، ويُتحقق من بصمة عميل الترخيص المرفق به بصورة مستقلة قبل التفعيل وإرجاع الترخيص.
+يُثبّت كل من إجراءَي `checkout` و`upload-artifact` على SHA وفق [قرار استضافة Unity EditMode](ADR/hosted-unity-editmode.md).
 تُحفظ أسرار حساب Unity حصرًا في بيئة `Unity ID` المقصورة على `main`.
 تبقى إضافة تبعيات اللعبة خاضعة للقائمة المغلقة وموافقة المالك.
 
