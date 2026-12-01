@@ -27,7 +27,8 @@ jobs:
       github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' &&
       github.repository == 'KhalidWorks/sandspire' && github.run_attempt == 1 &&
       github.actor_id == vars.UNITY_REMOTE_CONTROLLER_ID &&
-      vars.UNITY_REMOTE_ACTIVATION_AUDITED == 'direct-client-v1'
+      vars.UNITY_REMOTE_ACTIVATION_AUDITED == 'direct-client-v1' &&
+      vars.UNITY_REMOTE_EMPTY_SEAT_SHA256 != ''
     runs-on: windows-2022
     environment: 'Unity ID'
     timeout-minutes: 30
@@ -40,7 +41,6 @@ jobs:
       DEADLINE: ${{ inputs.not_after }}
       CANDIDATE: ${{ inputs.candidate_sha }}
       BASE: ${{ inputs.base_sha }}
-      RETURN_AUTHORITY: ${{ vars.UNITY_REMOTE_RETURN_AUTHORITY }}
     steps:
       - name: Validate dispatch
         run: |
@@ -82,11 +82,12 @@ jobs:
         env:
           EXPECTED_INSTALLER: ${{ vars.UNITY_REMOTE_EDITOR_INSTALLER_SHA256 }}
           EXPECTED_CLIENT: ${{ vars.UNITY_REMOTE_LICENSE_CLIENT_SHA256 }}
+          EXPECTED_EMPTY_SEAT: ${{ vars.UNITY_REMOTE_EMPTY_SEAT_SHA256 }}
         run: |
           if ($env:EXPECTED_INSTALLER -notmatch '\A[0-9a-f]{64}\z' -or
               $env:EXPECTED_CLIENT -notmatch '\A[0-9a-f]{64}\z' -or
-              $env:RETURN_AUTHORITY -cnotmatch '\Ahttps://[a-z0-9.-]+(/[a-zA-Z0-9_-]+)*\z') {
-            throw 'Missing approved installer, client or licensing authority'
+              $env:EXPECTED_EMPTY_SEAT -cnotmatch '\A[0-9a-f]{64}\z') {
+            throw 'Missing approved installer, client or empty-seat digest'
           }
           $install = Join-Path $env:ProgramFiles 'SandspireUnity'
           $installer = Join-Path $env:RUNNER_TEMP 'UnitySetup64.exe'
@@ -109,6 +110,7 @@ jobs:
           Add-Content $env:GITHUB_ENV "UNITY_LICENSING_CLIENT_PATH=$client"
           Add-Content $env:GITHUB_ENV "LICENSE_CLIENT_SHA256=$env:EXPECTED_CLIENT"
       - name: Activate Personal license
+        id: activate-license
         env:
           UNITY_USERNAME: ${{ secrets.UNITY_USERNAME }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
@@ -497,7 +499,7 @@ jobs:
           $null = $evidence.AppendChild($element)
           $target = New-Item -ItemType Directory -Path "$env:RUNNER_TEMP/unity-$env:ATTEMPT"
           $evidence.Save((Join-Path $target.FullName 'results.xml'))
-      - name: Return license and verify authority receipt
+      - name: Return Personal license
         id: license-return
         if: >-
           always() && steps.qualify-shell.outcome == 'success' && env.LICENSE_RETURN_REQUIRED == 'true'
@@ -542,21 +544,70 @@ jobs:
             if (!$_.WaitForExit(5000)) { throw 'Licensing client still running after return' }
           }
           if ($returnCode) { throw 'Unity license return command failed' }
-          $uri = "$env:RETURN_AUTHORITY/$env:GITHUB_REPOSITORY/$env:GITHUB_RUN_ID/$env:GITHUB_RUN_ATTEMPT"
-          $receipt = Invoke-RestMethod $uri -MaximumRedirection 0 -TimeoutSec 30
-          $expected = if ($env:PURPOSE -ceq 'recovery') { 'recovered' } else { 'returned' }
-          if ($receipt -is [array] -or $receipt.repository -cne $env:GITHUB_REPOSITORY -or
-              [string]$receipt.run_id -cne $env:GITHUB_RUN_ID -or
-              [string]$receipt.run_attempt -cne $env:GITHUB_RUN_ATTEMPT -or
-              $receipt.controller_attempt -cne $env:ATTEMPT -or $receipt.license -cne $expected -or
-              $receipt.evidence_sha256 -isnot [string] -or $receipt.evidence_sha256 -cnotmatch '\A[0-9a-f]{64}\z') {
-            throw 'Licensing authority did not confirm the bound seat release'
+      - name: Verify released seat
+        id: verify-seat
+        if: >-
+          always() && steps.activate-license.outcome == 'success' && steps.license-return.outcome == 'success'
+        env:
+          EXPECTED_EMPTY_SEAT: ${{ vars.UNITY_REMOTE_EMPTY_SEAT_SHA256 }}
+        shell: >-
+          C:\PROGRA~1\PowerShell\7\pwsh.exe -NoLogo -NoProfile -NonInteractive
+          -Command "& ([scriptblock]::Create([IO.File]::ReadAllText('{0}')))"
+        working-directory: ${{ runner.temp }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $env:PSModulePath = "$PSHOME/Modules;$env:SystemRoot/System32/WindowsPowerShell/v1.0/Modules"
+          if ((Get-FileHash -LiteralPath $env:UNITY_LICENSING_CLIENT_PATH).Hash -ne $env:LICENSE_CLIENT_SHA256) {
+            throw 'Licensing client digest mismatch before verification'
           }
-          Add-Content $env:GITHUB_OUTPUT "receipt=$($receipt.evidence_sha256)"
-          $summary = "Unity license $expected. Authority receipt SHA-256:"
-          Add-Content $env:GITHUB_STEP_SUMMARY "$summary $($receipt.evidence_sha256)"
+          $start = [Diagnostics.ProcessStartInfo]::new($env:UNITY_LICENSING_CLIENT_PATH)
+          $start.UseShellExecute = $false
+          $start.WorkingDirectory = $env:RUNNER_TEMP
+          $start.Arguments = '--show-entitlements'
+          $start.RedirectStandardOutput = $true
+          $start.RedirectStandardError = $true
+          $query = [Diagnostics.Process]::Start($start)
+          try {
+            $buffer = [char[]]::new(65537)
+            $read = $query.StandardOutput.ReadBlockAsync($buffer, 0, $buffer.Length)
+            $null = $query.StandardError.BaseStream.CopyToAsync([IO.Stream]::Null)
+            if (!$query.WaitForExit(30000)) {
+              $query.Kill($true)
+              throw 'Licensing Client query timed out'
+            }
+            if ($query.ExitCode -or !$read.Wait(5000) -or $read.Result -ge $buffer.Length) {
+              throw 'Licensing Client query failed'
+            }
+            $output = [string]::new($buffer, 0, $read.Result).Trim()
+          } finally { $query.Dispose() }
+          $digest = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData(
+            [Text.Encoding]::UTF8.GetBytes($output))).ToLowerInvariant()
+          $grant = Join-Path $env:ProgramData 'Unity/Unity_lic.ulf'
+          if (!$output -or $digest -cne $env:EXPECTED_EMPTY_SEAT -or (Test-Path -LiteralPath $grant)) {
+            throw 'Unable to verify the released seat'
+          }
+          $license = if ($env:PURPOSE -ceq 'recovery') { 'recovered' } else { 'returned' }
+          $receipt = @{
+            repository = $env:GITHUB_REPOSITORY
+            run_id = [long]$env:GITHUB_RUN_ID
+            run_attempt = [int]$env:GITHUB_RUN_ATTEMPT
+            controller_attempt = $env:ATTEMPT
+            license = $license
+            evidence_sha256 = $digest
+          }
+          $target = New-Item -ItemType Directory -Path "$env:RUNNER_TEMP/unity-license-$env:ATTEMPT"
+          $receipt | ConvertTo-Json -Compress |
+            Set-Content -LiteralPath (Join-Path $target.FullName 'license-receipt.json') -Encoding utf8NoBOM
+      - name: Upload seat receipt
+        if: always() && steps.verify-seat.outcome == 'success'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: unity-license-${{ inputs.attempt_id }}
+          path: ${{ runner.temp }}/unity-license-${{ inputs.attempt_id }}/license-receipt.json
+          if-no-files-found: error
+          retention-days: 7
       - name: Upload NUnit evidence
-        if: inputs.purpose == 'test' && steps.license-return.outputs.receipt != ''
+        if: inputs.purpose == 'test' && steps.verify-seat.outcome == 'success'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: unity-editmode-${{ inputs.attempt_id }}
