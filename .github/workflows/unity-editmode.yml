@@ -563,7 +563,7 @@ jobs:
           $start = [Diagnostics.ProcessStartInfo]::new($env:UNITY_LICENSING_CLIENT_PATH)
           $start.UseShellExecute = $false
           $start.WorkingDirectory = $env:RUNNER_TEMP
-          $start.Arguments = '--show-entitlements'
+          $start.Arguments = '--showEntitlements'
           $start.RedirectStandardOutput = $true
           $start.RedirectStandardError = $true
           $query = [Diagnostics.Process]::Start($start)
@@ -575,7 +575,8 @@ jobs:
               $query.Kill($true)
               throw 'Licensing Client query timed out'
             }
-            if ($query.ExitCode -or !$read.Wait(5000) -or $read.Result -ge $buffer.Length) {
+            if ($query.ExitCode) { throw "Licensing Client query failed (exit $($query.ExitCode))" }
+            if (!$read.Wait(5000) -or $read.Result -ge $buffer.Length) {
               throw 'Licensing Client query failed'
             }
             $output = [string]::new($buffer, 0, $read.Result).Trim()
@@ -583,8 +584,9 @@ jobs:
           $digest = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData(
             [Text.Encoding]::UTF8.GetBytes($output))).ToLowerInvariant()
           $grant = Join-Path $env:ProgramData 'Unity/Unity_lic.ulf'
-          if (!$output -or $digest -cne $env:EXPECTED_EMPTY_SEAT -or (Test-Path -LiteralPath $grant)) {
-            throw 'Unable to verify the released seat'
+          $grantExists = Test-Path -LiteralPath $grant
+          if (!$output -or $digest -cne $env:EXPECTED_EMPTY_SEAT -or $grantExists) {
+            throw "Unable to verify the released seat (observed empty-seat digest $digest, grant exists $grantExists)"
           }
           $license = if ($env:PURPOSE -ceq 'recovery') { 'recovered' } else { 'returned' }
           $receipt = @{
