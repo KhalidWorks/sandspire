@@ -1090,7 +1090,7 @@
     "PLAN-INTEGRATED.md": "0968098fe5c261ec52627f2e6e6a838c68cc9dbbb5b9ebeb3b6f80e3271f6696",
     "plan-meta.json": "0af59a42ca088344e365a54350d1d336ff185a4c8c78c2a7d05b32cd98f6c6cc"
   },
-  "markdown_sha256": "ae389e4a1499052147333f8149e922e9f5b32e6e16fb5b73e94ddf6c6c771174",
+  "markdown_sha256": "4e915b6a82d7d026fb99a64bbae040099d0d0563a772535567e2e61c6d4ea7e6",
   "owner_gates": {
     "android-audit-tools": {
       "decision_stage": "pre_merge_owner",
@@ -2076,6 +2076,33 @@
         "phase.contracts"
       ],
       "id": "PR-005D",
+      "libraries": [],
+      "merge_gate_keys": [],
+      "module": "CI",
+      "paths": [
+        ".github/workflows/unity-editmode.yml"
+      ],
+      "phase": "foundation",
+      "source_line": null,
+      "spec_allowance": 0,
+      "status": "pending",
+      "test_lines": 0,
+      "visual": false,
+      "writer": "Terra 6.2"
+    },
+    {
+      "cap": 800,
+      "category": "tools",
+      "code_lines": 616,
+      "content": "Replace the hosted Unity HTTPS return check with the controller-pinned runner seat receipt.",
+      "deps": [
+        "PR-005D"
+      ],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts"
+      ],
+      "id": "PR-005E",
       "libraries": [],
       "merge_gate_keys": [],
       "module": "CI",
