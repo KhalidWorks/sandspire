@@ -5,7 +5,7 @@
 | المرحلة | PRs | كود | اختبارات | المجموع | بوابة الخروج |
 | --- | --- | --- | --- | --- | --- |
 | العقود | 1 | 450 | 0 | 450 | اعتماد خالد للعقود |
-| التأسيس | 37 | 8911 | 2855 | 11766 | CI أخضر + DependencyGate يرفض حزمة تجريبية + 0.2 منقول بلا تغيير سلوك |
+| التأسيس | 38 | 9529 | 2855 | 12384 | CI أخضر + DependencyGate يرفض حزمة تجريبية + 0.2 منقول بلا تغيير سلوك |
 | P0 — النموذج والحركة | 51 | 13855 | 3810 | 17665 | Gate 0 (GDD 15.7) |
 | P1 — شريحة القتال | 89 | 25660 | 6995 | 32655 | Gate 1: متعة القتال |
 | P2 — البرج الأول | 103 | 39790 | 9630 | 49420 | Gate 2: البرج الأول |
@@ -20,7 +20,7 @@
 | --- | --- | --- | --- | --- |
 | Claude | 40 | 11085 | 0 | 11085 |
 | Sol 6.2 | 207 | 66175 | 24260 | 90435 |
-| Terra 6.2 | 312 | 106466 | 36395 | 142861 |
+| Terra 6.2 | 313 | 107084 | 36395 | 143479 |
 | Luna 6 | 145 | 81250 | 2290 | 83540 |
 
 ## 2. تغطية الخطة
@@ -103,6 +103,7 @@
 | PR-005C | CI | أضف `.github/workflows/fast-checks.yml` فقط لتشغيل `python tools/ci/run_all.py` على GitHub-hosted عند pull_request وpush إلى main وفق سياسة المتحكم، بلا أسرار. أرفق دليل نجاح التشغيل على رأس مطالبة pull_request من المستودع نفسه. دليل التشغيل من fork مؤجل. بعد PR-005B وPR-004B | Terra 6.2 | 90 | 0 | GHA, PY, NET | pending | PR-005B, PR-004B | .github/workflows/fast-checks.yml | phase.contracts |
 | PR-005D | CI | Land the controller-authored, protected-main, dispatch-only hosted Unity EditMode workflow. | Terra 6.2 | 350 | 0 | — | pending | PR-005C | .github/workflows/unity-editmode.yml | phase.contracts |
 | PR-005E | CI | Replace the hosted Unity HTTPS return check with the controller-pinned runner seat receipt. | Terra 6.2 | 616 | 0 | — | pending | PR-005D | .github/workflows/unity-editmode.yml | phase.contracts |
+| PR-005F | CI | Correct the hosted Unity runner seat query and report safe qualification diagnostics. | Terra 6.2 | 618 | 0 | — | pending | PR-005E | .github/workflows/unity-editmode.yml | phase.contracts |
 | PR-004A | Docs | حدّث العقود والملكية وجدول الأحداث، بما فيه إصابة هدف التدريب ومستمع الاهتزاز. أبقِ `CONTRACTS.md` ضمن 300 سطر وانقل تفاصيل التنفيذ إلى المهام والـADR. خصّص +20 لـADR مراجع الاختبارات و+15 لـ`ARCHITECTURE.md` §3 ضمن الحصة. اعتمد قائمة حواف داخلية مباشرة لكل من تجميعات الاختبارات الثلاث، يحدّثها صف المستهلك مع المولّد. تُفحص كل حافة مقابل القائمة المعتمدة، ويستمر فحص تبعيات الإنتاج وحدودها والدورات والمراجع المجهولة وحظر الإنتاج → الاختبارات. اكتب ADR تبعيات بحالة `Proposed` يحدد استثناء P0 لحافة Localization إلى Addressables المقفلة ومرجع `Unity.ResourceManager` لـUI وEditor عند استخدام `AsyncOperationHandle`. اشترط موافقة خالد الصريحة والمسجلة لتفعيل الاستثناء عبر PR-004C. ADR مراجع الاختبارات يصبح Accepted بعد موافقة خالد المسجلة. يذكر ADR Localization المقترح كل حواف الحل الفعلي من Unity بالاسم والإصدار والحافة قبل الاعتماد. بعد PR-004 | Claude | 260 | 0 | — | pending | PR-004 | — | phase.contracts |
 | PR-004B | Docs | حدّث الحوكمة وقالب المهام ونسّق تعديلات صفوف الخطة عبر مطالبة وثائق يرسمها المتحكم. اشترط تسجيل نواتج `check_generated.py` المضافة والمعدلة والمحذوفة، بما فيها `.meta`، وتجديد `tools/ci/generated_baseline.json` بعد التوليد في نفس PR. ثبّت الخطة المجمّعة بتقديرات جميع المراحل. بعد PR-004A وقبل إرسال مهام التنفيذ | Claude | 275 | 0 | PY | pending | PR-004A | — | phase.contracts |
 | PR-004C | Docs | حوّل ADR تبعيات PR-004A إلى `Accepted` وأدرج مرجع قرار خالد. حدّث `DEPENDENCIES.md` §§2 و7 و8 لتفعيل حافة Localization المقفلة إلى Addressables في P0 ومرجع `Unity.ResourceManager` لـUI وEditor. أبقِ إدراج Addressables المباشر واستخدامه المباشر في P3. اجعل PR-006F منفّذ الاستثناء وPR-025D موضع قفل الإصدارات الفعلية وإثبات الترجمة. طابق حل Unity الفعلي مع كامل القائمة المعتمدة والمقفلة، وأوقف إدخال الحزمة عند أي اختلاف `NEEDS_LIBRARY`. بعد PR-004A وموافقة خالد الصريحة والمسجلة على ADR التبعيات | Claude | 65 | 0 | — | pending | PR-004A | — | phase.contracts, localization-adr |

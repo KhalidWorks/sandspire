@@ -1090,7 +1090,7 @@
     "PLAN-INTEGRATED.md": "0968098fe5c261ec52627f2e6e6a838c68cc9dbbb5b9ebeb3b6f80e3271f6696",
     "plan-meta.json": "0af59a42ca088344e365a54350d1d336ff185a4c8c78c2a7d05b32cd98f6c6cc"
   },
-  "markdown_sha256": "4e915b6a82d7d026fb99a64bbae040099d0d0563a772535567e2e61c6d4ea7e6",
+  "markdown_sha256": "1607b81b3685ef46dbb8a48df2d8a352f9602b5b4a964e2ef9995a8aeedd65db",
   "owner_gates": {
     "android-audit-tools": {
       "decision_stage": "pre_merge_owner",
@@ -2103,6 +2103,33 @@
         "phase.contracts"
       ],
       "id": "PR-005E",
+      "libraries": [],
+      "merge_gate_keys": [],
+      "module": "CI",
+      "paths": [
+        ".github/workflows/unity-editmode.yml"
+      ],
+      "phase": "foundation",
+      "source_line": null,
+      "spec_allowance": 0,
+      "status": "pending",
+      "test_lines": 0,
+      "visual": false,
+      "writer": "Terra 6.2"
+    },
+    {
+      "cap": 800,
+      "category": "tools",
+      "code_lines": 618,
+      "content": "Correct the hosted Unity runner seat query and report safe qualification diagnostics.",
+      "deps": [
+        "PR-005E"
+      ],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts"
+      ],
+      "id": "PR-005F",
       "libraries": [],
       "merge_gate_keys": [],
       "module": "CI",
