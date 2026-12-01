@@ -16,12 +16,17 @@ evidence and the hosted result to the candidate, base, controller attempt and ru
 
 ## Licensing and isolation
 
-The SHA-pinned Buildalon activation action uses a dedicated disposable Personal
+The verified Editor-bundled Licensing Client uses a dedicated disposable Personal
 account without 2FA. The single-use runner may pass the credentials on argv to
 `Unity.Licensing.Client --activate-ulf --username --password --include-personal`.
-Activation runs before candidate checkout. GitHub masks the credential inputs.
+The bootstrap workflow deviates from the v24 design's pinned buildalon action.
+It invokes the same argv directly using the client from a SHA-256-pinned standalone
+Editor installer and verifies the client digest separately. This removes the
+action's fallback downloads and post-job hook from the activation path. The direct
+path requires supervisor qualification on the hosted image before enablement.
+Activation runs before candidate checkout. The activation step suppresses client output.
 Keep credentials in the activation step and rotate the account on suspicion.
-Audit the exact fallback, executable provenance, diagnostics, storage and post
+Audit installer and executable provenance, diagnostics, storage and checkout post
 hooks before authorizing activation. Review and remove historical experiment logs
 or artifacts with exposure and retire the experiment and its repository secrets.
 
@@ -29,9 +34,14 @@ Run the entire EditMode suite under a separate non-admin account with outbound
 access blocked. Keep the runner, activation state and upload step outside that
 account's authority. Warm the package cache from protected-main manifests in
 a package-only project before the offline candidate run. Terminate the candidate's
-processes before validating the
-fresh result and uploading fixed metadata and passing counters. Qualify the
-runner-bound grant and the residual grant exposure on the hosted image.
+processes before validating the fresh result in PowerShell and uploading fixed
+metadata and passing counters. Resolve checkout cleanup from protected Git and
+runner paths. Run license return on both dispatch purposes and require an
+independent seat-release receipt bound to the workflow run and controller attempt.
+Qualify the absolute PowerShell path on the hosted image. Verify its candidate
+deny ACL before launching any process under the candidate account. On return,
+disable that account and sweep its remaining processes before invoking the
+license client. Qualify the runner-bound grant and residual grant exposure.
 
 The Editor and tests share a process. An artifact can bind a report to a run,
 but the process supplies the counters. Trust depends on the qualified base,
