@@ -36,8 +36,9 @@ account's authority. Warm the package cache from protected-main manifests in
 a package-only project before the offline candidate run. Terminate the candidate's
 processes before validating the fresh result in PowerShell and uploading fixed
 metadata and passing counters. Resolve checkout cleanup from protected Git and
-runner paths. Run license return on both dispatch purposes and require an
-independent seat-release receipt bound to the workflow run and controller attempt.
+runner paths. Run license return on both dispatch purposes. Require a receipt
+bound to the workflow run and controller attempt from a separate credential-less
+Licensing Client query on the same runner.
 Qualify the absolute PowerShell path on the hosted image. Verify its candidate
 deny ACL before launching any process under the candidate account. On return,
 disable that account and sweep its remaining processes before invoking the
@@ -56,17 +57,23 @@ hosted seat. Queue admission expires after 15 minutes, and the job has a
 30-minute timeout. The configurable UTC-day occupancy cap starts at 120
 runner-minutes. Reservations include teardown, cancellation and UTC overlap.
 The persistent kill switch fences submissions, disables the workflow and
-cancels active and queued work. Ambiguous return quarantines the seat pending
-reconciliation and a candidate-free recovery probe. The local gate and Android
-retain independent resource guards.
+cancels active and queued work. Unproven hosted attempts switch the controller
+to fresh local checks. Uncertain license state also quarantines the hosted seat. The local gate
+and Android retain independent resource guards. A candidate-free probe can
+clear the hosted quarantine before the operator re-enables remote mode.
+
+A compromised runner could forge the seat check. OBS-1 accepts that risk with
+a single-use runner, the disabled candidate account and process sweep, trusted
+paths, controller-side occupancy accounting, the budget cap, kill switch and
+automatic local fallback.
 
 ## Qualification record
 
 Run 46313705135 is the single observed experiment, with 14 passing tests in about
 14 minutes on 6000.6.10f1. Keep hosted mode disabled pending qualification.
 
-- Independent hosted entitlement, authoritative licensing return check and source,
-  candidate-free activation and return receipt — pending.
+- Independent hosted entitlement, qualified post-return Licensing Client query,
+  occupied control and candidate-free activation and return receipt — pending.
 - Activation provenance, cleanup, isolation, suite parity and adversarial rollout — pending.
 - Controller-exclusive main and dispatch, strict required gate, close/merge exclusion,
   allocation expiry, complete run listings and occupancy bounds — pending.
