@@ -9,7 +9,8 @@ PROJECTS = {
     ANALYZER: "f096793c1039c34e4b688c1db28bcdb5fe1eddba3f3b7146be698a4aad781aea",
     TESTS: "e109ed7a0edf7259e6cef46a208eb79efa58ec6680f96b55f235b0c761c60983",
 }
-RESTORE_OVERRIDES = {"nuget.config", "directory.build.props", "directory.build.targets", "directory.packages.props"}
+RESTORE_OVERRIDES = {"nuget.config", "directory.build.props", "directory.build.targets",
+                     "directory.build.rsp", "directory.packages.props"}
 PYTHON_PIN = re.compile(r"[a-zA-Z0-9][\w.-]*==[0-9]+(?:\.[0-9]+)+(?:[a-z]+[0-9]+)? --hash=sha256:[0-9a-f]{64}")
 
 def compare(actual, expected, entry):
@@ -46,11 +47,11 @@ def check_nuget(root, packages, read_object):
         compare(hashlib.sha256(path.read_text(encoding="utf-8").encode()).hexdigest(), pin,
                 f"{project} project declaration (SDK, requests, references and restore settings)")
         lock = path.with_name("packages.lock.json")
-        compare(read_object(lock), nuget_records(packages, project), str(lock.relative_to(root)))
+        compare(read_object(lock), nuget_records(packages, project), lock.relative_to(root).as_posix())
     for directory in (root, root / "tools", (root / ANALYZER).parent, (root / TESTS).parent):
         for path in directory.iterdir():
             if path.name.lower() in RESTORE_OVERRIDES:
-                raise ValueError(f"{path}: unapproved NuGet source or MSBuild override")
+                raise ValueError(f"{path.relative_to(root).as_posix()}: unapproved NuGet source or MSBuild override")
 
 def check_python(path, approved):
     lines = path.read_text(encoding="utf-8").splitlines()
@@ -73,11 +74,17 @@ def check_toolchain(root, policy, read_object):
     editor = root / "ProjectSettings/ProjectVersion.txt"
     compare(editor.read_text(encoding="utf-8").splitlines(),
             [f"m_EditorVersion: {unity['version']}",
-             f"m_EditorVersionWithRevision: {unity['version']} ({unity['revision']})"], str(editor))
+             f"m_EditorVersionWithRevision: {unity['version']} ({unity['revision']})"],
+            "ProjectSettings/ProjectVersion.txt")
     check_python(root / "requirements.txt", policy["pythonRequirements"])
     notices = root / "THIRD_PARTY_NOTICES.md"
+    if not policy.get("nugetLicense"):
+        raise ValueError("dependency-allowlist.json toolchain nugetLicense: missing approved license")
     licenses = dict.fromkeys(policy["nugetPackages"], policy["nugetLicense"])
-    licenses.update((name, data["license"]) for name, data in tools.items())
+    for name, data in tools.items():
+        if not isinstance(data, dict) or not data.get("license"):
+            raise ValueError(f"tools.lock.json {name} license: missing approved license in dependency-allowlist.json")
+        licenses[name] = data["license"]
     rows = notices.read_text(encoding="utf-8").splitlines()
     for name, license_id in licenses.items():
         compare([row for row in rows if row.startswith(f"| {name} |")],

@@ -22,6 +22,14 @@ class ToolchainTests(TestCase):
             (EDITOR, "6000.6.10f1", "6000.6.11f1", "m_EditorVersion"),
             (EDITOR, "40e81493c67d", "000000000000", "m_EditorVersionWithRevision"),
             (TOOLS, ', "license": "PSF-2.0"', "", "Python license"), (NOTICES, "| Python | PSF-2.0 |", "", "Python"),
+            (TOOLS, ', "license": "PSF-2.0"', "", "missing approved license"),
+            (ANALYZER, "", "<Project />", "project declaration"),
+            ("global.json", "10.0.404", "11.0.404", "sdk version"),
+            ("global.json", "disable", "latestPatch", "rollForward"),
+            (REQUIREMENTS, "", "--index-url https://example.invalid", "--index-url"),
+            *((name, "", "", "unapproved NuGet source or MSBuild override") for name in
+              ("NuGet.Config", "tools/Directory.Build.props", "tools/analyzer/Directory.Build.rsp",
+               "tools/analyzer/tests/Directory.Build.targets", "Directory.Packages.props")),
         )
         for name, before, after, diagnostic in cases:
             with self.subTest(file=name, diagnostic=diagnostic), TemporaryDirectory() as tmp:
@@ -29,6 +37,8 @@ class ToolchainTests(TestCase):
                 if diagnostic == PIN:
                     pins = f'"pythonRequirements": ["{PIN}{"a" * 64}"]'
                     inputs[POLICY] = inputs[POLICY].replace('"pythonRequirements": []', pins)
+                if diagnostic == "missing approved license":
+                    inputs[POLICY] = inputs[POLICY].replace(before, after)
                 if after is None:
                     del inputs[name]
                 elif name:
@@ -39,7 +49,7 @@ class ToolchainTests(TestCase):
                     (root / file).write_text(content, encoding="utf-8")
                 with redirect_stdout(output), redirect_stderr(output):
                     self.assertEqual(main(root), int(bool(name)))
-                self.assertIn(name, output.getvalue())
+                self.assertIn(name, output.getvalue().replace("\\", "/"))
                 self.assertIn(diagnostic, output.getvalue())
 if __name__ == "__main__":
     run_tests()
