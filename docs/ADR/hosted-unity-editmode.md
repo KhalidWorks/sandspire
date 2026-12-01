@@ -14,6 +14,13 @@ GitHub-hosted Windows runner and the main-only `Unity ID` environment.
 Sonnet and Codex review the exact head. Hosted authority additionally binds local
 evidence and the hosted result to the candidate, base, controller attempt and run.
 
+## Controller workflow pin
+
+The separate controller-authored PR-005F row owns the workflow. The pinned
+replacement is 34,264 bytes and 618 lines within the row's 800-line cap.
+Its SHA-256 digest is
+`7552e9f1c0168f5d6bc6175033c57aab30250bc030c0e8e6edd8d30ced840885`.
+
 ## Licensing and isolation
 
 The verified Editor-bundled Licensing Client uses a dedicated disposable Personal
@@ -24,21 +31,34 @@ It invokes the same argv directly using the client from a SHA-256-pinned standal
 Editor installer and verifies the client digest separately. This removes the
 action's fallback downloads and post-job hook from the activation path. The direct
 path requires supervisor qualification on the hosted image before enablement.
+Verify the standalone installer before execution. Its pin covers the Editor and
+bundled runtime dependencies. Installation uses the standalone installer exclusively.
+Verify the bundled client before activation and again before return.
 Activation runs before candidate checkout. The activation step suppresses client output.
-Keep credentials in the activation step and rotate the account on suspicion.
+Keep Unity account secrets exclusively in the main-only `Unity ID` environment.
+Expose credentials only to the activation step and rotate the account on suspicion.
 Audit installer and executable provenance, diagnostics, storage and checkout post
 hooks before authorizing activation. Review and remove historical experiment logs
 or artifacts with exposure and retire the experiment and its repository secrets.
 
 Run the entire EditMode suite under a separate non-admin account with outbound
 access blocked. Keep the runner, activation state and upload step outside that
-account's authority. Warm the package cache from protected-main manifests in
-a package-only project before the offline candidate run. Terminate the candidate's
-processes before validating the fresh result in PowerShell and uploading fixed
-metadata and passing counters. Resolve checkout cleanup from protected Git and
-runner paths. Run license return on both dispatch purposes. Require a receipt
-bound to the workflow run and controller attempt from a separate credential-less
-Licensing Client query on the same runner.
+account's authority. Verify activation storage, ACLs and the per-user outbound
+block before staging. Warm the package cache from protected-main manifests in a
+package-only project before the offline candidate run. Terminate the candidate's
+processes before processing the fresh result. Parse and serialize NUnit results
+in the existing trusted PowerShell process and upload fixed metadata and passing
+counters. Resolve checkout cleanup from protected Git and runner paths.
+
+An always-run step returns the license on both test and recovery dispatches.
+This replaces the Buildalon `return-license: always` post hook, whose exit status
+could mask a failed return. A separate trusted step queries the pinned Licensing
+Client on the same runner without credentials using `--showEntitlements` and
+uploads the empty-seat receipt for both dispatch purposes. Bind the receipt to the
+workflow run and controller attempt. Query failures report the exit code when
+available. A seat verification failure reports the lowercase output digest and
+whether the grant exists. Raw client output stays in the runner process.
+Use the controller runbook for qualification and receipt validation.
 Qualify the absolute PowerShell path on the hosted image. Verify its candidate
 deny ACL before launching any process under the candidate account. On return,
 disable that account and sweep its remaining processes before invoking the
