@@ -2,6 +2,25 @@
   "defaultRegistry": "https://packages.unity.com",
   "scopedRegistries": [],
   "notes": "ADR-0005: the pinned Unity editor resolves the direct Cinemachine 3.1.8 request to built-in 6.6.0.",
+  "toolchain": {
+    "sdkVersion": "10.0.404",
+    "tools": {
+      "Unity Editor": {"version": "6000.6.10f1", "revision": "40e81493c67d",
+                       "source": "Unity Hub", "license": "Unity Editor Software Terms"},
+      ".NET SDK": {"pin": "global.json", "source": "Microsoft .NET distribution", "license": "MIT"},
+      "Python": {"version": "3.12.3", "source": "Ubuntu Python 3.12 distribution", "license": "PSF-2.0"}
+    },
+    "pythonRequirements": [],
+    "nugetLicense": "MIT",
+    "nugetPackages": {
+      "Microsoft.CodeAnalysis.CSharp": ["5.9.0",
+        "7JGDA0UT1+h7k9ZcA3rF4eFC8+QPq1xyYaXxag4p8r/zzPurEJxvdi7aM+MRL/SfP7XADXpWF/pl/eUYXOq/ww=="],
+      "Microsoft.CodeAnalysis.Common": ["5.9.0",
+        "IYaIaUWdIx539AReKZOBEqTskFusZfCh/wFSPilDvCn5Say8MegLw2LONcSIcVy+v3Gzv53qYBspgvBGSErfbQ=="],
+      "Microsoft.CodeAnalysis.Analyzers": ["5.9.0-1.26328.17",
+        "HP9NNk8ZjOSI2hgOyXnQg+kv7/X837Vr2nAlXiGAtqtYnYKjRRa1UmQFr8KFs5ynGYKqfbb8zB9APoWjiAGdMg=="]
+    }
+  },
   "plugins": {},
   "pluginLicenseApprovals": {},
   "builtinModules": {

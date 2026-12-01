@@ -6,7 +6,9 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from dependency_gate import LOCK, MANIFEST, POLICY, main
+from toolchain_locks import ANALYZER, TESTS
 
+ROOT = Path(__file__).resolve().parents[2]
 DLL = "Assets/Runtime/Example.DLL"
 AAR = "Packages/com.example.sdk/Android/Example.AAR"
 FRAMEWORK = "Assets/Plugins/Example.FRAMEWORK"
@@ -17,6 +19,13 @@ class PluginInventoryTests(unittest.TestCase):
         self.pins, self.approvals = {}, {}
         for name in (MANIFEST, LOCK):
             self.write(name, b'{"dependencies": {}}')
+        self.toolchain = json.loads((ROOT / POLICY).read_text(encoding="utf-8"))["toolchain"]
+        for name in ("global.json", "ProjectSettings/ProjectVersion.txt", "requirements.txt",
+                     "THIRD_PARTY_NOTICES.md", "tools.lock.json", ANALYZER, TESTS):
+            self.write(name, (ROOT / name).read_bytes())
+        for project in (ANALYZER, TESTS):
+            lock = Path(project).with_name("packages.lock.json")
+            self.write(lock, (ROOT / lock).read_bytes())
 
     def write(self, name, data=b"fixture"):
         path = self.root / name
@@ -36,6 +45,7 @@ class PluginInventoryTests(unittest.TestCase):
             "defaultRegistry": "https://packages.unity.com", "scopedRegistries": [],
             "builtinModules": {"version": "1.0.0", "direct": [], "transitive": []},
             "packages": {}, "edges": {}, "plugins": self.pins, "pluginLicenseApprovals": self.approvals,
+            "toolchain": self.toolchain,
         }
         self.write(POLICY, json.dumps(policy).encode())
         output = io.StringIO()

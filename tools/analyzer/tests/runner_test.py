@@ -10,13 +10,13 @@ ROOT = Path(__file__).resolve().parents[3]
 SCRIPT = ROOT / 'tools/ci/run_all.py'
 
 
-def run_runner(analyzer_exit, mutate=False):
+def run_runner(analyzer_exit, mutate=False, check_exit=0):
     source = SCRIPT.read_text(encoding='utf-8')
     if mutate:
         source = source.replace('fail |= subprocess.call(["dotnet", "run",',
                                 'subprocess.call(["dotnet", "run",')
     def result_for(command, **kwargs):
-        return analyzer_exit if command[:2] == ['dotnet', 'run'] else 0
+        return analyzer_exit if command[:2] == ['dotnet', 'run'] else check_exit * (command[0] != 'dotnet')
 
     namespace = {'__file__': str(SCRIPT)}
     with mock.patch.object(subprocess, 'call', side_effect=result_for) as call:
@@ -35,6 +35,9 @@ def run_runner(analyzer_exit, mutate=False):
 class RunnerTests(unittest.TestCase):
     def test_success(self):
         self.assertEqual(run_runner(0), 0)
+
+    def test_check_failure(self):
+        self.assertEqual(run_runner(0, check_exit=8), 8)
 
     def test_analyzer_failure(self):
         self.assertNotEqual(run_runner(7), 0)
