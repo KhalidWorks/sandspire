@@ -3,6 +3,7 @@
   "scopedRegistries": [],
   "notes": "ADR-0005: the pinned Unity editor resolves the direct Cinemachine 3.1.8 request to built-in 6.6.0.",
   "toolchain": {
+    "sdkVersion": "10.0.404",
     "tools": {
       "Unity Editor": {"version": "6000.6.10f1", "revision": "40e81493c67d",
                        "source": "Unity Hub", "license": "Unity Editor Software Terms"},

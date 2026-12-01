@@ -8,7 +8,7 @@ from toolchain_locks import ANALYZER, TESTS
 ROOT = Path(__file__).resolve().parents[2]
 EDITOR, REQUIREMENTS = "ProjectSettings/ProjectVersion.txt", "requirements.txt"
 TOOLS, NOTICES = "tools.lock.json", "THIRD_PARTY_NOTICES.md"
-NUGET, TEST_LOCK = (str(Path(name).with_name("packages.lock.json")) for name in (ANALYZER, TESTS))
+NUGET, TEST_LOCK = (Path(name).with_name("packages.lock.json").as_posix() for name in (ANALYZER, TESTS))
 PIN = "sample==1.0 --hash=sha256:"
 FILES = (POLICY, MANIFEST, LOCK, EDITOR, ANALYZER, TESTS, NUGET, TEST_LOCK, "global.json", REQUIREMENTS, TOOLS, NOTICES)
 class ToolchainTests(TestCase):
@@ -24,7 +24,7 @@ class ToolchainTests(TestCase):
             (TOOLS, ', "license": "PSF-2.0"', "", "Python license"), (NOTICES, "| Python | PSF-2.0 |", "", "Python"),
             (TOOLS, ', "license": "PSF-2.0"', "", "missing approved license"),
             (ANALYZER, "", "<Project />", "project declaration"),
-            ("global.json", "10.0.404", "11.0.404", "sdk version"),
+            ("global.json", "10.0.404", "10.0.405", "sdk version"),
             ("global.json", "disable", "latestPatch", "rollForward"),
             (REQUIREMENTS, "", "--index-url https://example.invalid", "--index-url"),
             *((name, "", "", "unapproved NuGet source or MSBuild override") for name in

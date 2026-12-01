@@ -65,11 +65,7 @@ def check_toolchain(root, policy, read_object):
     tools = policy["tools"]
     compare(read_object(root / "tools.lock.json"), tools, "tools.lock.json")
     pin = read_object(root / "global.json")
-    sdk = pin.get("sdk")
-    version = sdk.get("version") if isinstance(sdk, dict) else None
-    if not isinstance(version, str) or not re.fullmatch(r"10\.0\.[0-9]+", version):
-        raise ValueError(f"global.json sdk version: expected an exact .NET 10 SDK, got {version!r}")
-    compare(pin, {"sdk": {"version": version, "rollForward": "disable"}}, "global.json")
+    compare(pin, {"sdk": {"version": policy["sdkVersion"], "rollForward": "disable"}}, "global.json")
     unity = tools["Unity Editor"]
     editor = root / "ProjectSettings/ProjectVersion.txt"
     compare(editor.read_text(encoding="utf-8").splitlines(),
