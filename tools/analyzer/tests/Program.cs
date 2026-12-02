@@ -9,7 +9,8 @@ static class Tests
 {
     static int count;
     static string root = Path.Combine(Path.GetTempPath(), "sandspire-analyzer-" + Guid.NewGuid());
-    static void Check(bool condition, string message) { count++; if (!condition) throw new Exception(message); }
+    internal static void Check(bool condition, string message)
+    { count++; if (!condition) throw new Exception(message); }
     static Finding[] Analyze(string source, string extra = "")
     {
         string assets = Path.Combine(root, "Assets");
@@ -192,6 +193,7 @@ static class Tests
         {
             Metrics(); Coverage(); AssemblyReferences(); BoundaryChecks(); Integration();
             count += DeterminismTests.Run(Path.Combine(root, "determinism"));
+            PackageNamespaceTests.Run(Path.Combine(root, "packages"));
             Console.WriteLine($"PASS: {count} checks"); return 0;
         }
         catch (Exception e) { Console.Error.WriteLine(e); return 1; }
