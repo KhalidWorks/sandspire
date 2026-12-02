@@ -75,11 +75,41 @@ public static class PackageNamespaces
         return parts[0] == "Assets" || (parts.Length >= 3 && parts[0] == "Packages" && embedded.Contains(parts[1]));
     }
 
-    static readonly Lazy<CSharpCompilation> PackageApi = new(() => Compile("PackageApi", new[] {
-        "/opt/sandspire-libs/unity-builtin/BuiltInPackages/com.unity.cinemachine/Runtime",
-        "/opt/sandspire-libs/unity-src/com.unity.inputsystem@1.20.1/InputSystem/Runtime"
-    }.Where(Directory.Exists).SelectMany(dir => Directory.GetFiles(dir, "*.cs", SearchOption.AllDirectories))
-        .Select(Parse)));
+    // Declaration-only binding inputs for the pinned migration sites on SDK-only runners.
+    const string CameraMigrationApi = """
+        namespace Unity.Cinemachine {
+            public class CinemachineBrain {}
+            public class CinemachineCamera {}
+            public class CinemachinePositionComposer {}
+            public struct LensSettings {
+                public static LensSettings Default;
+                public enum OverrideModes { Orthographic }
+            }
+        }
+        """;
+    const string InputMigrationApi = """
+        namespace UnityEngine.InputSystem {
+            public class Mouse { public static Mouse current; }
+            public class Touchscreen { public static Touchscreen current; }
+            public enum TouchPhase { Ended }
+        }
+        namespace UnityEngine.InputSystem.EnhancedTouch {
+            public struct Touch { public static Touch[] activeTouches; }
+            public static class EnhancedTouchSupport { public static void Enable() {} }
+        }
+        """;
+    static readonly Lazy<CSharpCompilation> PackageApi = new(() => Compile("PackageApi",
+        PackageSources("/opt/sandspire-libs/unity-builtin/BuiltInPackages/com.unity.cinemachine/Runtime",
+            CameraMigrationApi).Concat(
+        PackageSources("/opt/sandspire-libs/unity-src/com.unity.inputsystem@1.20.1/InputSystem/Runtime",
+            InputMigrationApi))));
+
+    static IEnumerable<SyntaxTree> PackageSources(string directory, string migrationApi)
+    {
+        var files = Directory.Exists(directory) ? Directory.GetFiles(directory, "*.cs", SearchOption.AllDirectories)
+            : [];
+        return files.Length == 0 ? [CSharpSyntaxTree.ParseText(migrationApi)] : files.Select(Parse);
+    }
     const string Modules = "/opt/sandspire-libs/unity-builtin/Managed/UnityEngine";
     const string Json = "/opt/sandspire-libs/unity-src/com.unity.nuget.newtonsoft-json@3.2.2/" +
         "Runtime/Newtonsoft.Json.dll";
@@ -172,8 +202,17 @@ public static class PackageNamespaces
         var symbol = model.GetSymbolInfo(node).Symbol;
         if (symbol is INamespaceOrTypeSymbol) return symbol.ToDisplayString();
         if (symbol is { IsStatic: true, ContainingType: { } type }) return type + "." + symbol.Name;
-        return node is MemberAccessExpressionSyntax access ? Append(BoundName(model, access.Expression), access.Name)
-            : symbol == null ? DottedName(node) : null;
+        if (symbol != null && node is not MemberAccessExpressionSyntax) return null;
+        return node switch
+        {
+            MemberAccessExpressionSyntax access => Append(BoundName(model, access.Expression), access.Name),
+            QualifiedNameSyntax name => Append(BoundName(model, name.Left), name.Right),
+            AliasQualifiedNameSyntax name when name.Alias.Identifier.Text == "global" => name.Name.Identifier.ValueText,
+            AliasQualifiedNameSyntax name =>
+                Append(model.GetAliasInfo(name.Alias)?.Target.ToDisplayString(), name.Name),
+            SimpleNameSyntax name => name.Identifier.ValueText,
+            _ => null
+        };
     }
 
     const string Camera = "Unity.Cinemachine";
@@ -192,12 +231,40 @@ public static class PackageNamespaces
                 ("HeroController", p.Line == 42 ? "OnEnable" : "ReadInput", InputSite(p)),
             _ => (null, null, null)
         };
-        if (name != symbol || model.GetSymbolInfo(node).Symbol == null) return false;
+        var bound = model.GetSymbolInfo(node).Symbol;
+        if (name != symbol || bound == null) return false;
         if (node.Parent is UsingDirectiveSyntax directive) return usings.Contains(directive);
-        return model.GetEnclosingSymbol(node.SpanStart) is IMethodSymbol
+        return bound.ContainingAssembly?.Name == "PackageApi" && MatchesLegacySyntax(node, p.Line + 1, type) &&
+            MatchesLegacyMethod(model.GetEnclosingSymbol(node.SpanStart), type, method);
+    }
+
+    static bool MatchesLegacyMethod(ISymbol symbol, string type, string method) =>
+        symbol is IMethodSymbol
             { MethodKind: MethodKind.Ordinary, Arity: 0, Parameters.Length: 0 } declaration &&
             declaration.ContainingType.ToDisplayString() == type && declaration.Name == method;
-    }
+
+    static bool MatchesLegacySyntax(SyntaxNode node, int line, string type) =>
+        type == "ProjectSetup" ? MatchesCameraSyntax(node, line) : MatchesInputSyntax(node, line);
+
+    static bool MatchesInputSyntax(SyntaxNode node, int line) => line switch
+    {
+        43 => node.Parent?.ToString() == "EnhancedTouchSupport.Enable()",
+        87 => node.Parent is ForEachStatementSyntax loop && loop.Expression == node,
+        91 => node.Parent?.ToString() == "t.phase == UnityEngine.InputSystem.TouchPhase.Ended",
+        95 => node.Parent?.Parent?.ToString() == "mouse = Mouse.current",
+        96 => node.Parent?.ToString() == "Touchscreen.current == null",
+        _ => false
+    };
+
+    static bool MatchesCameraSyntax(SyntaxNode node, int line) => line switch
+    {
+        143 => node.Parent?.Parent?.Parent?.ToString() == "camGo.AddComponent<CinemachineBrain>",
+        147 => node.Parent?.Parent?.Parent?.ToString() == "vGo.AddComponent<CinemachineCamera>",
+        148 => node.Parent?.Parent?.ToString() == "lens = LensSettings.Default",
+        151 => node.Parent?.ToString() == "lens.ModeOverride = LensSettings.OverrideModes.Orthographic",
+        157 => node.Parent?.Parent?.Parent?.ToString() == "vGo.AddComponent<CinemachinePositionComposer>",
+        _ => false
+    };
 
     static bool HasHeroImports(SyntaxList<UsingDirectiveSyntax> usings) =>
         HasImport(usings, 5, $"using {Input};") && HasImport(usings, 6, $"using {Touch};") &&
@@ -242,16 +309,6 @@ public static class PackageNamespaces
             node.Parent is not (NameSyntax or BaseNamespaceDeclarationSyntax) &&
             node.Parent?.IsKind(SyntaxKind.SimpleMemberAccessExpression) != true,
         _ => false
-    };
-
-    static string DottedName(SyntaxNode node) => node switch
-    {
-        SimpleNameSyntax name => name.Identifier.ValueText,
-        QualifiedNameSyntax name => Append(DottedName(name.Left), name.Right),
-        AliasQualifiedNameSyntax name when name.Alias.Identifier.Text == "global" => name.Name.Identifier.ValueText,
-        MemberAccessExpressionSyntax access when access.IsKind(SyntaxKind.SimpleMemberAccessExpression) =>
-            Append(DottedName(access.Expression), access.Name),
-        _ => null
     };
 
     static string Append(string prefix, SimpleNameSyntax name) =>

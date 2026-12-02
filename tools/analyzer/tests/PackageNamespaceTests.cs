@@ -110,11 +110,20 @@ static class PackageNamespaceTests
             Write(root, "Assets/Game/Game.asmdef", """{"name":"Sandspire.Gameplay.Unity"}"""),
             Write(root, "Assets/Game/Use.cs", "using UnityEngine.InputSystem; class Uses { Mouse a; }"),
             Write(root, "Assets/Other/Other.asmdef", """{"name":"Other"}"""),
-            Write(root, "Assets/Other/Use.cs", "class Uses { Mouse a; }")
+            Write(root, "Assets/Other/Use.cs", "class Uses { Mouse a; }"),
+            Write(root, "Assets/Other/Alias.cs", """
+                using Input = UnityEngine.InputSystem;
+                class C { Input.Missing a; Input::Missing b; }
+                namespace Shadow {
+                    class UnityEngine { public class InputSystem {} }
+                    class C { UnityEngine.InputSystem.Missing a; }
+                }
+                """)
         };
         var actual = PackageNamespaces.Check(root, files, [api]);
-        Tests.Check(actual.Count == 10 && actual.Count(d => d.Path == "Assets/Use.cs" && d.Line == 4) == 4 &&
+        Tests.Check(actual.Count == 13 && actual.Count(d => d.Path == "Assets/Use.cs" && d.Line == 4) == 4 &&
             actual.Count(d => d.Path == "Assets/Editor/Scope.cs" && d.Line == 1) == 2, string.Join("\n", actual));
+        Tests.Check(actual.Count(d => d.Path == "Assets/Other/Alias.cs" && d.Line == 2) == 2, "Qualified aliases");
         Tests.Check(actual.SequenceEqual(PackageNamespaces.Check(root, files.Reverse(), [api])), "Binding order");
         Legacy(root + "-legacy", api);
     }
@@ -137,10 +146,14 @@ static class PackageNamespaceTests
         Tests.Check(PackageNamespaces.Check(root, files, [api, inputApi]).Count == 0, "Legacy sites");
         foreach (var (destination, replacement) in new[] {
             ("Assets/Other/ProjectSetup.cs", camera), (path, camera.Replace("BuildAll()", "BuildXX()")),
+            ("Assets/Other/HeroController.cs", hero),
             (path, camera.Replace("<CinemachineBrain>", "<CinemachineCamera>")),
+            (path, camera.Replace("camGo.AddComponent<CinemachineBrain>()", "other.AddComponent<CinemachineBrain>()")),
             (path, camera.Replace("using Unity.Cinemachine;", "using static Unity.Cinemachine.CinemachineBrain;")),
             (path, camera.Replace("camGo.AddComponent<CinemachineBrain>();",
                 "camGo.AddComponent<CinemachineBrain>(); camGo.AddComponent<CinemachineBrain>();")),
+            (input, hero.Replace("void ReadInput()", "void ReadElse()")),
+            (input, hero.Replace("var mouse = Mouse.current;", "var mouse = Mouse.current; var copy = Mouse.current;")),
             (input, hero.Replace("ETouch = UnityEngine.InputSystem.EnhancedTouch.Touch",
                 "ETouch = UnityEngine.InputSystem.Mouse")) })
             Tests.Check(PackageNamespaces.Check(root, [Write(root, destination, replacement)], [api, inputApi])

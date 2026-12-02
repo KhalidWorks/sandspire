@@ -181,6 +181,10 @@ static class Tests
         var package = Run("dotnet", $"\"{dll}\" \"{root}\"", repo);
         Check(package.Item1 == 1 && package.Item2.Contains(
             "Assets/A.cs:1: Assembly-CSharp: Firebase: direct API deferred until P7"), package.Item2);
+        Analyze("using static UnityEngine.InputSystem.Mouse;\nclass C { object M() => current; }");
+        package = Run("dotnet", $"\"{dll}\" \"{root}\"", repo);
+        Check(package.Item1 == 1 && package.Item2.Contains(
+            "Assets/A.cs:2: Assembly-CSharp: UnityEngine.InputSystem: API forbidden for this assembly"), package.Item2);
         Analyze("class C { void M(" + Args(5) + "){} }");
         File.WriteAllText(Path.Combine(root, "tools/analyzer/baseline.txt"), "Assets/A.cs|C.M(" + Args(5) +
             ")|parameters|4\n");

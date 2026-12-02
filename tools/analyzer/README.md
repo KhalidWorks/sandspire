@@ -125,12 +125,14 @@ any gaps that still need a Unity build or generated output.
 Roslyn binds names, aliases and explicit static members per Unity owner. The
 default Editor owner can reference the default runtime owner. Global usings
 stay within their owner. Binding uses staged Unity and Newtonsoft metadata
-and staged Input System and Cinemachine sources. Qualified names retain
-segment-based syntax coverage when unresolved. Ambiguous or unresolved short
+and staged Input System and Cinemachine sources. SDK-only runs use built-in
+declaration samples for the pinned Input System and Cinemachine migration APIs.
+Other unqualified APIs need the corresponding staged inputs. Qualified names retain
+segment-based coverage when unresolved, including prefixes with a bound alias. Ambiguous or unresolved short
 names receive no inferred target. The check does not trace inferred variable
 types, instance members, reflection or wrappers. Conditional branches are
 forced with enclosing branches, with other groups and files at default settings.
-Legacy exceptions require resolved symbols at pinned sites and root using scopes.
+Legacy exceptions require resolved package symbols, pinned syntax sites and root using scopes.
 Run `dotnet restore tools/analyzer/tests/Analyzer.Tests.csproj --locked-mode`,
 then `dotnet run --project tools/analyzer/tests/Analyzer.Tests.csproj --no-restore`
 and `python tools/ci/run_all.py`. Package diagnostics count outside the baseline.
