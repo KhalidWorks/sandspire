@@ -1090,7 +1090,7 @@
     "PLAN-INTEGRATED.md": "0968098fe5c261ec52627f2e6e6a838c68cc9dbbb5b9ebeb3b6f80e3271f6696",
     "plan-meta.json": "0af59a42ca088344e365a54350d1d336ff185a4c8c78c2a7d05b32cd98f6c6cc"
   },
-  "markdown_sha256": "1607b81b3685ef46dbb8a48df2d8a352f9602b5b4a964e2ef9995a8aeedd65db",
+  "markdown_sha256": "275c94bd59d733a3e7a5942fd65ad40f8d18a1228ab7b78dba67d7af380677a5",
   "owner_gates": {
     "android-audit-tools": {
       "decision_stage": "pre_merge_owner",
@@ -2315,8 +2315,8 @@
     {
       "cap": 800,
       "category": "tools",
-      "code_lines": 150,
-      "content": "افرض قيود namespaces للحزم بمحلل PR-004 وتحديد الوحدة من PR-005. ثبّت استثناءَي 0.2 بالمسار والتجميعة والرمز لـCinemachine في `Assets/Editor/ProjectSetup.cs` وInput System وEnhancedTouch في `Assets/Scripts/HeroController.cs`. اختبر رفض نسخة في ملف آخر. بعد PR-005A وPR-006C",
+      "code_lines": 120,
+      "content": "ابنِ قاعدة Roslyn لقيود namespaces الصريحة ومصفوفة ADR-0005، مع ملكية أقرب asmdef أو asmref ثم المالك الافتراضي. افحص Assets والحزم المضمّنة المملوكة للمشروع، وحدود الأسماء والاستيراد العادي وglobal using وusing static والأسماء المستعارة والمؤهلة. أثبت القاعدة بعينات اختبارات المحلل والتشخيص المرتب. أجّل تفعيل القاعدة في تشغيل المحلل على المشروع إلى صف الربط والاستثناءات حتى تبقى الفحوص الحالية ناجحة. بعد PR-005A وPR-006C",
       "deps": [
         "PR-005A",
         "PR-006C"
@@ -2325,19 +2325,57 @@
       "gate_keys": [
         "phase.contracts"
       ],
-      "id": "PR-006D",
+      "id": "PR-006DA",
       "libraries": [
         "NET",
         "PY"
       ],
       "merge_gate_keys": [],
       "module": "CI",
-      "paths": null,
+      "paths": [
+        "tools/analyzer/PackageNamespaces.cs",
+        "tools/analyzer/tests/Program.cs",
+        "tools/analyzer/tests/PackageNamespaceTests.cs"
+      ],
       "phase": "foundation",
-      "source_line": 25,
+      "source_line": null,
       "spec_allowance": 20,
       "status": "pending",
-      "test_lines": 75,
+      "test_lines": 65,
+      "visual": false,
+      "writer": "Sol 6.2"
+    },
+    {
+      "cap": 800,
+      "category": "tools",
+      "code_lines": 145,
+      "content": "اربط مراجع رموز الحزم غير المؤهلة عبر الاستيرادات والأسماء المستعارة. طبّق استثناءَي 0.2 الضيقين لـCinemachine في ProjectSetup.BuildAll وInput System وEnhancedTouch في HeroController.OnEnable وHeroController.ReadInput، مع تطابق المسار الكامل والمالك والرمز وهدف الاستيراد والاستخدام الحالي. اختبر رفض النسخ وتبديل المالك أو الرمز وإضافة استعمال جديد في الملف نفسه. فعّل القاعدة من نقطة دخول المحلل القائمة، خارج baseline، مع تشخيص مرتب وخروج غير صفري عند المخالفة. وثّق حدود الربط وشغّل اختبارات المحلل والمشغّل المحلي. بعد PR-006DA",
+      "deps": [
+        "PR-006DA"
+      ],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts"
+      ],
+      "id": "PR-006DB",
+      "libraries": [
+        "NET",
+        "PY"
+      ],
+      "merge_gate_keys": [],
+      "module": "CI",
+      "paths": [
+        "tools/analyzer/Program.cs",
+        "tools/analyzer/PackageNamespaces.cs",
+        "tools/analyzer/README.md",
+        "tools/analyzer/tests/Program.cs",
+        "tools/analyzer/tests/PackageNamespaceTests.cs"
+      ],
+      "phase": "foundation",
+      "source_line": null,
+      "spec_allowance": 20,
+      "status": "pending",
+      "test_lines": 70,
       "visual": false,
       "writer": "Sol 6.2"
     },
@@ -2345,10 +2383,10 @@
       "cap": 800,
       "category": "foundation",
       "code_lines": 400,
-      "content": "وسّع `FoundationLayout` بقوائم مراجع asmdef الخارجية وDLL المسبقة لـInput System وCinemachine وURP وLocalization وPerformance Testing وUnity Test Runner وNUnit وNewtonsoft. فعّل المراجع عند دخول مستهلكها المصرح له. افصل الخارجيات المعتمدة عن DAG والعد وارفض الخارجيات المجهولة والداخليات غير المحلولة. فعّل UTF للوحدات الثلاث. خصّص +30 في مصدر المولّد لجدول الحواف الداخلية المباشرة المسموح بها لكل تجميعة اختبار، و+15 لتطبيقه في فاحص PR-005، و+15 لتطبيقه في `FoundationChecks.CheckGraph`. اجعل الفاحصين يقارنان الحواف الداخلية الفعلية بقائمة التجميعة الصريحة، مع بقاء الحدود الرقمية للإنتاج ومنع حواف الإنتاج إلى الاختبارات وفحص الدورات. خصّص +35 في اختبارات الفاحصين لإثبات قبول خامس مرجع داخلي مصرّح به ورفض مرجع غير مصرّح به حتى في رسم سليم بلا دورة. جدّد البصمات واحفظ GUIDs وتحقق من الرسم والحدود والترجمة. أنشئ `TestAssemblyReferenceAllowlist.cs` في المولد ضمن الحصة القائمة. مراجع الاختبارات الداخلية تضاف هناك ويظل تعريف الخارجيات في `FoundationLayout.cs`. بعد PR-004A وPR-006D، وقبل أي توسيع لمراجع الاختبارات",
+      "content": "وسّع `FoundationLayout` بقوائم مراجع asmdef الخارجية وDLL المسبقة لـInput System وCinemachine وURP وLocalization وPerformance Testing وUnity Test Runner وNUnit وNewtonsoft. فعّل المراجع عند دخول مستهلكها المصرح له. افصل الخارجيات المعتمدة عن DAG والعد وارفض الخارجيات المجهولة والداخليات غير المحلولة. فعّل UTF للوحدات الثلاث. خصّص +30 في مصدر المولّد لجدول الحواف الداخلية المباشرة المسموح بها لكل تجميعة اختبار، و+15 لتطبيقه في فاحص PR-005، و+15 لتطبيقه في `FoundationChecks.CheckGraph`. اجعل الفاحصين يقارنان الحواف الداخلية الفعلية بقائمة التجميعة الصريحة، مع بقاء الحدود الرقمية للإنتاج ومنع حواف الإنتاج إلى الاختبارات وفحص الدورات. خصّص +35 في اختبارات الفاحصين لإثبات قبول خامس مرجع داخلي مصرّح به ورفض مرجع غير مصرّح به حتى في رسم سليم بلا دورة. جدّد البصمات واحفظ GUIDs وتحقق من الرسم والحدود والترجمة. أنشئ `TestAssemblyReferenceAllowlist.cs` في المولد ضمن الحصة القائمة. مراجع الاختبارات الداخلية تضاف هناك ويظل تعريف الخارجيات في `FoundationLayout.cs`. بعد PR-004A وPR-006DB، وقبل أي توسيع لمراجع الاختبارات",
       "deps": [
         "PR-004A",
-        "PR-006D"
+        "PR-006DB"
       ],
       "evidence_for": [],
       "gate_keys": [
@@ -2406,8 +2444,8 @@
     {
       "cap": 800,
       "category": "foundation",
-      "code_lines": 270,
-      "content": "وحّد أوامر Unity Test وAndroid CLI فوق `BuildScript` و`build.ps1` مع SHA وملف APK وسجل النتائج وحفظ إعدادات البناء الموثوق. بعد PR-006C",
+      "code_lines": 105,
+      "content": "أضف نقطة دخول Android موثوق فوق BuildScript تستخدم مشهد Ascent الملتزم وتتطلب SHA صالحًا ومسار APK وتحافظ على الدخول القديم. أعد استخدام ختم APK ونظّف الملفات المؤقتة المملوكة للتشغيل. احفظ ProjectSettings كما يسلسلها Unity المقفل وتحقق من IL2CPP وARM64 فقط وmin SDK 26 وtarget SDK 36 وPortrait وVulkan مع GLES3. أثبت نجاح البناء المباشر من نسخة نظيفة وثبات الملفات المتتبعة ورفض SHA الغائب أو غير الصالح وتنظيف الختم عند الفشل. بعد PR-006C",
       "deps": [
         "PR-006C"
       ],
@@ -2415,16 +2453,79 @@
       "gate_keys": [
         "phase.contracts"
       ],
-      "id": "PR-007C",
+      "id": "PR-007CA",
       "libraries": [
         "UE",
         "UTF"
       ],
       "merge_gate_keys": [],
       "module": "Unity",
-      "paths": null,
+      "paths": [
+        "Assets/Editor/BuildScript.cs",
+        "ProjectSettings/ProjectSettings.asset"
+      ],
       "phase": "foundation",
-      "source_line": 28,
+      "source_line": null,
+      "spec_allowance": 20,
+      "status": "pending",
+      "test_lines": 0,
+      "visual": false,
+      "writer": "Terra 6.2"
+    },
+    {
+      "cap": 800,
+      "category": "foundation",
+      "code_lines": 125,
+      "content": "أضف وضع Tests المحلي في build.ps1 فوق Unity المقفل. ادعم مسارات Unity والمشروع والمخرجات ذات الفراغات، وتحقق من SHA ونظافة الملفات المتتبعة قبل المرحلة وبعدها. شغّل EditMode القائم، وسجّل Unity وSHA والحالة ورمز الخروج والسجل وXML والعدد والنتائج والمدة. ارفض إخفاق Unity وXML الغائب أو التالف أو الفارغ أو الفاشل من دون قبول آثار قديمة. تحقق من اختبارات الحركة وSHA وتجارب الفشل، مع إبقاء مسار البناء القديم متاحًا حتى اكتمال الأمر الموحد. بعد PR-007CA",
+      "deps": [
+        "PR-007CA"
+      ],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts"
+      ],
+      "id": "PR-007CB",
+      "libraries": [
+        "UE",
+        "UTF"
+      ],
+      "merge_gate_keys": [],
+      "module": "Unity",
+      "paths": [
+        "tools/build/build.ps1"
+      ],
+      "phase": "foundation",
+      "source_line": null,
+      "spec_allowance": 20,
+      "status": "pending",
+      "test_lines": 0,
+      "visual": false,
+      "writer": "Terra 6.2"
+    },
+    {
+      "cap": 800,
+      "category": "foundation",
+      "code_lines": 115,
+      "content": "أكمل build.ps1 بأوضاع Tests وAndroid وAll، مع إيقاف All عند فشل الاختبارات وتسجيل المراحل غير المشغلة. استخدم SDK وNDK وOpenJDK المضمّنة وإعداد لغة Java المعتمد. مرّر SHA وAPK إلى نقطة الدخول الموثوقة. ارفض APK قديمًا أو غائبًا أو غير صالح وإخفاق Unity أو تغير الرأس أو الملفات المتتبعة. سجّل مسار APK وحجمه وطابق ختمه مع الرأس. شغّل الفحوص المحلية وUnity لكل وضع وPlayMode حيث ينطبق، وثبّت APK وشغّله على Android وطابق سجل SHA ووثّق قبول الحركة والمظهر بلقطة أو فيديو.",
+      "deps": [
+        "PR-007CB"
+      ],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts"
+      ],
+      "id": "PR-007CC",
+      "libraries": [
+        "UE",
+        "UTF"
+      ],
+      "merge_gate_keys": [],
+      "module": "Unity",
+      "paths": [
+        "tools/build/build.ps1"
+      ],
+      "phase": "foundation",
+      "source_line": null,
       "spec_allowance": 20,
       "status": "pending",
       "test_lines": 0,
@@ -2456,9 +2557,9 @@
       "cap": 800,
       "category": "foundation",
       "code_lines": 200,
-      "content": "ثبّت مرجع Built-in وSHA والبيئة ومدخلات وآثار الاندفاع والاصطدام والقتل ورد الشحنة والسحبة أثناء الضربة. ضع التسجيل والتشغيل في `Assembly-CSharp` واستخرج المساعدات لحفظ سقف `HeroController.cs` الحالي، 265 سطرًا و16 حقلًا. مرّر العينات والزمن الصريح إلى مدخل الإطار وبدء وانتهاء `HitStopRunner`، واعزل `timeScale` في المحول الحي. اضبط الزمن غير المقاس ومعامل القياس في المشغل واحفظ ترتيب التحديث. ضع مشغل `-executeMethod` في `Assembly-CSharp-Editor` لمقارنة الآثار وإرجاع فشل عند الانحراف. شغّل اختبارات الحركة الثمانية في تجميعتها الحالية. بعد PR-007C وقبل PR-007A",
+      "content": "ثبّت مرجع Built-in وSHA والبيئة ومدخلات وآثار الاندفاع والاصطدام والقتل ورد الشحنة والسحبة أثناء الضربة. ضع التسجيل والتشغيل في `Assembly-CSharp` واستخرج المساعدات لحفظ سقف `HeroController.cs` الحالي، 265 سطرًا و16 حقلًا. مرّر العينات والزمن الصريح إلى مدخل الإطار وبدء وانتهاء `HitStopRunner`، واعزل `timeScale` في المحول الحي. اضبط الزمن غير المقاس ومعامل القياس في المشغل واحفظ ترتيب التحديث. ضع مشغل `-executeMethod` في `Assembly-CSharp-Editor` لمقارنة الآثار وإرجاع فشل عند الانحراف. شغّل اختبارات الحركة الثمانية في تجميعتها الحالية. بعد PR-007CC وقبل PR-007A",
       "deps": [
-        "PR-007C"
+        "PR-007CC"
       ],
       "evidence_for": [],
       "gate_keys": [
@@ -3093,10 +3194,10 @@
       "cap": 2500,
       "category": "json",
       "code_lines": 310,
-      "content": "مخططات Balance وEnemies وSkills بالحقول المطلوبة والحدود والمعرّفات. بعد PR-010B وPR-006D",
+      "content": "مخططات Balance وEnemies وSkills بالحقول المطلوبة والحدود والمعرّفات. بعد PR-010B وPR-006DB",
       "deps": [
         "PR-010B",
-        "PR-006D"
+        "PR-006DB"
       ],
       "evidence_for": [],
       "gate_keys": [
@@ -4433,9 +4534,9 @@
       "cap": 1000,
       "category": "gameplay",
       "code_lines": 185,
-      "content": "Gate 0 وفق GDD §§4.2 و4.8 و15.3 و15.7–15.8. سلّم APK Android ARM64 قابلًا للتثبيت مع SHA ونجاح حالات الحركة الثماني ودليل المشاهد الثلاثة والانزلاق والاصطدام والهبوط والإعادة بالسقوط والزر بعد تصفية الأهداف. أثبت الصعود بلا أعداء وثلاث ضربات متتالية واستعادة التحكم بعد اندفاعتين فاشلتين. على هاتف خالد قارن 12%/15% أولًا بإبطاء ثابت، ثم ×0.35/×0.6 بالحجم المختار، ببذور ثابتة وترتيب موزع وسرعة 26 ثابتة. قارن الشحنتين المتجددتين بالاندفاع غير المحدود وسجّل قرار خالد. أرفق الإعداد الفعلي وملخص القياس وصلاحية العينات لكل تجربة مع دليل لزمني التصويب والاندفاع من الالتقاط إلى المحاكاة والعرض. طابق SHA في التقرير المحلي مع ختم APK. أثبت عزل سحب الزر والإذن والنبضتين مع تشغيل الاهتزاز وإيقافه. بعد PR-007C وPR-025C وPR-026B وPR-026E",
+      "content": "Gate 0 وفق GDD §§4.2 و4.8 و15.3 و15.7–15.8. سلّم APK Android ARM64 قابلًا للتثبيت مع SHA ونجاح حالات الحركة الثماني ودليل المشاهد الثلاثة والانزلاق والاصطدام والهبوط والإعادة بالسقوط والزر بعد تصفية الأهداف. أثبت الصعود بلا أعداء وثلاث ضربات متتالية واستعادة التحكم بعد اندفاعتين فاشلتين. على هاتف خالد قارن 12%/15% أولًا بإبطاء ثابت، ثم ×0.35/×0.6 بالحجم المختار، ببذور ثابتة وترتيب موزع وسرعة 26 ثابتة. قارن الشحنتين المتجددتين بالاندفاع غير المحدود وسجّل قرار خالد. أرفق الإعداد الفعلي وملخص القياس وصلاحية العينات لكل تجربة مع دليل لزمني التصويب والاندفاع من الالتقاط إلى المحاكاة والعرض. طابق SHA في التقرير المحلي مع ختم APK. أثبت عزل سحب الزر والإذن والنبضتين مع تشغيل الاهتزاز وإيقافه. بعد PR-007CC وPR-025C وPR-026B وPR-026E",
       "deps": [
-        "PR-007C",
+        "PR-007CC",
         "PR-025C",
         "PR-026B",
         "PR-026E"
@@ -7117,12 +7218,12 @@
       "cap": 1000,
       "category": "gameplay",
       "code_lines": 360,
-      "content": "اجمع أدلة Android فعليًا واربطها بختم APK وSHA. سجّل CPU/GPU وGC والذاكرة والتحميل والحرارة وتجاوز الميزانية وزمن الإدخال وصلاحية العينات. `capture_android_slice.py` 135، `summarize_slice_perf.py` 120، `validate_device_evidence.py` 75، `android_slice_runbook.md` 30، `test_device_evidence.py` 95. بعد PR-047 وPR-047BA وPR-043B وPR-007C",
+      "content": "اجمع أدلة Android فعليًا واربطها بختم APK وSHA. سجّل CPU/GPU وGC والذاكرة والتحميل والحرارة وتجاوز الميزانية وزمن الإدخال وصلاحية العينات. `capture_android_slice.py` 135، `summarize_slice_perf.py` 120، `validate_device_evidence.py` 75، `android_slice_runbook.md` 30، `test_device_evidence.py` 95. بعد PR-047 وPR-047BA وPR-043B وPR-007CC",
       "deps": [
         "PR-047",
         "PR-047BA",
         "PR-043B",
-        "PR-007C"
+        "PR-007CC"
       ],
       "evidence_for": [],
       "gate_keys": [
@@ -10484,11 +10585,11 @@
       "cap": 1000,
       "category": "gameplay",
       "code_lines": 290,
-      "content": "`dependency-allowlist.json` 35، `manifest.json` 15، `THIRD_PARTY_NOTICES.md` 25، `FoundationLayout.cs` 45، `AddressablesCompatibilityProbe.cs` 50، سكربت UPM لـPR-006A/006F حصة 45، قاعدة namespaces لـPR-006D حصة 25، `DEPENDENCIES.md` 30 و`p3-upm-resolution.md` 20. اعرض الإصدارات والمصادر والحواف المقفلة على خالد قبل التفعيل باستخدام إصدار PR-025D. عند اختلافها أبلغ `NEEDS_LIBRARY`. جدّد القفل والتجميعات وافحص ARM64 IL2CPP. الاستخدام المباشر في Infrastructure وEditor مع استثناء Localization القائم. `AddressablesCompatibilityTests.cs` 80 وحصة اختبارات DependencyGate والمحلل 20 لاختلاف القفل وحدود الوحدات. بعد PR-076A وPR-005 وPR-006D وPR-006F وPR-025D",
+      "content": "`dependency-allowlist.json` 35، `manifest.json` 15، `THIRD_PARTY_NOTICES.md` 25، `FoundationLayout.cs` 45، `AddressablesCompatibilityProbe.cs` 50، سكربت UPM لـPR-006A/006F حصة 45، قاعدة namespaces لـPR-006DB حصة 25، `DEPENDENCIES.md` 30 و`p3-upm-resolution.md` 20. اعرض الإصدارات والمصادر والحواف المقفلة على خالد قبل التفعيل باستخدام إصدار PR-025D. عند اختلافها أبلغ `NEEDS_LIBRARY`. جدّد القفل والتجميعات وافحص ARM64 IL2CPP. الاستخدام المباشر في Infrastructure وEditor مع استثناء Localization القائم. `AddressablesCompatibilityTests.cs` 80 وحصة اختبارات DependencyGate والمحلل 20 لاختلاف القفل وحدود الوحدات. بعد PR-076A وPR-005 وPR-006DB وPR-006F وPR-025D",
       "deps": [
         "PR-076A",
         "PR-005",
-        "PR-006D",
+        "PR-006DB",
         "PR-006F",
         "PR-025D"
       ],
@@ -23790,6 +23891,73 @@
       "completion_alias": "PR-139DB",
       "id": "PR-139D",
       "literal": "| PR-139D | Docs / Gate 5 | `gate5_release_decision.md` 175، `release_rollout_and_recovery.md` 125، `rc_open_issues.md` 90. أغلق Gate 5 وفق §15.7 بأدلة D وSHA وبصمتَي الشحنتين ونتائج `python tools/ci/run_all.py` وEditMode وPlayMode وأدلة الهاتف والمتجرين، وصفر P0/P1 وصفر دليل إلزامي مفقود. سجّل شاهد PR-133B وإعادته في PR-138D لكلا المرشحين من حزمة PR-139C مع تحقق PR-139B. اشترط PASS لاستعادة الرصيد المتبقي والتقدم على المنصتين قبل طرح الحزم. سجّل موافقة خالد على جاهزية المنتج وقرار الطرح العام للشحنتين المحددتين، ومسؤول الإيقاف وخطة وقف الطرح والإعلانات والتقدم إلى إصلاح يحفظ التقدم. يدمج autopilot بعد gate وSonnet وCodex PASS. بعد PR-139C وPR-138D | Claude | 390 | 0 | — |"
+    },
+    {
+      "completion_alias": "PR-006DB",
+      "evidence_remap": {},
+      "id": "PR-006D",
+      "row": {
+        "cap": 800,
+        "category": "tools",
+        "code_lines": 150,
+        "content": "افرض قيود namespaces للحزم بمحلل PR-004 وتحديد الوحدة من PR-005. ثبّت استثناءَي 0.2 بالمسار والتجميعة والرمز لـCinemachine في `Assets/Editor/ProjectSetup.cs` وInput System وEnhancedTouch في `Assets/Scripts/HeroController.cs`. اختبر رفض نسخة في ملف آخر. بعد PR-005A وPR-006C",
+        "deps": [
+          "PR-005A",
+          "PR-006C"
+        ],
+        "evidence_for": [],
+        "gate_keys": [
+          "phase.contracts"
+        ],
+        "id": "PR-006D",
+        "libraries": [
+          "NET",
+          "PY"
+        ],
+        "merge_gate_keys": [],
+        "module": "CI",
+        "paths": null,
+        "phase": "foundation",
+        "source_line": 25,
+        "spec_allowance": 20,
+        "status": "pending",
+        "test_lines": 75,
+        "visual": false,
+        "writer": "Sol 6.2"
+      }
+    },
+    {
+      "completion_alias": "PR-007CC",
+      "evidence_remap": {},
+      "id": "PR-007C",
+      "row": {
+        "cap": 800,
+        "category": "foundation",
+        "code_lines": 270,
+        "content": "وحّد أوامر Unity Test وAndroid CLI فوق `BuildScript` و`build.ps1` مع SHA وملف APK وسجل النتائج وحفظ إعدادات البناء الموثوق. بعد PR-006C",
+        "deps": [
+          "PR-006C"
+        ],
+        "evidence_for": [],
+        "gate_keys": [
+          "phase.contracts"
+        ],
+        "id": "PR-007C",
+        "libraries": [
+          "UE",
+          "UTF"
+        ],
+        "merge_gate_keys": [],
+        "module": "Unity",
+        "paths": null,
+        "phase": "foundation",
+        "source_line": 28,
+        "spec_allowance": 20,
+        "status": "pending",
+        "test_lines": 0,
+        "visual": false,
+        "writer": "Terra 6.2"
+      }
     }
   ]
 }
