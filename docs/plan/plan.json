@@ -1090,7 +1090,7 @@
     "PLAN-INTEGRATED.md": "0968098fe5c261ec52627f2e6e6a838c68cc9dbbb5b9ebeb3b6f80e3271f6696",
     "plan-meta.json": "0af59a42ca088344e365a54350d1d336ff185a4c8c78c2a7d05b32cd98f6c6cc"
   },
-  "markdown_sha256": "275c94bd59d733a3e7a5942fd65ad40f8d18a1228ab7b78dba67d7af380677a5",
+  "markdown_sha256": "d0c49a72cc7c0c00f664ca90289ba543a4723626037729bebecf1986d9e4fa67",
   "owner_gates": {
     "android-audit-tools": {
       "decision_stage": "pre_merge_owner",
@@ -2348,7 +2348,7 @@
     {
       "cap": 800,
       "category": "tools",
-      "code_lines": 145,
+      "code_lines": 240,
       "content": "اربط مراجع رموز الحزم غير المؤهلة عبر الاستيرادات والأسماء المستعارة. طبّق استثناءَي 0.2 الضيقين لـCinemachine في ProjectSetup.BuildAll وInput System وEnhancedTouch في HeroController.OnEnable وHeroController.ReadInput، مع تطابق المسار الكامل والمالك والرمز وهدف الاستيراد والاستخدام الحالي. اختبر رفض النسخ وتبديل المالك أو الرمز وإضافة استعمال جديد في الملف نفسه. فعّل القاعدة من نقطة دخول المحلل القائمة، خارج baseline، مع تشخيص مرتب وخروج غير صفري عند المخالفة. وثّق حدود الربط وشغّل اختبارات المحلل والمشغّل المحلي. بعد PR-006DA",
       "deps": [
         "PR-006DA"
@@ -2375,7 +2375,7 @@
       "source_line": null,
       "spec_allowance": 20,
       "status": "pending",
-      "test_lines": 70,
+      "test_lines": 130,
       "visual": false,
       "writer": "Sol 6.2"
     },
