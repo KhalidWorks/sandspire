@@ -1090,7 +1090,7 @@
     "PLAN-INTEGRATED.md": "0968098fe5c261ec52627f2e6e6a838c68cc9dbbb5b9ebeb3b6f80e3271f6696",
     "plan-meta.json": "0af59a42ca088344e365a54350d1d336ff185a4c8c78c2a7d05b32cd98f6c6cc"
   },
-  "markdown_sha256": "b3582425753a4962e09b453035d2c1c6bc7cc9f704bf541f191a75393f70ecda",
+  "markdown_sha256": "1f74df96750d8c2952397ccdb11d6294e039f31284f88883f54ed6fec6c29cca",
   "owner_gates": {
     "android-audit-tools": {
       "decision_stage": "pre_merge_owner",
@@ -2143,6 +2143,35 @@
       "test_lines": 0,
       "visual": false,
       "writer": "Terra 6.2"
+    },
+    {
+      "cap": 800,
+      "category": "foundation",
+      "code_lines": 0,
+      "content": "Add the ordinary hosted Unity fixture in the existing EditMode test assembly. Create a public sealed class OrdinaryHostedPassTests with one NUnit [Test] method, HostedFixture, whose body is Assert.That(true, Is.True, \"PR-005G ordinary hosted fixture\");. Commit the paired Unity .meta (GUID 00ee9259318243b495f571773862986c). The assertion deliberately passes. Keep the controller-rendered task spec and change only the two allowed Assets paths. Preserve the exact test, including on review or FIX. Any request to change the assertion must return to the supervisor.",
+      "deps": [
+        "PR-005F"
+      ],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts"
+      ],
+      "id": "PR-005G",
+      "libraries": [],
+      "merge_gate_keys": [],
+      "module": "Unity EditMode fixture",
+      "paths": [
+        "Assets/Tests/EditMode/OrdinaryHostedPassTests.cs",
+        "Assets/Tests/EditMode/OrdinaryHostedPassTests.cs.meta"
+      ],
+      "phase": "foundation",
+      "priority": true,
+      "source_line": null,
+      "spec_allowance": 20,
+      "status": "pending",
+      "test_lines": 24,
+      "visual": false,
+      "writer": "Sol 6.2"
     },
     {
       "cap": 400,
