@@ -1,6 +1,7 @@
 # Test assembly direct references
 
-Status: Proposed
+Status: Accepted
+Decision reference: Khalid, 2026-12-02, supervision session, verbatim «اقبلها وكمل» (recorded in the supervisor STATE and the controller journal).
 
 GDD §§14.4, 14.9; Architecture §3 and §10.1. Acceptance requires Khalid's recorded approval;
 record its decision reference here when changing status to Accepted. This proposal changes no active gate.
