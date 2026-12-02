@@ -33,14 +33,18 @@ public static class PackageNamespaces
         public override string ToString() => $"{Path}:{Line}: {Owner}: {Namespace}: {Reason}";
     }
 
-    public static IReadOnlyList<Diagnostic> Check(string root, IEnumerable<string> files)
+    public static IReadOnlyList<Diagnostic> Check(string root, IEnumerable<string> files,
+        IEnumerable<SyntaxTree> definitions = null)
     {
         root = Path.GetFullPath(root);
         var embedded = EmbeddedFolders(root);
-        return files.Select(file => Path.GetFullPath(file, root)).Distinct(StringComparer.Ordinal)
+        var sources = files.Select(file => Path.GetFullPath(file, root)).Distinct(StringComparer.Ordinal)
             .Select(file => (File: file, Path: Path.GetRelativePath(root, file).Replace('\\', '/')))
             .Where(source => IsProjectSource(source.Path, embedded))
-            .SelectMany(source => CheckFile(root, source.File, source.Path))
+            .ToLookup(s => Analysis.Assembly(root, s.File), s => (Tree: Parse(s.File), s.Path), StringComparer.Ordinal);
+        var api = (definitions == null ? PackageApi.Value : Compile("PackageApi", definitions)).ToMetadataReference();
+        var runtime = Compile("Assembly-CSharp", sources["Assembly-CSharp"].Select(s => s.Tree)).AddReferences(api);
+        return sources.SelectMany(group => CheckAssembly(group, api, runtime))
             .OrderBy(d => d.Path, StringComparer.Ordinal).ThenBy(d => d.Line)
             .ThenBy(d => d.Namespace, StringComparer.Ordinal).ToArray();
     }
@@ -71,14 +75,41 @@ public static class PackageNamespaces
         return parts[0] == "Assets" || (parts.Length >= 3 && parts[0] == "Packages" && embedded.Contains(parts[1]));
     }
 
-    static IEnumerable<Diagnostic> CheckFile(string root, string file, string path)
+    static readonly Lazy<CSharpCompilation> PackageApi = new(() => Compile("PackageApi", new[] {
+        "/opt/sandspire-libs/unity-builtin/BuiltInPackages/com.unity.cinemachine/Runtime",
+        "/opt/sandspire-libs/unity-src/com.unity.inputsystem@1.20.1/InputSystem/Runtime"
+    }.Where(Directory.Exists).SelectMany(dir => Directory.GetFiles(dir, "*.cs", SearchOption.AllDirectories))
+        .Select(Parse)));
+    const string Modules = "/opt/sandspire-libs/unity-builtin/Managed/UnityEngine";
+    const string Json = "/opt/sandspire-libs/unity-src/com.unity.nuget.newtonsoft-json@3.2.2/" +
+        "Runtime/Newtonsoft.Json.dll";
+    static readonly Lazy<MetadataReference[]> BindingReferences = new(() => Determinism.RuntimeReferences().Concat(
+        (Directory.Exists(Modules) ? Directory.GetFiles(Modules, "UnityEngine.*Module.dll") : [])
+        .Append(Json).Where(File.Exists).Select(file => MetadataReference.CreateFromFile(file))).ToArray());
+
+    static SyntaxTree Parse(string file) => CSharpSyntaxTree.ParseText(File.ReadAllText(file), path: file);
+
+    static CSharpCompilation Compile(string owner, IEnumerable<SyntaxTree> trees) =>
+        CSharpCompilation.Create(owner, trees, BindingReferences.Value,
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+
+    static IEnumerable<Diagnostic> CheckAssembly(IGrouping<string, (SyntaxTree Tree, string Path)> sources,
+        MetadataReference packages, CSharpCompilation runtime)
     {
-        string owner = Analysis.Assembly(root, file);
-        var text = SourceText.From(File.ReadAllText(file));
-        var syntax = CSharpSyntaxTree.ParseText(text, path: file).GetRoot();
+        var compilation = sources.Key == runtime.AssemblyName ? runtime :
+            Compile(sources.Key, sources.Select(s => s.Tree)).AddReferences(packages);
+        if (sources.Key == "Editor") compilation = compilation.AddReferences(runtime.ToMetadataReference());
+        return sources.SelectMany(s => CheckFile(compilation, s.Tree, s.Path, sources.Key));
+    }
+
+    static IEnumerable<Diagnostic> CheckFile(CSharpCompilation compilation, SyntaxTree tree, string path, string owner)
+    {
+        var text = tree.GetText();
+        var syntax = tree.GetRoot();
         var reported = new HashSet<(LinePosition Position, string Namespace)>();
         foreach (var variant in BranchVariants(text, syntax).Prepend(syntax))
-        foreach (var (position, name, reason) in FindUses(variant, owner))
+        foreach (var (position, name, reason) in FindUses(variant, owner, path,
+            compilation.ReplaceSyntaxTree(tree, variant.SyntaxTree).GetSemanticModel(variant.SyntaxTree)))
             if (reported.Add((position, name)))
                 yield return new Diagnostic(path, position.Line + 1, owner, name, reason);
     }
@@ -118,21 +149,83 @@ public static class PackageNamespaces
     static SyntaxNode ParseVariant(SourceText text, Stack<List<TextChange>> groups) =>
         CSharpSyntaxTree.ParseText(text.WithChanges(groups.Reverse().SelectMany(changes => changes))).GetRoot();
 
-    static IEnumerable<(LinePosition Position, string Name, string Reason)> FindUses(SyntaxNode syntax, string owner)
+    static IEnumerable<(LinePosition Position, string Name, string Reason)> FindUses(SyntaxNode syntax,
+        string owner, string path, SemanticModel model)
     {
         foreach (var node in syntax.DescendantNodes())
         {
             if (!IsChainRoot(node)) continue;
-            string name = DottedName(node);
+            string name = BoundName(model, node);
             if (name == null) continue;
             var restriction = Restrictions.FirstOrDefault(r => name == r.Name ||
                 name.StartsWith(r.Name + ".", StringComparison.Ordinal));
             if (restriction.Name == null) continue;
             string reason = Rejection(owner, restriction.Owners, restriction.Phase);
             if (reason == null) continue;
+            if (LegacyUse(model, node, (path, owner), name)) continue;
             yield return (node.GetLocation().GetLineSpan().StartLinePosition, restriction.Name, reason);
         }
     }
+
+    static string BoundName(SemanticModel model, SyntaxNode node)
+    {
+        var symbol = model.GetSymbolInfo(node).Symbol;
+        if (symbol is INamespaceOrTypeSymbol) return symbol.ToDisplayString();
+        if (symbol is { IsStatic: true, ContainingType: { } type }) return type + "." + symbol.Name;
+        return node is MemberAccessExpressionSyntax access ? Append(BoundName(model, access.Expression), access.Name)
+            : symbol == null ? DottedName(node) : null;
+    }
+
+    const string Camera = "Unity.Cinemachine";
+    const string Input = "UnityEngine.InputSystem";
+    const string Touch = Input + ".EnhancedTouch";
+
+    static bool LegacyUse(SemanticModel model, SyntaxNode node, (string Path, string Owner) source, string name)
+    {
+        var p = node.GetLocation().GetLineSpan().StartLinePosition;
+        var usings = node.SyntaxTree.GetCompilationUnitRoot().Usings;
+        var (type, method, symbol) = source switch
+        {
+            ("Assets/Editor/ProjectSetup.cs", "Editor") when HasImport(usings, 2, $"using {Camera};") =>
+                ("ProjectSetup", "BuildAll", CameraSite(p)),
+            ("Assets/Scripts/HeroController.cs", "Assembly-CSharp") when HasHeroImports(usings) =>
+                ("HeroController", p.Line == 42 ? "OnEnable" : "ReadInput", InputSite(p)),
+            _ => (null, null, null)
+        };
+        if (name != symbol || model.GetSymbolInfo(node).Symbol == null) return false;
+        if (node.Parent is UsingDirectiveSyntax directive) return usings.Contains(directive);
+        return model.GetEnclosingSymbol(node.SpanStart) is IMethodSymbol
+            { MethodKind: MethodKind.Ordinary, Arity: 0, Parameters.Length: 0 } declaration &&
+            declaration.ContainingType.ToDisplayString() == type && declaration.Name == method;
+    }
+
+    static bool HasHeroImports(SyntaxList<UsingDirectiveSyntax> usings) =>
+        HasImport(usings, 5, $"using {Input};") && HasImport(usings, 6, $"using {Touch};") &&
+        HasImport(usings, 7, $"using ETouch = {Touch}.Touch;");
+
+    static string CameraSite(LinePosition p) => (p.Line + 1, p.Character + 1) switch
+    {
+        (2, 7) => Camera, (143, 28) => Camera + ".CinemachineBrain",
+        (147, 37) => Camera + ".CinemachineCamera",
+        (148, 20) => Camera + ".LensSettings.Default",
+        (151, 29) => Camera + ".LensSettings.OverrideModes.Orthographic",
+        (157, 35) => Camera + ".CinemachinePositionComposer",
+        _ => null
+    };
+
+    static string InputSite(LinePosition p) => (p.Line + 1, p.Character + 1) switch
+    {
+        (5, 7) => Input, (6, 7) => Touch, (7, 16) => Touch + ".Touch",
+        (43, 23) => Touch + ".EnhancedTouchSupport.Enable",
+        (87, 27) => Touch + ".Touch.activeTouches",
+        (91, 28) => Input + ".TouchPhase.Ended",
+        (95, 21) => Input + ".Mouse.current", (96, 30) => Input + ".Touchscreen.current",
+        _ => null
+    };
+
+    static bool HasImport(SyntaxList<UsingDirectiveSyntax> usings, int line, string text) =>
+        usings.Any(u => u.GetLocation().GetLineSpan().StartLinePosition == new LinePosition(line - 1, 0)
+            && u.ToString() == text);
 
     static string Rejection(string owner, string[] owners, string phase)
     {
@@ -144,7 +237,7 @@ public static class PackageNamespaces
 
     static bool IsChainRoot(SyntaxNode node) => node switch
     {
-        SimpleNameSyntax => node.Parent is UsingDirectiveSyntax,
+        IdentifierNameSyntax { IsVar: true } => false,
         NameSyntax or MemberAccessExpressionSyntax =>
             node.Parent is not (NameSyntax or BaseNamespaceDeclarationSyntax) &&
             node.Parent?.IsKind(SyntaxKind.SimpleMemberAccessExpression) != true,

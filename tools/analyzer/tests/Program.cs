@@ -177,6 +177,11 @@ static class Tests
         File.WriteAllText(Path.Combine(root, "tools/analyzer/baseline.txt"), "Assets/A.cs|C.M(" + Args(5) +
             ")|parameters|5\n");
         Check(Run("dotnet", $"\"{dll}\" \"{root}\"", repo).Item1 == 0, "baseline accepted");
+        Analyze("using Firebase; class C { void M(" + Args(5) + "){} }");
+        var package = Run("dotnet", $"\"{dll}\" \"{root}\"", repo);
+        Check(package.Item1 == 1 && package.Item2.Contains(
+            "Assets/A.cs:1: Assembly-CSharp: Firebase: direct API deferred until P7"), package.Item2);
+        Analyze("class C { void M(" + Args(5) + "){} }");
         File.WriteAllText(Path.Combine(root, "tools/analyzer/baseline.txt"), "Assets/A.cs|C.M(" + Args(5) +
             ")|parameters|4\n");
         Check(Run("dotnet", $"\"{dll}\" \"{root}\"", repo).Item1 != 0, "baseline increase");
