@@ -1090,7 +1090,7 @@
     "PLAN-INTEGRATED.md": "0968098fe5c261ec52627f2e6e6a838c68cc9dbbb5b9ebeb3b6f80e3271f6696",
     "plan-meta.json": "0af59a42ca088344e365a54350d1d336ff185a4c8c78c2a7d05b32cd98f6c6cc"
   },
-  "markdown_sha256": "d0c49a72cc7c0c00f664ca90289ba543a4723626037729bebecf1986d9e4fa67",
+  "markdown_sha256": "b3582425753a4962e09b453035d2c1c6bc7cc9f704bf541f191a75393f70ecda",
   "owner_gates": {
     "android-audit-tools": {
       "decision_stage": "pre_merge_owner",
@@ -2382,8 +2382,8 @@
     {
       "cap": 800,
       "category": "foundation",
-      "code_lines": 400,
-      "content": "وسّع `FoundationLayout` بقوائم مراجع asmdef الخارجية وDLL المسبقة لـInput System وCinemachine وURP وLocalization وPerformance Testing وUnity Test Runner وNUnit وNewtonsoft. فعّل المراجع عند دخول مستهلكها المصرح له. افصل الخارجيات المعتمدة عن DAG والعد وارفض الخارجيات المجهولة والداخليات غير المحلولة. فعّل UTF للوحدات الثلاث. خصّص +30 في مصدر المولّد لجدول الحواف الداخلية المباشرة المسموح بها لكل تجميعة اختبار، و+15 لتطبيقه في فاحص PR-005، و+15 لتطبيقه في `FoundationChecks.CheckGraph`. اجعل الفاحصين يقارنان الحواف الداخلية الفعلية بقائمة التجميعة الصريحة، مع بقاء الحدود الرقمية للإنتاج ومنع حواف الإنتاج إلى الاختبارات وفحص الدورات. خصّص +35 في اختبارات الفاحصين لإثبات قبول خامس مرجع داخلي مصرّح به ورفض مرجع غير مصرّح به حتى في رسم سليم بلا دورة. جدّد البصمات واحفظ GUIDs وتحقق من الرسم والحدود والترجمة. أنشئ `TestAssemblyReferenceAllowlist.cs` في المولد ضمن الحصة القائمة. مراجع الاختبارات الداخلية تضاف هناك ويظل تعريف الخارجيات في `FoundationLayout.cs`. بعد PR-004A وPR-006DB، وقبل أي توسيع لمراجع الاختبارات",
+      "code_lines": 65,
+      "content": "طبّق ADR-test-assembly-references. أنشئ TestAssemblyReferenceAllowlist.cs (30) وملف meta (5) كمصدر وحيد للحواف الداخلية المباشرة والحصص. ابدأ بـCore إلى Foundation، وPlayMode إلى Foundation وGameplay.Unity، وEditor إلى Foundation وEditor. اجعل فاحص Python يقرأ المصدر من المشروع المرشح بالمكتبة القياسية (15)، وطبّق العضوية في FoundationChecks.CheckGraph (15)، بما فيها Foundation وContracts. خصّص 20 لاختبارات FoundationChecks و15 لاختبارات Python: خمس حواف مدرجة متميزة بعد Foundation وContracts في DAG ثم حافة محلولة غير مدرجة بالعدد نفسه وتشخيص العضوية. أبقِ حدود الإنتاج والدورات والمسار القديم لاختبارات EditMode صالحًا. أبقِ مخرجات المولّد مطابقة وشغّل فحوص Python المرشحة وفحص Foundation. بعد PR-004A وPR-006DB",
       "deps": [
         "PR-004A",
         "PR-006DB"
@@ -2393,7 +2393,7 @@
         "phase.contracts",
         "test-assembly-adr"
       ],
-      "id": "PR-006E",
+      "id": "PR-006EA",
       "libraries": [
         "UE",
         "UTF",
@@ -2402,12 +2402,96 @@
       ],
       "merge_gate_keys": [],
       "module": "Foundation",
-      "paths": null,
+      "paths": [
+        "Assets/_Sandspire/Editor/Generators/TestAssemblyReferenceAllowlist.cs",
+        "Assets/_Sandspire/Editor/Generators/TestAssemblyReferenceAllowlist.cs.meta",
+        "Assets/_Sandspire/Tests/Editor/FoundationChecks.cs",
+        "tools/ci/check_asmdef_deps.py",
+        "tools/ci/test_asmdef_deps.py"
+      ],
       "phase": "foundation",
-      "source_line": 26,
+      "source_line": null,
       "spec_allowance": 20,
       "status": "pending",
-      "test_lines": 190,
+      "test_lines": 35,
+      "visual": false,
+      "writer": "Terra 6.2"
+    },
+    {
+      "cap": 800,
+      "category": "foundation",
+      "code_lines": 210,
+      "content": "عرّف في FoundationLayout (95) سياسة asmdef وDLL حسب المستهلك: Input System لـGameplay.Unity، Cinemachine لـPresentation، URP لهما، Localization لـUI وEditor، Newtonsoft لـContent وInfrastructure وEditor ضمن الحدود المعتمدة، Performance Testing للاختبارات المصرح لها، وUnity Test Runner وNUnit للاختبارات المصرح لها بما فيها مراجع EditMode القديمة الحالية فقط. احفظ استثناءات ADR-0005 وPR-006F. اجعل فاحص Python (115) يقرأ السياسة من المصدر المرشح، واستخدمها في FoundationChecks. حلّ الداخلي بالاسم وGUID وارفض الغائب والملتبس والخارجي المجهول أو غير المصرح للمستهلك في الحقلين. استبعد الخارجي المصرح من العد وDAG. خصّص 50 لتغييرات FoundationChecks و85 لاختبارات Python. اختبر في الفاحصين الرفض والقبول وعدّ الإنتاج وحواف الإنتاج إلى الاختبار بما فيها Editor وComposition والدورات وnoEngineReferences. أبقِ المخرجات الحالية مطابقة وأجّل تفعيل المولّد إلى الصف التالي. شغّل فحوص Python المرشحة وفحص Foundation. بعد PR-006EA",
+      "deps": [
+        "PR-006EA"
+      ],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts",
+        "test-assembly-adr"
+      ],
+      "id": "PR-006EB",
+      "libraries": [
+        "UE",
+        "UTF",
+        "PY",
+        "NET"
+      ],
+      "merge_gate_keys": [],
+      "module": "Foundation",
+      "paths": [
+        "Assets/_Sandspire/Editor/Generators/FoundationLayout.cs",
+        "Assets/_Sandspire/Tests/Editor/FoundationChecks.cs",
+        "tools/ci/check_asmdef_deps.py",
+        "tools/ci/test_asmdef_deps.py"
+      ],
+      "phase": "foundation",
+      "source_line": null,
+      "spec_allowance": 20,
+      "status": "pending",
+      "test_lines": 135,
+      "visual": false,
+      "writer": "Terra 6.2"
+    },
+    {
+      "cap": 800,
+      "category": "foundation",
+      "code_lines": 125,
+      "content": "اربط FoundationLayout (50) بمصدر الحواف وسياسة الخارجيات، وفعّل المرجع عند دخول المستهلك المصرح له مع الحزمة المعتمدة المتاحة. فعّل UTF من القفل الحالي: Core وEditor للمحرر فقط وPlayMode لبناء الاختبارات فقط. أبقِ الحواف الأولية؛ أي حافة ضرورية إضافية تسجّل ضمن 5 أسطر تعديل محجوزة هنا مع إبقاء جدول المصدر ضمن حصته الأصلية 30 مع المستهلك والهدف والصف وحصته وتجدّد في التغيير نفسه. جدّد asmdefs الثلاثة (15 لكل ملف) والبصمات (25) ذريًا، مع ثلاث تعديلات مولّدة وصفر إضافات وحذف وحفظ GUIDs وملفات meta. اختبر إعدادات UTF في FoundationChecks (20). شغّل Unity المقفل للتوليد مرتين وقارن البايتات وGUIDs، وشغّل check_generated.py وFoundationChecks.Run لتجميعات Foundation الـ21 وEditMode وPlayMode بمخرجات منفصلة، مع دليل الاكتشاف والترجمة للتجميعات بلا حالات. شغّل فاحصي Python المرشحين وrun_all.py وسجّل الجرد والنتائج والأعداد والمدد. حافظ على نطاق Foundation وحدود المعمارية بلا تغيير للحزم أو المشاهد أو المشغّل. بعد PR-006EB وقبل أي توسيع لاحق لمراجع الاختبار",
+      "deps": [
+        "PR-006EB"
+      ],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts",
+        "test-assembly-adr"
+      ],
+      "id": "PR-006EC",
+      "libraries": [
+        "UE",
+        "UTF",
+        "PY",
+        "NET"
+      ],
+      "merge_gate_keys": [],
+      "module": "Foundation",
+      "paths": [
+        "Assets/_Sandspire/Editor/Generators/FoundationLayout.cs",
+        "Assets/_Sandspire/Editor/Generators/TestAssemblyReferenceAllowlist.cs",
+        "Assets/_Sandspire/Tests/Editor/FoundationChecks.cs",
+        "Assets/_Sandspire/Tests/Core/Sandspire.Tests.Core.asmdef",
+        "Assets/_Sandspire/Tests/Core/Sandspire.Tests.Core.asmdef.meta",
+        "Assets/_Sandspire/Tests/Editor/Sandspire.Tests.Editor.asmdef",
+        "Assets/_Sandspire/Tests/Editor/Sandspire.Tests.Editor.asmdef.meta",
+        "Assets/_Sandspire/Tests/PlayMode/Sandspire.Tests.PlayMode.asmdef",
+        "Assets/_Sandspire/Tests/PlayMode/Sandspire.Tests.PlayMode.asmdef.meta",
+        "tools/ci/generated_baseline.json"
+      ],
+      "phase": "foundation",
+      "source_line": null,
+      "spec_allowance": 20,
+      "status": "pending",
+      "test_lines": 20,
       "visual": false,
       "writer": "Terra 6.2"
     },
@@ -2415,11 +2499,11 @@
       "cap": 800,
       "category": "tools",
       "code_lines": 85,
-      "content": "طبّق استثناء PR-004C في DependencyGate وقائمة `FoundationLayout`. اقبل في P0 حافة Localization إلى Addressables المقفلة، واختبر رفض إدراج Addressables مباشرةً أو دخوله من حافة أخرى في P0. أجز `Unity.ResourceManager` لـUI وEditor فقط ضمن الاستثناء واختبر رفض مرجعه في وحدة أخرى. يؤجّل تفعيل المراجع وتركيب الحزم إلى PR-025D. طابق حل Unity الفعلي مع كامل القائمة المعتمدة والمقفلة، وأوقف إدخال الحزمة عند أي اختلاف `NEEDS_LIBRARY`. بعد PR-004C وPR-006A وPR-006E",
+      "content": "طبّق استثناء PR-004C في DependencyGate وقائمة `FoundationLayout`. اقبل في P0 حافة Localization إلى Addressables المقفلة، واختبر رفض إدراج Addressables مباشرةً أو دخوله من حافة أخرى في P0. أجز `Unity.ResourceManager` لـUI وEditor فقط ضمن الاستثناء واختبر رفض مرجعه في وحدة أخرى. يؤجّل تفعيل المراجع وتركيب الحزم إلى PR-025D. طابق حل Unity الفعلي مع كامل القائمة المعتمدة والمقفلة، وأوقف إدخال الحزمة عند أي اختلاف `NEEDS_LIBRARY`. بعد PR-004C وPR-006A وPR-006EC",
       "deps": [
         "PR-004C",
         "PR-006A",
-        "PR-006E"
+        "PR-006EC"
       ],
       "evidence_for": [],
       "gate_keys": [
@@ -2585,10 +2669,10 @@
       "cap": 800,
       "category": "foundation",
       "code_lines": 360,
-      "content": "حوّل 0.2 إلى URP واقفل الحزم وحدّث اختيار المواد في `ProjectSetup` وقارن اللقطات وابنِ Android. أضف مراجع URP اللازمة في المولد لـGameplay.Unity وPresentation حسب الاستخدام وحدّث البصمات. طابق حل Unity الفعلي مع كامل القائمة المعتمدة والمقفلة، وأوقف إدخال الحزمة عند أي اختلاف `NEEDS_LIBRARY`. بعد PR-008A وPR-006E",
+      "content": "حوّل 0.2 إلى URP واقفل الحزم وحدّث اختيار المواد في `ProjectSetup` وقارن اللقطات وابنِ Android. أضف مراجع URP اللازمة في المولد لـGameplay.Unity وPresentation حسب الاستخدام وحدّث البصمات. طابق حل Unity الفعلي مع كامل القائمة المعتمدة والمقفلة، وأوقف إدخال الحزمة عند أي اختلاف `NEEDS_LIBRARY`. بعد PR-008A وPR-006EC",
       "deps": [
         "PR-008A",
-        "PR-006E"
+        "PR-006EC"
       ],
       "evidence_for": [],
       "gate_keys": [
@@ -2641,11 +2725,11 @@
       "cap": 800,
       "category": "foundation",
       "code_lines": 600,
-      "content": "انقل ذريًا كل `Assets/Scripts` و`Assets/Editor` والاختبارات القديمة. ضع `HeroController` و`HeroVisual` و`HudOverlay` و`Metrics` و`Haptics` و`SwordTrail` و`Target` و`CameraTarget` و`DashModel` ومساعدات الأثر في Gameplay.Unity/Legacy. احفظ namespaces، ومنها النطاق العام لـ`HeroController` ضمن 265 سطرًا و16 حقلًا. أعد تسمية `DashSettings` إلى `LegacyDashSettings` مع GUID الأصل. انقل `BuildSha` و`BuildShaLogger` إلى مسار بناء دائم في Gameplay.Unity، و`ProjectSetup` و`BuildScript` ومشغل الأثر إلى Editor، واختبارات الحركة وSHA إلى Tests.Core. احذف مولد Ascent وكاميرته واستعمال Cinemachine واستدعاء `BuildAll`. احتفظ بالمشهد الملتزم و`ConfigurePlayer` وإعداد استيراد البطل. اقرأ Ascent الملتزم في نقاط البناء القديمة وأبقِ `ProjectSetup` ضمن 350 سطرًا. أزل تجميعتي النموذج القديم، وفعّل Input System لـGameplay.Unity ومرجعها من Tests.Core في المولد وجدّد البصمات. أزل استثناءَي PR-006D وأعد مفاتيح PR-005 وPR-005A و`baseline.txt` واستثناءات `LEGACY` بالمسار والتجميعة والرمز، ومنها `Sandspire.Infrastructure` لـ`BuildShaLogger`. حدّث `-executeMethod`. افحص GUIDs ومراجع Ascent ولقطته، وقارن الآثار الخمسة وشغّل الاختبارات وابنِ Android. بعد PR-007B وPR-008A وPR-006E",
+      "content": "انقل ذريًا كل `Assets/Scripts` و`Assets/Editor` والاختبارات القديمة. ضع `HeroController` و`HeroVisual` و`HudOverlay` و`Metrics` و`Haptics` و`SwordTrail` و`Target` و`CameraTarget` و`DashModel` ومساعدات الأثر في Gameplay.Unity/Legacy. احفظ namespaces، ومنها النطاق العام لـ`HeroController` ضمن 265 سطرًا و16 حقلًا. أعد تسمية `DashSettings` إلى `LegacyDashSettings` مع GUID الأصل. انقل `BuildSha` و`BuildShaLogger` إلى مسار بناء دائم في Gameplay.Unity، و`ProjectSetup` و`BuildScript` ومشغل الأثر إلى Editor، واختبارات الحركة وSHA إلى Tests.Core. احذف مولد Ascent وكاميرته واستعمال Cinemachine واستدعاء `BuildAll`. احتفظ بالمشهد الملتزم و`ConfigurePlayer` وإعداد استيراد البطل. اقرأ Ascent الملتزم في نقاط البناء القديمة وأبقِ `ProjectSetup` ضمن 350 سطرًا. أزل تجميعتي النموذج القديم، وفعّل Input System لـGameplay.Unity ومرجعها من Tests.Core في المولد وجدّد البصمات. أزل استثناءَي PR-006D وأعد مفاتيح PR-005 وPR-005A و`baseline.txt` واستثناءات `LEGACY` بالمسار والتجميعة والرمز، ومنها `Sandspire.Infrastructure` لـ`BuildShaLogger`. حدّث `-executeMethod`. افحص GUIDs ومراجع Ascent ولقطته، وقارن الآثار الخمسة وشغّل الاختبارات وابنِ Android. بعد PR-007B وPR-008A وPR-006EC",
       "deps": [
         "PR-007B",
         "PR-008A",
-        "PR-006E"
+        "PR-006EC"
       ],
       "evidence_for": [],
       "gate_keys": [
@@ -2700,10 +2784,10 @@
       "cap": 800,
       "category": "foundation",
       "code_lines": 240,
-      "content": "مولّد حتمي بإصدار مثبت واشتقاق بذرة الغرفة والتيارات الأربع واختبار المتجهات المرجعية. بعد PR-005A وPR-006E",
+      "content": "مولّد حتمي بإصدار مثبت واشتقاق بذرة الغرفة والتيارات الأربع واختبار المتجهات المرجعية. بعد PR-005A وPR-006EC",
       "deps": [
         "PR-005A",
-        "PR-006E"
+        "PR-006EC"
       ],
       "evidence_for": [],
       "gate_keys": [
@@ -2729,10 +2813,10 @@
       "cap": 800,
       "category": "foundation",
       "code_lines": 220,
-      "content": "`Vec2` والرياضيات النقية واختبار الحالات الحدية. بعد PR-005A وPR-006E",
+      "content": "`Vec2` والرياضيات النقية واختبار الحالات الحدية. بعد PR-005A وPR-006EC",
       "deps": [
         "PR-005A",
-        "PR-006E"
+        "PR-006EC"
       ],
       "evidence_for": [],
       "gate_keys": [
@@ -2758,10 +2842,10 @@
       "cap": 800,
       "category": "foundation",
       "code_lines": 260,
-      "content": "معرّفات المحتوى والكيان والاندفاع والجولة والغرفة والحدث والمعاملة مع الصلاحية والترتيب الثابت. بعد PR-005A وPR-006E",
+      "content": "معرّفات المحتوى والكيان والاندفاع والجولة والغرفة والحدث والمعاملة مع الصلاحية والترتيب الثابت. بعد PR-005A وPR-006EC",
       "deps": [
         "PR-005A",
-        "PR-006E"
+        "PR-006EC"
       ],
       "evidence_for": [],
       "gate_keys": [
@@ -2815,10 +2899,10 @@
       "cap": 800,
       "category": "foundation",
       "code_lines": 240,
-      "content": "مخازن ومجمّعات ثابتة السعة مع كشف التجاوز والتحقق من عدم التخصيص. اقفل Performance Testing وأضف مرجعه إلى Tests.Core في المولد وجدّد البصمات. بعد PR-005A وPR-006E",
+      "content": "مخازن ومجمّعات ثابتة السعة مع كشف التجاوز والتحقق من عدم التخصيص. اقفل Performance Testing وأضف مرجعه إلى Tests.Core في المولد وجدّد البصمات. بعد PR-005A وPR-006EC",
       "deps": [
         "PR-005A",
-        "PR-006E"
+        "PR-006EC"
       ],
       "evidence_for": [],
       "gate_keys": [
@@ -2874,10 +2958,10 @@
       "cap": 800,
       "category": "foundation",
       "code_lines": 75,
-      "content": "واجهة سجل المحاكاة وبيانات تجاوز السعة بلا تخصيص داخل الخطوة. بعد PR-005A وPR-006E",
+      "content": "واجهة سجل المحاكاة وبيانات تجاوز السعة بلا تخصيص داخل الخطوة. بعد PR-005A وPR-006EC",
       "deps": [
         "PR-005A",
-        "PR-006E"
+        "PR-006EC"
       ],
       "evidence_for": [],
       "gate_keys": [
@@ -3276,10 +3360,10 @@
       "cap": 1000,
       "category": "gameplay",
       "code_lines": 305,
-      "content": "ثبّت Newtonsoft في manifest والقفل وقائمة السماح وأضف `Newtonsoft.Json.dll` إلى Content عبر المولد. قارئ JSON صارم وتشخيص الملف والحقل. بعد PR-014AC وPR-006E",
+      "content": "ثبّت Newtonsoft في manifest والقفل وقائمة السماح وأضف `Newtonsoft.Json.dll` إلى Content عبر المولد. قارئ JSON صارم وتشخيص الملف والحقل. بعد PR-014AC وPR-006EC",
       "deps": [
         "PR-014AC",
-        "PR-006E"
+        "PR-006EC"
       ],
       "evidence_for": [],
       "gate_keys": [
@@ -3421,10 +3505,10 @@
       "cap": 1000,
       "category": "gameplay",
       "code_lines": 105,
-      "content": "نماذج كتالوج تشغيل نقية للبحث بالمعرف وتوجيه C# المولد تحت `Generated` إلى Content عبر `.asmref`. سجّل `.asmref` وملفات `.meta` في `generated_baseline.json`. بعد PR-014C وPR-006E",
+      "content": "نماذج كتالوج تشغيل نقية للبحث بالمعرف وتوجيه C# المولد تحت `Generated` إلى Content عبر `.asmref`. سجّل `.asmref` وملفات `.meta` في `generated_baseline.json`. بعد PR-014C وPR-006EC",
       "deps": [
         "PR-014C",
-        "PR-006E"
+        "PR-006EC"
       ],
       "evidence_for": [],
       "gate_keys": [
@@ -3998,9 +4082,9 @@
       "cap": 1000,
       "category": "gameplay",
       "code_lines": 250,
-      "content": "تابع البطل رأسيًا واضبط الحصر والتكبير والاهتزاز في `CameraRigAdapter`. طبّق تأطير 12% أو 15% من ارتفاع منطقة اللعب بالتكبير مع ثبات حجم البطل وتصادمه. استخدم Cinemachine المقفل وأضف مرجع Presentation في المولد. بعد PR-006E وPR-013AE وPR-023B",
+      "content": "تابع البطل رأسيًا واضبط الحصر والتكبير والاهتزاز في `CameraRigAdapter`. طبّق تأطير 12% أو 15% من ارتفاع منطقة اللعب بالتكبير مع ثبات حجم البطل وتصادمه. استخدم Cinemachine المقفل وأضف مرجع Presentation في المولد. بعد PR-006EC وPR-013AE وPR-023B",
       "deps": [
-        "PR-006E",
+        "PR-006EC",
         "PR-013AE",
         "PR-023B"
       ],
@@ -4781,11 +4865,11 @@
       "cap": 1000,
       "category": "gameplay",
       "code_lines": 195,
-      "content": "سجل إصابة مباشرة واحدة لكل هدف واندفاعة بسعة محددة وفشل ظاهر عند الفيضان وتصفير المحاولة. `HitRegistry.cs` 125، `DashHitKey.cs` 50، مرجع Combat في `Tests.Core` عبر `TestAssemblyReferenceAllowlist.cs` والتوليد والبصمات 20، `HitRegistryTests.cs` 105. بعد PR-027 وPR-011A وPR-006E",
+      "content": "سجل إصابة مباشرة واحدة لكل هدف واندفاعة بسعة محددة وفشل ظاهر عند الفيضان وتصفير المحاولة. `HitRegistry.cs` 125، `DashHitKey.cs` 50، مرجع Combat في `Tests.Core` عبر `TestAssemblyReferenceAllowlist.cs` والتوليد والبصمات 20، `HitRegistryTests.cs` 105. بعد PR-027 وPR-011A وPR-006EC",
       "deps": [
         "PR-027",
         "PR-011A",
-        "PR-006E"
+        "PR-006EC"
       ],
       "evidence_for": [],
       "gate_keys": [
@@ -5316,11 +5400,11 @@
       "cap": 1000,
       "category": "gameplay",
       "code_lines": 310,
-      "content": "يملك العدو الحياة والموضع والدفاع والحالة، وتعريفه السلوكي منفصل عن DTO. `EnemyState.cs` 125، `EnemyDefinition.cs` 75، `EnemyCombatTarget.cs` 90، مرجع Enemies في `Tests.Core` عبر `TestAssemblyReferenceAllowlist.cs` وتجديد البصمات 20، `EnemyStateTests.cs` 105. بعد PR-027 وPR-030B وPR-006E",
+      "content": "يملك العدو الحياة والموضع والدفاع والحالة، وتعريفه السلوكي منفصل عن DTO. `EnemyState.cs` 125، `EnemyDefinition.cs` 75، `EnemyCombatTarget.cs` 90، مرجع Enemies في `Tests.Core` عبر `TestAssemblyReferenceAllowlist.cs` وتجديد البصمات 20، `EnemyStateTests.cs` 105. بعد PR-027 وPR-030B وPR-006EC",
       "deps": [
         "PR-027",
         "PR-030B",
-        "PR-006E"
+        "PR-006EC"
       ],
       "evidence_for": [],
       "gate_keys": [
@@ -5347,11 +5431,11 @@
       "cap": 1000,
       "category": "gameplay",
       "code_lines": 350,
-      "content": "نموذج ومحلل نقي لخريطة نصية داخل JSON. `RoomPlan.cs` 105، `RoomTextParser.cs` 110، `RoomTile.cs` 45، `RoomParseResult.cs` 70، مرجع Rooms في `Tests.Core` عبر `TestAssemblyReferenceAllowlist.cs` وتجديد البصمات 20، `RoomTextParserTests.cs` 120. بعد PR-046A وPR-014AB وPR-006E",
+      "content": "نموذج ومحلل نقي لخريطة نصية داخل JSON. `RoomPlan.cs` 105، `RoomTextParser.cs` 110، `RoomTile.cs` 45، `RoomParseResult.cs` 70، مرجع Rooms في `Tests.Core` عبر `TestAssemblyReferenceAllowlist.cs` وتجديد البصمات 20، `RoomTextParserTests.cs` 120. بعد PR-046A وPR-014AB وPR-006EC",
       "deps": [
         "PR-046A",
         "PR-014AB",
-        "PR-006E"
+        "PR-006EC"
       ],
       "evidence_for": [],
       "gate_keys": [
@@ -5378,12 +5462,12 @@
       "cap": 1000,
       "category": "gameplay",
       "code_lines": 310,
-      "content": "جهّز البطل ومقاطعه وثلاث هيئات أعداء وفن الشريحة المؤقت. استورد GLB عبر `AssetDatabase` باستخدام glTFast المقفل. `slice_asset_recipes.json` 100، `SliceAssetImporter.cs` 110، `asset-rights.json` 75، `slice-art-checklist.md` 25. تحقق من الحقوق والقبضة والعمامة والوضوح على الهاتف. بعد PR-040A وPR-040B وPR-037 وPR-006E",
+      "content": "جهّز البطل ومقاطعه وثلاث هيئات أعداء وفن الشريحة المؤقت. استورد GLB عبر `AssetDatabase` باستخدام glTFast المقفل. `slice_asset_recipes.json` 100، `SliceAssetImporter.cs` 110، `asset-rights.json` 75، `slice-art-checklist.md` 25. تحقق من الحقوق والقبضة والعمامة والوضوح على الهاتف. بعد PR-040A وPR-040B وPR-037 وPR-006EC",
       "deps": [
         "PR-040A",
         "PR-040B",
         "PR-037",
-        "PR-006E"
+        "PR-006EC"
       ],
       "evidence_for": [],
       "gate_keys": [
@@ -5415,7 +5499,7 @@
         "PR-027E",
         "PR-024E",
         "PR-046A",
-        "PR-006E"
+        "PR-006EC"
       ],
       "evidence_for": [],
       "gate_keys": [
@@ -5805,7 +5889,7 @@
         "PR-038A",
         "PR-039B",
         "PR-023A",
-        "PR-006E"
+        "PR-006EC"
       ],
       "evidence_for": [],
       "gate_keys": [
@@ -6172,7 +6256,7 @@
         "PR-035E",
         "PR-037C",
         "PR-040C",
-        "PR-006E"
+        "PR-006EC"
       ],
       "evidence_for": [],
       "gate_keys": [
@@ -6415,7 +6499,7 @@
         "PR-032A",
         "PR-035E",
         "PR-036",
-        "PR-006E"
+        "PR-006EC"
       ],
       "evidence_for": [],
       "gate_keys": [
@@ -6695,7 +6779,7 @@
         "PR-039D",
         "PR-032A",
         "PR-034B",
-        "PR-006E"
+        "PR-006EC"
       ],
       "evidence_for": [],
       "gate_keys": [
@@ -6729,7 +6813,7 @@
         "PR-034",
         "PR-034A",
         "PR-021",
-        "PR-006E"
+        "PR-006EC"
       ],
       "evidence_for": [],
       "gate_keys": [
@@ -6793,7 +6877,7 @@
         "PR-031A",
         "PR-035C",
         "PR-034D",
-        "PR-006E"
+        "PR-006EC"
       ],
       "evidence_for": [],
       "gate_keys": [
@@ -6966,7 +7050,7 @@
         "PR-025A",
         "PR-024D",
         "PR-026B",
-        "PR-006E"
+        "PR-006EC"
       ],
       "evidence_for": [],
       "gate_keys": [
@@ -7036,7 +7120,7 @@
         "PR-013AC",
         "PR-018A",
         "PR-025A",
-        "PR-006E"
+        "PR-006EC"
       ],
       "evidence_for": [],
       "gate_keys": [
@@ -7192,7 +7276,7 @@
       "deps": [
         "PR-046G",
         "PR-046H",
-        "PR-006E"
+        "PR-006EC"
       ],
       "evidence_for": [],
       "gate_keys": [
@@ -7877,7 +7961,7 @@
         "PR-048E",
         "PR-031",
         "PR-028A",
-        "PR-006E"
+        "PR-006EC"
       ],
       "evidence_for": [],
       "gate_keys": [
@@ -7973,7 +8057,7 @@
         "PR-014AB",
         "PR-014C",
         "PR-062B",
-        "PR-006E"
+        "PR-006EC"
       ],
       "evidence_for": [],
       "gate_keys": [
@@ -8070,11 +8154,11 @@
       "cap": 1000,
       "category": "gameplay",
       "code_lines": 400,
-      "content": "`SkillCatalog.cs` 110، `SkillDefinition.cs` 75، `SkillLevels.cs` 85، `SkillEligibility.cs` 110، `TestAssemblyReferenceAllowlist.cs` والتجديد 20 لـSkills في Tests.Core. أهلية §8.4 والمستويات والفتح وشريك التركيبة. `SkillEligibilityTests.cs` 140. بعد PR-048D وPR-074I وPR-006E",
+      "content": "`SkillCatalog.cs` 110، `SkillDefinition.cs` 75، `SkillLevels.cs` 85، `SkillEligibility.cs` 110، `TestAssemblyReferenceAllowlist.cs` والتجديد 20 لـSkills في Tests.Core. أهلية §8.4 والمستويات والفتح وشريك التركيبة. `SkillEligibilityTests.cs` 140. بعد PR-048D وPR-074I وPR-006EC",
       "deps": [
         "PR-048D",
         "PR-074I",
-        "PR-006E"
+        "PR-006EC"
       ],
       "evidence_for": [],
       "gate_keys": [
@@ -8371,7 +8455,7 @@
       "deps": [
         "PR-062A",
         "PR-035C",
-        "PR-006E"
+        "PR-006EC"
       ],
       "evidence_for": [],
       "gate_keys": [
@@ -8457,11 +8541,11 @@
       "cap": 600,
       "category": "sensitive",
       "code_lines": 380,
-      "content": "`RewardLedger.cs` 120، `Wallet.cs` 80، `RewardKeyFactory.cs` 90، `EconomyService.cs` 70، `TestAssemblyReferenceAllowlist.cs` وتجديد 20 لـEconomy في Tests.Core. مفاتيح الزيارة وأول فوز `first:<tower_id>` والأرصدة والإيصال الأصلي للتكرار. `RewardLedgerTests.cs` 175. بعد PR-048B وPR-048Z وPR-006E",
+      "content": "`RewardLedger.cs` 120، `Wallet.cs` 80، `RewardKeyFactory.cs` 90، `EconomyService.cs` 70، `TestAssemblyReferenceAllowlist.cs` وتجديد 20 لـEconomy في Tests.Core. مفاتيح الزيارة وأول فوز `first:<tower_id>` والأرصدة والإيصال الأصلي للتكرار. `RewardLedgerTests.cs` 175. بعد PR-048B وPR-048Z وPR-006EC",
       "deps": [
         "PR-048B",
         "PR-048ZB",
-        "PR-006E"
+        "PR-006EC"
       ],
       "evidence_for": [],
       "gate_keys": [
@@ -8671,7 +8755,7 @@
         "PR-062A",
         "PR-050A",
         "PR-064XB",
-        "PR-006E"
+        "PR-006EC"
       ],
       "evidence_for": [],
       "gate_keys": [
@@ -9173,7 +9257,7 @@
         "PR-062A",
         "PR-055B",
         "PR-074J",
-        "PR-006E"
+        "PR-006EC"
       ],
       "evidence_for": [],
       "gate_keys": [
@@ -9997,7 +10081,7 @@
         "PR-060",
         "PR-067E",
         "PR-074M",
-        "PR-006E"
+        "PR-006EC"
       ],
       "evidence_for": [],
       "gate_keys": [
@@ -10157,7 +10241,7 @@
         "PR-074EA",
         "PR-074F",
         "PR-074J",
-        "PR-006E"
+        "PR-006EC"
       ],
       "evidence_for": [],
       "gate_keys": [
@@ -11049,7 +11133,7 @@
       "content": "`UpgradeTree.cs` 100، `UpgradeQuotePolicy.cs` 85، `PermanentStatBuilder.cs` 100، `ProgressionService.cs` 85، `TestAssemblyReferenceAllowlist.cs` حصة 20 لمراجع Tests.Core. المسارات الأربعة ومتطلبات المستويات وسقوف §§9.5 و8.5 واقتباس مطابق للالتزام. `UpgradeTreeTests.cs` 190. بعد PR-077H",
       "deps": [
         "PR-077H",
-        "PR-006E"
+        "PR-006EC"
       ],
       "evidence_for": [],
       "gate_keys": [
@@ -14718,7 +14802,7 @@
         "PR-099XB",
         "PR-093G",
         "PR-074J",
-        "PR-006E"
+        "PR-006EC"
       ],
       "evidence_for": [],
       "gate_keys": [
@@ -16032,11 +16116,11 @@
       "cap": 800,
       "category": "tools",
       "code_lines": 135,
-      "content": "`TestAssemblyReferenceAllowlist.cs` ‏55، `P5AssemblyRules.cs` ‏45، `generated_baseline.json` ‏35. أعد توليد مراجع Tests.Core وTests.Editor وPlayMode عبر FoundationGenerator وسجّل البصمات. `P5AssemblyGraphTests.cs` ‏70 للرسم والحواف و`noEngineReferences`. بعد PR-102X وPR-113X وPR-006E",
+      "content": "`TestAssemblyReferenceAllowlist.cs` ‏55، `P5AssemblyRules.cs` ‏45، `generated_baseline.json` ‏35. أعد توليد مراجع Tests.Core وTests.Editor وPlayMode عبر FoundationGenerator وسجّل البصمات. `P5AssemblyGraphTests.cs` ‏70 للرسم والحواف و`noEngineReferences`. بعد PR-102X وPR-113X وPR-006EC",
       "deps": [
         "PR-102X",
         "PR-113X",
-        "PR-006E"
+        "PR-006EC"
       ],
       "evidence_for": [],
       "gate_keys": [
@@ -18468,11 +18552,11 @@
       "cap": 800,
       "category": "tools",
       "code_lines": 130,
-      "content": "`TestAssemblyReferenceAllowlist.cs` حتى 55 للمراجع الداخلية المباشرة (15 + 40 من الحصتين الأصليتين)، `P6AssemblyRules.cs` 45، و`generated_baseline.json` 30. قِس نهاية `TestAssemblyReferenceAllowlist.cs` عند ≤350. `P6AssemblyGraphTests.cs` 75 للرسم و`noEngineReferences` وحدود الاستيراد. بعد PR-114T وPR-102W وPR-006E",
+      "content": "`TestAssemblyReferenceAllowlist.cs` حتى 55 للمراجع الداخلية المباشرة (15 + 40 من الحصتين الأصليتين)، `P6AssemblyRules.cs` 45، و`generated_baseline.json` 30. قِس نهاية `TestAssemblyReferenceAllowlist.cs` عند ≤350. `P6AssemblyGraphTests.cs` 75 للرسم و`noEngineReferences` وحدود الاستيراد. بعد PR-114T وPR-102W وPR-006EC",
       "deps": [
         "PR-114T",
         "PR-102W",
-        "PR-006E"
+        "PR-006EC"
       ],
       "evidence_for": [],
       "gate_keys": [
@@ -20798,12 +20882,12 @@
       "cap": 800,
       "category": "tools",
       "code_lines": 335,
-      "content": "`P7DependencyRules.cs` 105، `TestAssemblyReferenceAllowlist.cs` +25، `P7AssemblyReferences.cs` 75، `dependency_gate.py` +55، `dependency-allowlist.json` +35، `generated_baseline.json` +35، `run_all.py` +5. ثبّت حافتَي `Sandspire.Tests.Editor → Sandspire.Infrastructure` و`Sandspire.Tests.Editor → Sandspire.Composition` صراحةً في قائمة PR-006E قبل اختبارات الخصوصية والتركيب في P7، مع حفظ أي حافة قائمة مرة واحدة. ولّد asmdef وجدّد البصمات واحصر SDKs في Infrastructure والمحللات في Editor/BuildTools وافحص المصادر والتبعيات العابرة والأصول الأصلية. `test_p7_dependency_gate.py` 45 دائمًا و`P7DependencyRulesTests.cs` 60 تتضمن إثبات الحافتين في الرسم المولّد. بعد PR-127C وPR-127B وPR-114U وPR-006E",
+      "content": "`P7DependencyRules.cs` 105، `TestAssemblyReferenceAllowlist.cs` +25، `P7AssemblyReferences.cs` 75، `dependency_gate.py` +55، `dependency-allowlist.json` +35، `generated_baseline.json` +35، `run_all.py` +5. ثبّت حافتَي `Sandspire.Tests.Editor → Sandspire.Infrastructure` و`Sandspire.Tests.Editor → Sandspire.Composition` صراحةً في قائمة PR-006EC قبل اختبارات الخصوصية والتركيب في P7، مع حفظ أي حافة قائمة مرة واحدة. ولّد asmdef وجدّد البصمات واحصر SDKs في Infrastructure والمحللات في Editor/BuildTools وافحص المصادر والتبعيات العابرة والأصول الأصلية. `test_p7_dependency_gate.py` 45 دائمًا و`P7DependencyRulesTests.cs` 60 تتضمن إثبات الحافتين في الرسم المولّد. بعد PR-127C وPR-127B وPR-114U وPR-006EC",
       "deps": [
         "PR-127C",
         "PR-127B",
         "PR-114U",
-        "PR-006E"
+        "PR-006EC"
       ],
       "evidence_for": [],
       "gate_keys": [
@@ -23110,7 +23194,7 @@
         "PR-127D",
         "PR-136C",
         "PR-137C",
-        "PR-006E"
+        "PR-006EC"
       ],
       "evidence_for": [],
       "gate_keys": [
@@ -23316,7 +23400,7 @@
         "PR-126GA",
         "PR-136F",
         "PR-139E",
-        "PR-006E"
+        "PR-006EC"
       ],
       "evidence_for": [],
       "gate_keys": [
@@ -23955,6 +24039,43 @@
         "spec_allowance": 20,
         "status": "pending",
         "test_lines": 0,
+        "visual": false,
+        "writer": "Terra 6.2"
+      }
+    },
+    {
+      "completion_alias": "PR-006EC",
+      "evidence_remap": {},
+      "id": "PR-006E",
+      "row": {
+        "cap": 800,
+        "category": "foundation",
+        "code_lines": 400,
+        "content": "وسّع `FoundationLayout` بقوائم مراجع asmdef الخارجية وDLL المسبقة لـInput System وCinemachine وURP وLocalization وPerformance Testing وUnity Test Runner وNUnit وNewtonsoft. فعّل المراجع عند دخول مستهلكها المصرح له. افصل الخارجيات المعتمدة عن DAG والعد وارفض الخارجيات المجهولة والداخليات غير المحلولة. فعّل UTF للوحدات الثلاث. خصّص +30 في مصدر المولّد لجدول الحواف الداخلية المباشرة المسموح بها لكل تجميعة اختبار، و+15 لتطبيقه في فاحص PR-005، و+15 لتطبيقه في `FoundationChecks.CheckGraph`. اجعل الفاحصين يقارنان الحواف الداخلية الفعلية بقائمة التجميعة الصريحة، مع بقاء الحدود الرقمية للإنتاج ومنع حواف الإنتاج إلى الاختبارات وفحص الدورات. خصّص +35 في اختبارات الفاحصين لإثبات قبول خامس مرجع داخلي مصرّح به ورفض مرجع غير مصرّح به حتى في رسم سليم بلا دورة. جدّد البصمات واحفظ GUIDs وتحقق من الرسم والحدود والترجمة. أنشئ `TestAssemblyReferenceAllowlist.cs` في المولد ضمن الحصة القائمة. مراجع الاختبارات الداخلية تضاف هناك ويظل تعريف الخارجيات في `FoundationLayout.cs`. بعد PR-004A وPR-006DB، وقبل أي توسيع لمراجع الاختبارات",
+        "deps": [
+          "PR-004A",
+          "PR-006DB"
+        ],
+        "evidence_for": [],
+        "gate_keys": [
+          "phase.contracts",
+          "test-assembly-adr"
+        ],
+        "id": "PR-006E",
+        "libraries": [
+          "UE",
+          "UTF",
+          "PY",
+          "NET"
+        ],
+        "merge_gate_keys": [],
+        "module": "Foundation",
+        "paths": null,
+        "phase": "foundation",
+        "source_line": 26,
+        "spec_allowance": 20,
+        "status": "pending",
+        "test_lines": 190,
         "visual": false,
         "writer": "Terra 6.2"
       }
