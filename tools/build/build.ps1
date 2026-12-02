@@ -61,6 +61,28 @@ function New-TestAttempt {
     return $path
 }
 
+function Assert-EditorIdentity {
+    param([string]$Editor, [string]$Version, [string]$Revision)
+    if (!(Test-Path -LiteralPath $Editor -PathType Leaf)) { throw 'Unity editor executable unavailable' }
+    $info = [Diagnostics.FileVersionInfo]::GetVersionInfo((Resolve-Path -LiteralPath $Editor).Path)
+    $identity = "$($info.FileVersion) $($info.ProductVersion)"
+    if (!$identity.Contains($Version) -or !$identity.Contains($Revision)) {
+        throw "Unity version mismatch or unavailable: $identity"
+    }
+}
+
+function Start-UnityTests {
+    param([string]$Editor, [string]$Project, [hashtable]$Summary)
+    $quotedProject = '"' + ($Project -replace '(\\+)$', '$1$1') + '"'
+    $quotedXml = '"' + $Summary.xml + '"'
+    $quotedLog = '"' + $Summary.log + '"'
+    $arguments = @('-batchmode', '-projectPath', $quotedProject, '-runTests', '-testPlatform', 'EditMode',
+        '-testResults', $quotedXml, '-logFile', $quotedLog)
+    $process = Start-Process -FilePath $Editor -ArgumentList $arguments -PassThru -ErrorAction Stop
+    $process.WaitForExit()
+    $Summary.unityExitCode = $process.ExitCode
+}
+
 function Invoke-EditMode {
     param([string]$Editor, [string]$Project, [string]$Output, [string]$Commit)
     $summary = @{ unity = $Editor; version = 'unavailable'; revision = 'unavailable'; sha = $Commit
@@ -79,19 +101,12 @@ function Invoke-EditMode {
             throw 'Project Unity lock is invalid'
         }
         $summary.version = $Matches[1]; $summary.revision = $Matches[2]
-        try { $identity = & $Editor -version 2>&1 }
-        finally { Assert-GitState $Project $Commit }
-        $expectedIdentity = [regex]::Escape("$($summary.version) ($($summary.revision))")
-        if ($LASTEXITCODE -ne 0 -or "$identity" -notmatch $expectedIdentity) {
-            throw "Unity version mismatch or unavailable: $identity"
-        }
-        $arguments = @('-batchmode', '-projectPath', $Project, '-runTests', '-testPlatform', 'EditMode',
-            '-testResults', $summary.xml, '-logFile', $summary.log)
+        Assert-EditorIdentity $Editor $summary.version $summary.revision
         try {
-            & $Editor @arguments
-            $summary.unityExitCode = $LASTEXITCODE
+            Start-UnityTests $Editor $Project $summary
         } finally { Assert-GitState $Project $Commit }
         if ($summary.unityExitCode -ne 0) { throw "Unity exited with code $($summary.unityExitCode)" }
+        if (!(Test-Path -LiteralPath $summary.log -PathType Leaf)) { throw 'Unity log missing' }
         Read-TestResult $summary.xml $summary
         $summary.phase = 'passed'; $summary.reason = 'none'
     } catch { $summary.reason = "$_" }
