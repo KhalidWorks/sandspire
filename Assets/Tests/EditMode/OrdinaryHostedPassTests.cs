@@ -1,12 +1,13 @@
 using NUnit.Framework;
 
-namespace Sandspire.Tests.EditMode;
-
-public sealed class OrdinaryHostedPassTests
+namespace Sandspire.Tests.EditMode
 {
-    [Test]
-    public void HostedFixture()
+    public sealed class OrdinaryHostedPassTests
     {
-        Assert.That(true, Is.True, "PR-005G ordinary hosted fixture");
+        [Test]
+        public void HostedFixture()
+        {
+            Assert.That(true, Is.True, "PR-005G ordinary hosted fixture");
+        }
     }
 }
