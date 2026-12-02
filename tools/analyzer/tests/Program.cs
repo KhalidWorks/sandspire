@@ -187,11 +187,33 @@ static class Tests
         var invalid = Run("dotnet", $"\"{dll}\" \"{root}\"", repo);
         Check(invalid.Item1 != 0 && invalid.Item2.Contains("error"), "invalid input exit");
     }
+    static void PackageViolationsFailAnalyzer()
+    {
+        const string metric = "Assets/A.cs|C.M(int p0,int p1,int p2,int p3,int p4)|parameters|5\n";
+        string args = $"\"{Path.Combine(AppContext.BaseDirectory, "Analyzer.dll")}\" \"{root}\"";
+        string repo = Directory.GetCurrentDirectory();
+        File.WriteAllText(Path.Combine(root, "tools/analyzer/baseline.txt"), metric);
+        string source = "class C { void M(" + Args(5) + "){} }";
+        Analyze(source);
+        Check(Run("dotnet", args, repo).Item1 == 0, "clean package gate with baseline");
+        Analyze("using Firebase.Analytics; using DG.Tweening;\n#line 220\n" + source,
+            "\nusing Newtonsoft.Json;");
+        var (exit, output) = Run("dotnet", args, repo);
+        var diagnostics = output.Split('\n').Select(line => line.TrimEnd('\r'))
+            .Where(line => line.StartsWith("Assets/", StringComparison.Ordinal));
+        Check(exit == 1 && diagnostics.SequenceEqual(new[] {
+            "Assets/A.cs:1: Assembly-CSharp: DG.Tweening: API forbidden",
+            "Assets/A.cs:1: Assembly-CSharp: Firebase: direct API deferred until P7",
+            "Assets/B.cs:2: Assembly-CSharp: Newtonsoft.Json: API forbidden for this assembly"
+        }), output);
+    }
+
     static int Main()
     {
         try
         {
             Metrics(); Coverage(); AssemblyReferences(); BoundaryChecks(); Integration();
+            PackageViolationsFailAnalyzer();
             count += DeterminismTests.Run(Path.Combine(root, "determinism"));
             PackageNamespaceTests.Run(Path.Combine(root, "packages"));
             Console.WriteLine($"PASS: {count} checks"); return 0;
