@@ -6,6 +6,7 @@ using System.Text.Json;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Microsoft.CodeAnalysis.Text;
 
 namespace Sandspire.Analyzer;
 
@@ -54,7 +55,11 @@ public static class PackageNamespaces
         {
             if (package.Value.GetProperty("source").GetString() != "embedded") continue;
             string folder = package.Value.GetProperty("folder").GetString();
-            if (File.Exists(Path.Combine(root, "Packages", folder, "package.json"))) folders.Add(folder);
+            string manifestPath = Path.Combine(root, "Packages", folder, "package.json");
+            if (!File.Exists(manifestPath)) continue;
+            using var manifest = JsonDocument.Parse(File.ReadAllText(manifestPath));
+            if (manifest.RootElement.TryGetProperty("name", out var name) && name.GetString() == package.Name)
+                folders.Add(folder);
         }
         return folders;
     }
@@ -69,7 +74,52 @@ public static class PackageNamespaces
     static IEnumerable<Diagnostic> CheckFile(string root, string file, string path)
     {
         string owner = Analysis.Assembly(root, file);
-        var syntax = CSharpSyntaxTree.ParseText(File.ReadAllText(file), path: file).GetRoot();
+        var text = SourceText.From(File.ReadAllText(file));
+        var syntax = CSharpSyntaxTree.ParseText(text, path: file).GetRoot();
+        var reported = new HashSet<(LinePosition Position, string Namespace)>();
+        foreach (var variant in BranchVariants(text, syntax).Prepend(syntax))
+        foreach (var (position, name, reason) in FindUses(variant, owner))
+            if (reported.Add((position, name)))
+                yield return new Diagnostic(path, position.Line + 1, owner, name, reason);
+    }
+
+    static IEnumerable<SyntaxNode> BranchVariants(SourceText text, SyntaxNode syntax)
+    {
+        // Force each branch along with its enclosing branches, keeping other groups at their original settings.
+        var groups = new Stack<List<TextChange>>();
+        var directives = syntax.DescendantTrivia().Select(trivia => trivia.GetStructure());
+        foreach (var directive in directives)
+        {
+            if (directive is IfDirectiveTriviaSyntax) groups.Push(new List<TextChange>());
+            switch (directive)
+            {
+                case ConditionalDirectiveTriviaSyntax condition:
+                    var siblings = groups.Peek();
+                    CloseBranch(siblings);
+                    siblings.Add(new TextChange(condition.Condition.Span, "true"));
+                    if (!condition.IsActive || !condition.BranchTaken) yield return ParseVariant(text, groups);
+                    break;
+                case ElseDirectiveTriviaSyntax alternative:
+                    CloseBranch(groups.Peek());
+                    if (!alternative.IsActive || !alternative.BranchTaken) yield return ParseVariant(text, groups);
+                    break;
+                case EndIfDirectiveTriviaSyntax:
+                    groups.Pop();
+                    break;
+            }
+        }
+    }
+
+    static void CloseBranch(List<TextChange> siblings)
+    {
+        if (siblings.Count > 0) siblings[^1] = new TextChange(siblings[^1].Span, "false");
+    }
+
+    static SyntaxNode ParseVariant(SourceText text, Stack<List<TextChange>> groups) =>
+        CSharpSyntaxTree.ParseText(text.WithChanges(groups.Reverse().SelectMany(changes => changes))).GetRoot();
+
+    static IEnumerable<(LinePosition Position, string Name, string Reason)> FindUses(SyntaxNode syntax, string owner)
+    {
         foreach (var node in syntax.DescendantNodes())
         {
             if (!IsChainRoot(node)) continue;
@@ -80,8 +130,7 @@ public static class PackageNamespaces
             if (restriction.Name == null) continue;
             string reason = Rejection(owner, restriction.Owners, restriction.Phase);
             if (reason == null) continue;
-            int line = node.GetLocation().GetLineSpan().StartLinePosition.Line + 1;
-            yield return new Diagnostic(path, line, owner, restriction.Name, reason);
+            yield return (node.GetLocation().GetLineSpan().StartLinePosition, restriction.Name, reason);
         }
     }
 
