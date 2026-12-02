@@ -34,10 +34,13 @@ public static class Program
         var embedded = Directory.Exists(packages) ? Directory.GetFiles(packages, "*.cs", SearchOption.AllDirectories)
             : Array.Empty<string>();
         var determinism = Determinism.Check(root, files.Concat(embedded).ToArray());
+        var packageViolations = PackageNamespaces.Check(root, files.Concat(embedded));
         foreach (var error in boundaries) Console.WriteLine(error);
         foreach (var finding in violations) Console.WriteLine(finding);
         foreach (var diagnostic in determinism) Console.WriteLine(diagnostic);
-        int count = violations.Length + boundaries.Count + determinism.Count(d => d.Rule != "DET900");
+        foreach (var diagnostic in packageViolations) Console.WriteLine(diagnostic);
+        int count = violations.Length + boundaries.Count + packageViolations.Count
+            + determinism.Count(d => d.Rule != "DET900");
         Console.WriteLine($"Analyzer: {(count == 0 ? "PASS" : "FAIL")} ({count} violations)");
         return count == 0 ? 0 : 1;
     }

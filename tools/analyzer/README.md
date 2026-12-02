@@ -119,3 +119,38 @@ order across the adapter boundary. Trace animation and presentation callbacks
 through their subscribers and verify that hit, death, reward and room-clear
 decisions are made by simulation code. Record the paths and findings, including
 any gaps that still need a Unity build or generated output.
+
+## Package namespace ownership (ADR-0005)
+
+Package diagnostics fail independently of the metrics baseline. The rule scans
+`Assets` and policy-listed embedded packages whose package manifest matches.
+The nearest asmdef or asmref determines the owner, with the existing Unity
+default runtime and Editor owners as fallback. Explicit namespace chains are
+checked by segment even when their target cannot resolve.
+
+Roslyn binds names in one analysis compilation per owner, including ordinary,
+global and static imports, aliases, and members on inferred receivers. The
+default metadata comes from the pinned .NET runtime and staged Unity engine
+modules when present. Use `SANDSPIRE_ANALYZER_REFERENCES` to replace the staged
+module list with OS path separator-delimited absolute DLL paths from the pinned
+Unity build, including the approved packages and their dependencies. The local
+compilation includes sibling source from the same owner. Supply compiled Unity
+assemblies for cross-owner dependencies.
+
+Binding runs with no preprocessor symbols and with each otherwise inactive
+branch forced alongside its enclosing branches. Each variant changes one
+file and keeps unrelated conditional groups at their default settings. Review
+combinations spanning independent conditional groups or files in Unity.
+Unresolved and ambiguous symbols receive the explicit-name check. Review their
+actual targets in the compiled Editor and relevant player configurations,
+including assembly visibility, defines, dynamic calls and external wrappers.
+Use matching Unity DLLs and re-run the analyzer after resolving metadata gaps.
+
+The 0.2 waivers match the two full legacy paths, their owners, the reviewed
+imports and the token signatures of ProjectSetup.BuildAll and HeroController's
+OnEnable and ReadInput. Resolved references must also match the reviewed symbols.
+Token signatures preserve inferred-member contexts and occurrence counts
+without depending on Unity package DLLs. Formatting
+and comments are outside the signature. A token change in a reviewed method
+invalidates the waiver. Known unresolved legacy type names outside those
+methods are also checked in those files. PR-008B owns removal of both waivers.

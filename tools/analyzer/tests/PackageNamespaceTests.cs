@@ -2,6 +2,8 @@ using System;
 using System.IO;
 using System.Linq;
 using Sandspire.Analyzer;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 
 static class PackageNamespaceTests
 {
@@ -45,6 +47,13 @@ static class PackageNamespaceTests
     };
     public static void Run(string root)
     {
+        PreservesPackageSourceCoverage(Path.Combine(root, "coverage"));
+        BindsRestrictedSymbols(Path.Combine(root, "binding"));
+        AcceptsOnlyCurrentLegacyUses(Path.Combine(root, "legacy"));
+    }
+
+    static void PreservesPackageSourceCoverage(string root)
+    {
         (string Path, string Text)[] sources = {
             ("Assets/Game/Game.asmdef", """{"name":"Sandspire.Gameplay.Unity"}"""),
             ("Assets/Game/Near/Near.asmdef", """{"name":"Sandspire.Presentation"}"""),
@@ -83,6 +92,99 @@ static class PackageNamespaceTests
         var actual = PackageNamespaces.Check(root, files);
         Tests.Check(actual.Select(d => d.ToString()).SequenceEqual(Expected), string.Join("\n", actual));
         Tests.Check(actual.SequenceEqual(PackageNamespaces.Check(root, files.Reverse())), "Unstable result order");
+    }
+
+    static void BindsRestrictedSymbols(string root)
+    {
+        var api = CSharpSyntaxTree.ParseText("""
+            namespace UnityEngine.InputSystem {
+                public class Mouse { public static Mouse Current => null; public int Button => 0; }
+            }
+            namespace UnityEngine.AddressableAssets { public class Asset {} }
+            """);
+        var runtime = Determinism.RuntimeReferences().ToArray();
+        var stub = CSharpCompilation.Create("PackageFixtures", [api], runtime,
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+        using var stream = new MemoryStream();
+        var emit = stub.Emit(stream);
+        Tests.Check(emit.Success, string.Join("\n", emit.Diagnostics));
+        var references = runtime.Append(MetadataReference.CreateFromImage(stream.ToArray())).ToArray();
+        Write(root, "Assets/Game/Game.asmdef", """{"name":"Sandspire.Gameplay.Unity"}""");
+        Write(root, "Assets/Infra/Infra.asmdef", """{"name":"Sandspire.Infrastructure"}""");
+        var files = new[] {
+            Write(root, "Assets/Imports.cs", """
+                global using UnityEngine.InputSystem;
+                global using Alias = UnityEngine.InputSystem.Mouse;
+                global using static UnityEngine.InputSystem.Mouse;
+                """),
+            Write(root, "Assets/Uses.cs", """
+                class Uses {
+                    Mouse ordinary;
+                    Alias aliased;
+                    int Static() => Current.Button;
+                    int Inferred() { var mouse = Mouse.Current; return mouse.Button; }
+                }
+                """),
+            Write(root, "Assets/Local.cs", "namespace Local { class Mouse {} class C { Mouse local; } }"),
+            Write(root, "Assets/Game/Uses.cs", "using UnityEngine.InputSystem; class C { Mouse allowed; }"),
+            Write(root, "Assets/Infra/Uses.cs", """
+                #if UNITY_ANDROID
+                using UnityEngine.AddressableAssets;
+                class C { Asset deferred; }
+                #endif
+                """)
+        };
+        var actual = PackageNamespaces.Check(root, files, references);
+        Tests.Check(actual.Where(d => d.Path == "Assets/Uses.cs").Select(d => d.Line)
+            .SequenceEqual(new[] { 2, 3, 4, 5, 5 }), string.Join("\n", actual));
+        Tests.Check(actual.Count(d => d.Path == "Assets/Imports.cs") == 3, "global imports");
+        Tests.Check(actual.Where(d => d.Path.StartsWith("Assets/Infra/", StringComparison.Ordinal))
+            .Select(d => (d.Line, d.Reason)).SequenceEqual(new[] {
+                (2, "direct API deferred until P3"), (3, "direct API deferred until P3") }), "phase and branch");
+        Tests.Check(actual.Count == 10, string.Join("\n", actual));
+        Tests.Check(actual.SequenceEqual(PackageNamespaces.Check(root, files.Reverse(), references)),
+            "unstable bound diagnostics");
+    }
+
+    static void AcceptsOnlyCurrentLegacyUses(string root)
+    {
+        LegacyMutations(Path.Combine(root, "camera"), "Assets/Editor/ProjectSetup.cs", [
+            ("class ProjectSetup", "class ProjectSetupCopy"),
+            ("void BuildAll()", "void BuildOther()"),
+            ("CinemachineBrain", "CinemachineCamera"),
+            ("using Unity.Cinemachine;", "using static Unity.Cinemachine.LensSettings;"),
+            ("vcam.Lens = lens;", "vcam.Lens = lens; vcam.Lens = lens;"),
+            ("pc.Composition = comp;", "pc.Composition = comp; pc.Damping = default;")
+        ]);
+        LegacyMutations(Path.Combine(root, "input"), "Assets/Scripts/HeroController.cs", [
+            ("class HeroController", "class OtherController"),
+            ("void OnEnable()", "void OnDisable()"),
+            ("void OnEnable()", "void Extra() { EnhancedTouchSupport.Enable(); } void OnEnable()"),
+            ("EnhancedTouchSupport.Enable()", "EnhancedTouchSupport.Disable()"),
+            ("ETouch = UnityEngine.InputSystem.EnhancedTouch.Touch;", "ETouch = UnityEngine.InputSystem.Mouse;"),
+            ("var mouse = Mouse.current;", "var mouse = Mouse.current; var another = Mouse.current;"),
+            ("t.startScreenPosition", "t.screenPosition"),
+            ("using UnityEngine.InputSystem;", "using UnityEngine.InputSystem; using UnityEngine.InputSystem;")
+        ]);
+    }
+
+    static void LegacyMutations(string root, string path, (string Before, string After)[] mutations)
+    {
+        string original = File.ReadAllText(path);
+        var references = Determinism.RuntimeReferences().ToArray();
+        int Count(string target, string source) =>
+            PackageNamespaces.Check(root, [Write(root, target, source)], references).Count;
+        Tests.Check(Count(path, original) == 0, "current legacy source: " + path);
+        Tests.Check(Count("Assets/Copy/" + path[7..], original) > 0, "copied path: " + path);
+        foreach (var (before, after) in mutations)
+        {
+            Tests.Check(original.Contains(before, StringComparison.Ordinal), "stale fixture: " + before);
+            Tests.Check(Count(path, original.Replace(before, after, StringComparison.Ordinal)) > 0,
+                "legacy mutation: " + after);
+        }
+
+        Write(root, Path.GetDirectoryName(path)! + "/Owner.asmdef", """{"name":"Other"}""");
+        Tests.Check(Count(path, original) > 0, "changed owner: " + path);
     }
 
     static string Write(string root, string path, string text)
