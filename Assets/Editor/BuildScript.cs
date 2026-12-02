@@ -115,8 +115,8 @@ public static class BuildScript
     static bool BuildPlayer(bool trusted)
     {
         UseExternalAndroidTools();
-        ProjectSetup.ConfigurePlayer();
         if (trusted) ValidatePlayerSettings();
+        else ProjectSetup.ConfigurePlayer();
         string apk = Environment.GetEnvironmentVariable("SANDSPIRE_APK");
         if (string.IsNullOrEmpty(apk)) apk = "Builds/Sandspire.apk";
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(apk)));
