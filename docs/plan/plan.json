@@ -1090,7 +1090,7 @@
     "PLAN-INTEGRATED.md": "0968098fe5c261ec52627f2e6e6a838c68cc9dbbb5b9ebeb3b6f80e3271f6696",
     "plan-meta.json": "0af59a42ca088344e365a54350d1d336ff185a4c8c78c2a7d05b32cd98f6c6cc"
   },
-  "markdown_sha256": "11a3c086420da2e83f3821776ac3c5b852cf7a77c654206d86cf171769d5f721",
+  "markdown_sha256": "36c7582de67e56e786fbdcebcae339ee44c6a485b7c0ef97e2a636974ef0c7bc",
   "owner_gates": {
     "android-audit-tools": {
       "decision_stage": "pre_merge_owner",
@@ -2438,8 +2438,8 @@
     {
       "cap": 800,
       "category": "foundation",
-      "code_lines": 65,
-      "content": "طبّق ADR-test-assembly-references. أنشئ TestAssemblyReferenceAllowlist.cs (30) وملف meta (5) كمصدر وحيد للحواف الداخلية المباشرة والحصص. ابدأ بـCore إلى Foundation، وPlayMode إلى Foundation وGameplay.Unity، وEditor إلى Foundation وEditor. اجعل فاحص Python يقرأ المصدر من المشروع المرشح بالمكتبة القياسية (15)، وطبّق العضوية في FoundationChecks.CheckGraph (15)، بما فيها Foundation وContracts. خصّص 20 لاختبارات FoundationChecks و15 لاختبارات Python: خمس حواف مدرجة متميزة بعد Foundation وContracts في DAG ثم حافة محلولة غير مدرجة بالعدد نفسه وتشخيص العضوية. أبقِ حدود الإنتاج والدورات والمسار القديم لاختبارات EditMode صالحًا. أبقِ مخرجات المولّد مطابقة وشغّل فحوص Python المرشحة وفحص Foundation. بعد PR-004A وPR-006DB",
+      "code_lines": 70,
+      "content": "أنشئ مصدر الحواف الداخلية وحصصها مع اسم التجميعة والهدف والصف المستهلك: Core إلى Foundation، وPlayMode إلى Foundation وGameplay.Unity، وEditor إلى Foundation وEditor. خصّص 35 للمصدر و5 للمرافق و30 لفاحص Python و60 لاختباراته. اقرأ C# من جذر المرشح بالمكتبة القياسية وافشل عند فساد السياسة. اختبر تبديل سياسة المرشح، وقبول DAG بقائمة عينة فيها Foundation وContracts وخمسة أهداف أخرى، ورفض هدف محلول غير مدرج بنفس عدد الحواف مع تشخيص المصدر والهدف والعضوية؛ اختبر رفض غياب Foundation وContracts وحافظ على حدود الإنتاج والدورات والحل والمسار القديم. لا تغيّر أي حافة أو مخرج مولّد أو بصمة أو GUID. شغّل فاحص Python واختباراته مباشرة من المرشح مع check_generated.py وrun_all.py؛ Fast Checks في المتحكم يستعمل أدوات main. Unity EditMode من المتحكم فقط.",
       "deps": [
         "PR-004A",
         "PR-006DB"
@@ -2449,7 +2449,7 @@
         "phase.contracts",
         "test-assembly-adr"
       ],
-      "id": "PR-006EA",
+      "id": "PR-006EAA",
       "libraries": [
         "UE",
         "UTF",
@@ -2461,7 +2461,6 @@
       "paths": [
         "Assets/_Sandspire/Editor/Generators/TestAssemblyReferenceAllowlist.cs",
         "Assets/_Sandspire/Editor/Generators/TestAssemblyReferenceAllowlist.cs.meta",
-        "Assets/_Sandspire/Tests/Editor/FoundationChecks.cs",
         "tools/ci/check_asmdef_deps.py",
         "tools/ci/test_asmdef_deps.py"
       ],
@@ -2469,7 +2468,42 @@
       "source_line": null,
       "spec_allowance": 20,
       "status": "pending",
-      "test_lines": 35,
+      "test_lines": 60,
+      "visual": false,
+      "writer": "Terra 6.2"
+    },
+    {
+      "cap": 800,
+      "category": "foundation",
+      "code_lines": 35,
+      "content": "طبّق عضوية المصدر المشترك في FoundationChecks.CheckGraph لكل حافة اختبار داخلية مباشرة بما فيها Foundation وContracts. خصّص 35 تنفيذًا و85 اختبارًا لتغييرات FoundationChecks و55 للجسر ومرافقه. اختبر الحواف الخمس للسياسة والمطابقة مع Python في القبول والرفض، وعينة DAG بنفس العدد والحافة غير المدرجة، وحذف Foundation أو Contracts من القائمة، والدورات والمراجع المفقودة وحدود الإنتاج ومنع إنتاج إلى اختبار. أضف NUnit عاديًا في تجميعة EditMode القديمة يستدعي FoundationChecks.Run عبر البحث المحدد بالاسم والتجميعة ويفشل عند غيابه أو فشله؛ تحقق في الاختبار من وجود حالات DashModelTests الثماني ضمن التجميعة القديمة. تحقق في Unity من المخرجات وGUIDs وقارن نسخة مؤقتة من شجرة المخرجات المتتبعة قبل وبعد كل من تشغيلين GenerateAt مع مطابقة المسارات والبايتات والمرافقات؛ افحص مشروع المرشح للقراءة فقط. لا تغيّر asmdefs أو المخرجات أو الحزم أو CI. الكاتب يشغّل Python المرشح وcheck_generated.py وrun_all.py؛ UNITY يشغّل NUnit وEditMode القديمة ويمتلك دليل التنفيذ. لا تشغيل Unity ولا سجلات أو XML من الكاتب.",
+      "deps": [
+        "PR-006EAA"
+      ],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts",
+        "test-assembly-adr"
+      ],
+      "id": "PR-006EAB",
+      "libraries": [
+        "UE",
+        "UTF",
+        "PY",
+        "NET"
+      ],
+      "merge_gate_keys": [],
+      "module": "Foundation",
+      "paths": [
+        "Assets/_Sandspire/Tests/Editor/FoundationChecks.cs",
+        "Assets/Tests/EditMode/FoundationGateTests.cs",
+        "Assets/Tests/EditMode/FoundationGateTests.cs.meta"
+      ],
+      "phase": "foundation",
+      "source_line": null,
+      "spec_allowance": 20,
+      "status": "pending",
+      "test_lines": 140,
       "visual": false,
       "writer": "Terra 6.2"
     },
@@ -2477,9 +2511,9 @@
       "cap": 800,
       "category": "foundation",
       "code_lines": 210,
-      "content": "عرّف في FoundationLayout (95) سياسة asmdef وDLL حسب المستهلك: Input System لـGameplay.Unity، Cinemachine لـPresentation، URP لهما، Localization لـUI وEditor، Newtonsoft لـContent وInfrastructure وEditor ضمن الحدود المعتمدة، Performance Testing للاختبارات المصرح لها، وUnity Test Runner وNUnit للاختبارات المصرح لها بما فيها مراجع EditMode القديمة الحالية فقط. احفظ استثناءات ADR-0005 وPR-006F. اجعل فاحص Python (115) يقرأ السياسة من المصدر المرشح، واستخدمها في FoundationChecks. حلّ الداخلي بالاسم وGUID وارفض الغائب والملتبس والخارجي المجهول أو غير المصرح للمستهلك في الحقلين. استبعد الخارجي المصرح من العد وDAG. خصّص 50 لتغييرات FoundationChecks و85 لاختبارات Python. اختبر في الفاحصين الرفض والقبول وعدّ الإنتاج وحواف الإنتاج إلى الاختبار بما فيها Editor وComposition والدورات وnoEngineReferences. أبقِ المخرجات الحالية مطابقة وأجّل تفعيل المولّد إلى الصف التالي. شغّل فحوص Python المرشحة وفحص Foundation. بعد PR-006EA",
+      "content": "عرّف في FoundationLayout (95) سياسة asmdef وDLL حسب المستهلك: Input System لـGameplay.Unity، Cinemachine لـPresentation، URP لهما، Localization لـUI وEditor، Newtonsoft لـContent وInfrastructure وEditor ضمن الحدود المعتمدة، Performance Testing للاختبارات المصرح لها، وUnity Test Runner وNUnit للاختبارات المصرح لها بما فيها مراجع EditMode القديمة الحالية فقط. احفظ استثناءات ADR-0005 وPR-006F. اجعل فاحص Python (115) يقرأ السياسة من المصدر المرشح، واستخدمها في FoundationChecks. حلّ الداخلي بالاسم وGUID وارفض الغائب والملتبس والخارجي المجهول أو غير المصرح للمستهلك في الحقلين. استبعد الخارجي المصرح من العد وDAG. خصّص 50 لتغييرات FoundationChecks و85 لاختبارات Python. اختبر في الفاحصين الرفض والقبول وعدّ الإنتاج وحواف الإنتاج إلى الاختبار بما فيها Editor وComposition والدورات وnoEngineReferences. أبقِ المخرجات الحالية مطابقة وأجّل تفعيل المولّد إلى الصف التالي. شغّل فحوص Python المرشحة وفحص Foundation. بعد PR-006EAB أعد استعمال جسر FoundationGateTests في بوابة UNITY لعينات السياسة الخارجية وفحص ثبات المخرجات؛ الكاتب يشغّل فحوص Python المرشحة، ولا يطلب منه تشغيل محرر Unity أو تقديم سجلاته.",
       "deps": [
-        "PR-006EA"
+        "PR-006EAB"
       ],
       "evidence_for": [],
       "gate_keys": [
@@ -2696,8 +2730,8 @@
     {
       "cap": 800,
       "category": "foundation",
-      "code_lines": 200,
-      "content": "ثبّت مرجع Built-in وSHA والبيئة ومدخلات وآثار الاندفاع والاصطدام والقتل ورد الشحنة والسحبة أثناء الضربة. ضع التسجيل والتشغيل في `Assembly-CSharp` واستخرج المساعدات لحفظ سقف `HeroController.cs` الحالي، 265 سطرًا و16 حقلًا. مرّر العينات والزمن الصريح إلى مدخل الإطار وبدء وانتهاء `HitStopRunner`، واعزل `timeScale` في المحول الحي. اضبط الزمن غير المقاس ومعامل القياس في المشغل واحفظ ترتيب التحديث. ضع مشغل `-executeMethod` في `Assembly-CSharp-Editor` لمقارنة الآثار وإرجاع فشل عند الانحراف. شغّل اختبارات الحركة الثمانية في تجميعتها الحالية. بعد PR-007CC وقبل PR-007A",
+      "code_lines": 0,
+      "content": "ثبّت برنامج المرجع القابل للتنفيذ من نسخة Built-in عند SHA الدمج 9bc343cb2188ec8f12c741071185ba9054ded79b. انسخ سلوك HeroController وHitStop وHitStopRunner الفعلي إلى ملفات مرجع Editor فقط؛ احتفظ بترتيب 0.2 وخوارزمياته وثوابته. التعديلات الميكانيكية المراجعة تقتصر على الأسماء وعزل الحالة، وحقن عينات السحب والساعة عند حدود قراءة المحرك، ورصد الأحداث واستبدال مخارج العرض والقياس المعزولة بمراقبات. وثّق SHA وبصمات المدخلات وفَرْق النسخ القابل لإعادة التطبيق. يعتمد المرجع على DashModel وTarget وبيانات Ascent من الأصل؛ ثبّت بصمات مصادر السلوك وعقودها وافشل عند الانحراف، مع السماح بتبديل المسار والأسماء الموثق في النقل فقط. لا تغيّر ملفات اللعب أو الحزم أو الإعدادات أو حدود التجميعات. الكاتب يفحص المصدر والبصمات ويشغّل run_all.py؛ UNITY يترجم المرجع ويشغّل EditMode.",
       "deps": [
         "PR-007CC"
       ],
@@ -2705,19 +2739,103 @@
       "gate_keys": [
         "phase.contracts"
       ],
-      "id": "PR-008A",
+      "id": "PR-008AA",
       "libraries": [
         "UE",
         "UTF"
       ],
       "merge_gate_keys": [],
       "module": "Unity",
-      "paths": null,
+      "paths": [
+        "Assets/Editor/BuiltInHeroOracle.cs",
+        "Assets/Editor/BuiltInHeroOracle.cs.meta",
+        "Assets/Editor/BuiltInHitStopOracle.cs",
+        "Assets/Editor/BuiltInHitStopOracle.cs.meta"
+      ],
       "phase": "foundation",
-      "source_line": 29,
+      "source_line": null,
       "spec_allowance": 20,
       "status": "pending",
-      "test_lines": 200,
+      "test_lines": 410,
+      "visual": false,
+      "writer": "Sol 6.2"
+    },
+    {
+      "cap": 800,
+      "category": "foundation",
+      "code_lines": 0,
+      "content": "أغلق الالتقاط في UNITY على Built-in بعد صف تثبيت برنامج المرجع وقبل استخراج مدخل الإطار أو URP. سجّل الوصفة المتتبعة ومدخلات خمس حالات من Ascent: استهلاك شحنة، تماس واستجابة، قتل، رد حتى السقف، وسحبة أثناء توقف الضربة. افحص تطابق مصدر المرجع وإعدادات وحالة Ascent والقفل على خط الأساس؛ ثبّت هندسة التصادم والإعدادات العابرة في الوصفة لتبقى مستقلة عن مشهد المرشح لاحقًا. استعمل الزمن الصريح وتوقيت ترتيب 0.2 دون انتظار حقيقي؛ سجّل قبول السحب والخطوات والموضع والسرعة والحالات والشحنات والحياة وأحداث التماس والقتل والرد وحدود التوقف. سجّل SHA ونسخة Unity ومراجعتها وبيئة Windows x64 headless ومنصة وواجهة التشغيل وأبعاد الشاشة الافتراضية وإعدادات الفيزياء والحالة والمدخلات. أضف Capture بأمر executeMethod وخيار مسار صريح لإخراج JSON حقيقي مؤقت؛ NUnit العادي في EditMode القائمة يستدعي الالتقاط بالانعكاس المحدد بلا حواف جديدة، ويثبت اكتمال الحالات ونتائجها الجوهرية وتطابق التقاطين مستقلين وحتميتهما. خصّص 205 و205 لأداتي الالتقاط والحالات و80 للاختبار و90 للوصفة و20 للمرافقات. خزّن الوصفة وبرنامج المرجع في Git والآثار الفعلية في مخرجات الاختبار المؤقتة؛ بوابة المتحكم تحفظ إثبات النجاح فقط. يعيد المقارن توليد التوقعات من المرجع المثبّت وليس المرشح. الكاتب يشغّل run_all.py وفحوص الوصفة الثابتة، ولا يطلب منه تشغيل Unity أو PowerShell أو Android أو إنتاج آثار. في اختبار الالتقاط الأول افحص أن العارض Built-in، وطابق وصفة التصادم والحالة مع Ascent المتتبع بالقراءة فقط. نفّذ لاحقًا الوضع المرجعي من الوصفة نفسها داخل عزل مؤقت، ولا تجعل حالة عارض المرشح بعد URP شرطًا للمرجع. ثبّت ترتيب الهدف الفيزيائي وحالة العشوائية وأعد المشهد والزمن والحالة العامة عند النجاح والفشل. لا تستخدم نتائج المحاكاة في ملف المدخلات.",
+      "deps": [
+        "PR-008AA"
+      ],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts"
+      ],
+      "id": "PR-008AB",
+      "libraries": [
+        "UE",
+        "UTF"
+      ],
+      "merge_gate_keys": [],
+      "module": "Unity",
+      "paths": [
+        "Assets/Editor/BuiltInTraceCapture.cs",
+        "Assets/Editor/BuiltInTraceCapture.cs.meta",
+        "Assets/Editor/BuiltInTraceScenario.cs",
+        "Assets/Editor/BuiltInTraceScenario.cs.meta",
+        "Assets/Tests/EditMode/BuiltInTraceTests.cs",
+        "Assets/Tests/EditMode/BuiltInTraceTests.cs.meta",
+        "Assets/Tests/EditMode/BuiltInTraceInputs.json",
+        "Assets/Tests/EditMode/BuiltInTraceInputs.json.meta"
+      ],
+      "phase": "foundation",
+      "source_line": null,
+      "spec_allowance": 20,
+      "status": "pending",
+      "test_lines": 600,
+      "visual": false,
+      "writer": "Sol 6.2"
+    },
+    {
+      "cap": 800,
+      "category": "foundation",
+      "code_lines": 260,
+      "content": "استخرج مدخل الإطار المشترك للحي وإعادة التشغيل في Assembly-CSharp؛ مرّر السحب المرتب والزمن المقاس وغير المقاس ومعامل القياس واضبط بدء وانتهاء HitStopRunner. احصر Time.timeScale في المحول الحي واحفظ لحظة أخذ الزمن وترتيب الإدخال وتراكم وخطوات 120 Hz والاصطدام والقتل والرد والعرض والإعادة والقياس الحي. حافظ على الأصول والتوازن وعلى سقف HeroController البالغ 265 سطرًا و16 حقلًا والاستثناء الضيق لـInput System. ميزانيات التغيير للتنفيذ: HeroController 105 وHeroFrame 40 وHitStopRunner 50 وLegacyMovementTrace 50 والمرافقات 15. أضف LegacyMovementTraceCommand.Compare للمحرر بوسيط -tracePath يقبل JSON مرجعيًا من Capture؛ يقارن الحالات الخمس بالتسلسل وبتمثيل ثابت وسماحيات عددية ثابتة بوحداتها ويبلغ عن أول اختلاف، ويعيد صفرًا للتطابق وغير صفر للانحراف أو الغياب أو التلف أو مخالفة البيئة. خصّص 100 للأمر ومرافقه، و175 للمقارن ومرافقه، و50 لتوسيع NUnit. UNITY يولّد JSON المؤقت من المرجع الثابت في حالة معزولة ثم يمرره إلى نفس مسار أمر المقارنة مع اختبار الربط بحالة الخروج، ويكرر المقارنة ويفحص تبديل الاصطدام والرد وحذف إطار أو حدث وعينة تالفة ومسارًا غائبًا وبيئة مخالفة. شغّل حالات الحركة القديمة الثماني. لا تحديث مرجع من تشغيل المرشح ولا كتابة في الشجرة المتتبعة؛ الكاتب يشغّل run_all.py فقط وما يناسب من فحوص ثابتة. المحرر وPowerShell وAndroid وADB والفحص البصري ليست مهام الكاتب؛ يبقى القبول المرئي والجهاز عند تحويل العارض ونقل النموذج. وثّق أمرَي الالتقاط والمقارنة. استخدم نواة واحدة تُرجع نتيجة المقارنة وتستهلكها نقطة الخروج في Unity وتختبرها NUnit دون إنهاء عملية الاختبار. اختبر المقارن أيضًا بانتقال حتمي في ناتج المرشح نفسه للتأكد من أن الاختبار يصل فعلًا إلى مدخل إعادة التشغيل.",
+      "deps": [
+        "PR-008AA",
+        "PR-008AB"
+      ],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts"
+      ],
+      "id": "PR-008AC",
+      "libraries": [
+        "UE",
+        "UTF"
+      ],
+      "merge_gate_keys": [],
+      "module": "Unity",
+      "paths": [
+        "Assets/Scripts/HeroController.cs",
+        "Assets/Scripts/HeroFrame.cs",
+        "Assets/Scripts/HeroFrame.cs.meta",
+        "Assets/Scripts/HitStopRunner.cs",
+        "Assets/Scripts/HitStopRunner.cs.meta",
+        "Assets/Scripts/LegacyMovementTrace.cs",
+        "Assets/Scripts/LegacyMovementTrace.cs.meta",
+        "Assets/Editor/LegacyMovementTraceCommand.cs",
+        "Assets/Editor/LegacyMovementTraceCommand.cs.meta",
+        "Assets/Editor/LegacyMovementTraceComparison.cs",
+        "Assets/Editor/LegacyMovementTraceComparison.cs.meta",
+        "Assets/Tests/EditMode/BuiltInTraceTests.cs"
+      ],
+      "phase": "foundation",
+      "source_line": null,
+      "spec_allowance": 20,
+      "status": "pending",
+      "test_lines": 325,
       "visual": false,
       "writer": "Sol 6.2"
     },
@@ -2725,9 +2843,9 @@
       "cap": 800,
       "category": "foundation",
       "code_lines": 360,
-      "content": "حوّل 0.2 إلى URP واقفل الحزم وحدّث اختيار المواد في `ProjectSetup` وقارن اللقطات وابنِ Android. أضف مراجع URP اللازمة في المولد لـGameplay.Unity وPresentation حسب الاستخدام وحدّث البصمات. طابق حل Unity الفعلي مع كامل القائمة المعتمدة والمقفلة، وأوقف إدخال الحزمة عند أي اختلاف `NEEDS_LIBRARY`. بعد PR-008A وPR-006EC",
+      "content": "حوّل 0.2 إلى URP واقفل الحزم وحدّث اختيار المواد في `ProjectSetup` وقارن اللقطات وابنِ Android. أضف مراجع URP اللازمة في المولد لـGameplay.Unity وPresentation حسب الاستخدام وحدّث البصمات. طابق حل Unity الفعلي مع كامل القائمة المعتمدة والمقفلة، وأوقف إدخال الحزمة عند أي اختلاف `NEEDS_LIBRARY`. بعد PR-008AC وPR-006EC أعد تشغيل مقارنة الأثر الخماسي مع المرجع Built-in الثابت في UNITY. احتفظ بقبول Ascent المرئي وإحساس السحب والاندفاع والانزلاق والهبوط واستعادة التحكم بعد الضربة؛ وثّق APK ARM64 المثبّت وبدء Ascent ومطابقة ختم SHA وسجل الجهاز مع اللقطة أو الفيديو.",
       "deps": [
-        "PR-008A",
+        "PR-008AC",
         "PR-006EC"
       ],
       "evidence_for": [],
@@ -2781,10 +2899,10 @@
       "cap": 800,
       "category": "foundation",
       "code_lines": 600,
-      "content": "انقل ذريًا كل `Assets/Scripts` و`Assets/Editor` والاختبارات القديمة. ضع `HeroController` و`HeroVisual` و`HudOverlay` و`Metrics` و`Haptics` و`SwordTrail` و`Target` و`CameraTarget` و`DashModel` ومساعدات الأثر في Gameplay.Unity/Legacy. احفظ namespaces، ومنها النطاق العام لـ`HeroController` ضمن 265 سطرًا و16 حقلًا. أعد تسمية `DashSettings` إلى `LegacyDashSettings` مع GUID الأصل. انقل `BuildSha` و`BuildShaLogger` إلى مسار بناء دائم في Gameplay.Unity، و`ProjectSetup` و`BuildScript` ومشغل الأثر إلى Editor، واختبارات الحركة وSHA إلى Tests.Core. احذف مولد Ascent وكاميرته واستعمال Cinemachine واستدعاء `BuildAll`. احتفظ بالمشهد الملتزم و`ConfigurePlayer` وإعداد استيراد البطل. اقرأ Ascent الملتزم في نقاط البناء القديمة وأبقِ `ProjectSetup` ضمن 350 سطرًا. أزل تجميعتي النموذج القديم، وفعّل Input System لـGameplay.Unity ومرجعها من Tests.Core في المولد وجدّد البصمات. أزل استثناءَي PR-006D وأعد مفاتيح PR-005 وPR-005A و`baseline.txt` واستثناءات `LEGACY` بالمسار والتجميعة والرمز، ومنها `Sandspire.Infrastructure` لـ`BuildShaLogger`. حدّث `-executeMethod`. افحص GUIDs ومراجع Ascent ولقطته، وقارن الآثار الخمسة وشغّل الاختبارات وابنِ Android. بعد PR-007B وPR-008A وPR-006EC",
+      "content": "انقل ذريًا كل `Assets/Scripts` و`Assets/Editor` والاختبارات القديمة. ضع `HeroController` و`HeroVisual` و`HudOverlay` و`Metrics` و`Haptics` و`SwordTrail` و`Target` و`CameraTarget` و`DashModel` ومساعدات الأثر في Gameplay.Unity/Legacy. احفظ namespaces، ومنها النطاق العام لـ`HeroController` ضمن 265 سطرًا و16 حقلًا. أعد تسمية `DashSettings` إلى `LegacyDashSettings` مع GUID الأصل. انقل `BuildSha` و`BuildShaLogger` إلى مسار بناء دائم في Gameplay.Unity، و`ProjectSetup` و`BuildScript` ومشغل الأثر إلى Editor، واختبارات الحركة وSHA إلى Tests.Core. احذف مولد Ascent وكاميرته واستعمال Cinemachine واستدعاء `BuildAll`. احتفظ بالمشهد الملتزم و`ConfigurePlayer` وإعداد استيراد البطل. اقرأ Ascent الملتزم في نقاط البناء القديمة وأبقِ `ProjectSetup` ضمن 350 سطرًا. أزل تجميعتي النموذج القديم، وفعّل Input System لـGameplay.Unity ومرجعها من Tests.Core في المولد وجدّد البصمات. أزل استثناءَي PR-006D وأعد مفاتيح PR-005 وPR-005A و`baseline.txt` واستثناءات `LEGACY` بالمسار والتجميعة والرمز، ومنها `Sandspire.Infrastructure` لـ`BuildShaLogger`. حدّث `-executeMethod`. افحص GUIDs ومراجع Ascent ولقطته، وقارن الآثار الخمسة وشغّل الاختبارات وابنِ Android. بعد PR-007B وPR-008AC وPR-006EC انقل برنامج المرجع وأداة الالتقاط وعينة المدخلات واختبار المقارنة وجسر FoundationGateTests ومرافقات الجميع إلى الوجهات الدائمة المناسبة ضمن النقل الذري. ثبّت SHA وبصمات المرجع مع توثيق النقل الميكانيكي، واحتفظ باكتشاف الجسر والاختبارات في UNITY وصفريّة الحواف الإضافية غير المسجلة. أعد المقارنة قبل قبول النقل واستخدم دليل الجهاز والقبول المرئي المخطط له.",
       "deps": [
         "PR-007B",
-        "PR-008A",
+        "PR-008AC",
         "PR-006EC"
       ],
       "evidence_for": [],
@@ -24134,6 +24252,82 @@
         "test_lines": 190,
         "visual": false,
         "writer": "Terra 6.2"
+      }
+    },
+    {
+      "completion_alias": "PR-006EAB",
+      "evidence_remap": {},
+      "id": "PR-006EA",
+      "row": {
+        "cap": 800,
+        "category": "foundation",
+        "code_lines": 65,
+        "content": "طبّق ADR-test-assembly-references. أنشئ TestAssemblyReferenceAllowlist.cs (30) وملف meta (5) كمصدر وحيد للحواف الداخلية المباشرة والحصص. ابدأ بـCore إلى Foundation، وPlayMode إلى Foundation وGameplay.Unity، وEditor إلى Foundation وEditor. اجعل فاحص Python يقرأ المصدر من المشروع المرشح بالمكتبة القياسية (15)، وطبّق العضوية في FoundationChecks.CheckGraph (15)، بما فيها Foundation وContracts. خصّص 20 لاختبارات FoundationChecks و15 لاختبارات Python: خمس حواف مدرجة متميزة بعد Foundation وContracts في DAG ثم حافة محلولة غير مدرجة بالعدد نفسه وتشخيص العضوية. أبقِ حدود الإنتاج والدورات والمسار القديم لاختبارات EditMode صالحًا. أبقِ مخرجات المولّد مطابقة وشغّل فحوص Python المرشحة وفحص Foundation. بعد PR-004A وPR-006DB",
+        "deps": [
+          "PR-004A",
+          "PR-006DB"
+        ],
+        "evidence_for": [],
+        "gate_keys": [
+          "phase.contracts",
+          "test-assembly-adr"
+        ],
+        "id": "PR-006EA",
+        "libraries": [
+          "UE",
+          "UTF",
+          "PY",
+          "NET"
+        ],
+        "merge_gate_keys": [],
+        "module": "Foundation",
+        "paths": [
+          "Assets/_Sandspire/Editor/Generators/TestAssemblyReferenceAllowlist.cs",
+          "Assets/_Sandspire/Editor/Generators/TestAssemblyReferenceAllowlist.cs.meta",
+          "Assets/_Sandspire/Tests/Editor/FoundationChecks.cs",
+          "tools/ci/check_asmdef_deps.py",
+          "tools/ci/test_asmdef_deps.py"
+        ],
+        "phase": "foundation",
+        "source_line": null,
+        "spec_allowance": 20,
+        "status": "pending",
+        "test_lines": 35,
+        "visual": false,
+        "writer": "Terra 6.2"
+      }
+    },
+    {
+      "completion_alias": "PR-008AC",
+      "evidence_remap": {},
+      "id": "PR-008A",
+      "row": {
+        "cap": 800,
+        "category": "foundation",
+        "code_lines": 200,
+        "content": "ثبّت مرجع Built-in وSHA والبيئة ومدخلات وآثار الاندفاع والاصطدام والقتل ورد الشحنة والسحبة أثناء الضربة. ضع التسجيل والتشغيل في `Assembly-CSharp` واستخرج المساعدات لحفظ سقف `HeroController.cs` الحالي، 265 سطرًا و16 حقلًا. مرّر العينات والزمن الصريح إلى مدخل الإطار وبدء وانتهاء `HitStopRunner`، واعزل `timeScale` في المحول الحي. اضبط الزمن غير المقاس ومعامل القياس في المشغل واحفظ ترتيب التحديث. ضع مشغل `-executeMethod` في `Assembly-CSharp-Editor` لمقارنة الآثار وإرجاع فشل عند الانحراف. شغّل اختبارات الحركة الثمانية في تجميعتها الحالية. بعد PR-007CC وقبل PR-007A",
+        "deps": [
+          "PR-007CC"
+        ],
+        "evidence_for": [],
+        "gate_keys": [
+          "phase.contracts"
+        ],
+        "id": "PR-008A",
+        "libraries": [
+          "UE",
+          "UTF"
+        ],
+        "merge_gate_keys": [],
+        "module": "Unity",
+        "paths": null,
+        "phase": "foundation",
+        "source_line": 29,
+        "spec_allowance": 20,
+        "status": "pending",
+        "test_lines": 200,
+        "visual": false,
+        "writer": "Sol 6.2"
       }
     }
   ]
