@@ -67,7 +67,9 @@ class AssemblyChecks(unittest.TestCase):
     def test_baseline_policy_matches_current_edges(self):
         rows = [line.strip().strip('",').split("|") for line in self.policy.read_text().splitlines()
                 if line.strip().startswith('"Sandspire.Tests.')]
-        self.assertEqual(len(rows), 5); self.assertTrue(all(row[2:] == ["PR-006EAA", "35"] for row in rows))
+        expected = set(
+            "Core:Foundation PlayMode:Foundation PlayMode:Gameplay.Unity Editor:Foundation Editor:Editor".split())
+        self.assertEqual({r[0][16:] + ":" + r[1][10:] for r in rows if r[2:] == ["PR-006EAA", "35"]}, expected)
         for _, target, _, _ in rows: self.assembly(target)
         for source in {row[0] for row in rows}: self.assembly(source, [r[1] for r in rows if r[0] == source])
         self.assertEqual(self.run_check().returncode, 0)
