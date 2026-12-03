@@ -28,9 +28,9 @@ policy_path = root / "Assets/_Sandspire/Editor/Generators/TestAssemblyReferenceA
 entry = r'"(Sandspire\.Tests\.(?:Core|PlayMode|Editor))\|(Sandspire\.[A-Za-z0-9.]+)\|(PR-[A-Za-z0-9]+)\|([1-9][0-9]*)",'
 try:
     policy = policy_path.read_text(encoding="utf-8")
-    header = (r'namespace Sandspire\.Editor\.Generators\s*\{\s*//[^\n]*\ninternal static class '
+    header = (r'namespace Sandspire\.Editor\.Generators\s*;\s*//[^\n]*\ninternal static class '
               r'TestAssemblyReferenceAllowlist\s*\{\s*internal static readonly string\[\] Entries =\s*\{')
-    body = re.fullmatch(header + r'(.*?)\s*\};\s*\}\s*\}\s*', policy, re.S)
+    body = re.fullmatch(header + r'(.*?)\s*\};\s*\}\s*', policy, re.S)
     if not body or not re.fullmatch(r'(?:\s*' + entry + r')*\s*', body.group(1)):
         raise ValueError("malformed policy")
     rows = re.findall(entry, body.group(1))

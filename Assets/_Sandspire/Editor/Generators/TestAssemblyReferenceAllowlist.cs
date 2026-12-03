@@ -1,5 +1,4 @@
-namespace Sandspire.Editor.Generators
-{
+namespace Sandspire.Editor.Generators;
 
 // Each entry records source, target, consuming row, and that row's shared source-line quota.
 internal static class TestAssemblyReferenceAllowlist
@@ -12,5 +11,4 @@ internal static class TestAssemblyReferenceAllowlist
         "Sandspire.Tests.Editor|Sandspire.Foundation|PR-006EAA|35",
         "Sandspire.Tests.Editor|Sandspire.Editor|PR-006EAA|35",
     };
-}
 }
