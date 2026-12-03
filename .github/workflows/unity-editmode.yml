@@ -347,6 +347,14 @@ jobs:
             Add-Content $env:GITHUB_ENV "$($variable.Name)="
             Remove-Item -LiteralPath "Env:$($variable.Name)"
           }
+          $probeDirectory = Join-Path $isolation 'probe'
+          New-Item -ItemType Directory -Path $probeDirectory | Out-Null
+          # Anchor the probe path while leaving the candidate workspace grants on child directories.
+          & icacls $isolation /deny "${identity}:(WD,AD,WEA,WA,DE,DC,WDAC,WO)" /Q | Out-Null
+          if ($LASTEXITCODE) { throw 'Unable to protect the probe directory entry' }
+          Protect-Directory $probeDirectory '(WD,AD,WEA,WA,DE,DC,WDAC,WO)' $writeMask
+          & icacls $probeDirectory /grant:r "${identity}:(OI)(CI)RX" /Q | Out-Null
+          if ($LASTEXITCODE) { throw 'Unable to grant candidate probe read access' }
           $warmup = Join-Path $isolation 'warmup'
           $packageCache = Join-Path $isolation 'upm'
           $temp = Join-Path $isolation 'temp'
@@ -402,10 +410,11 @@ jobs:
           } finally { $socket.Dispose() }
           '@
           $probe = $probe.Replace('PROBE_IP', $probeIP.IPAddressToString)
-          $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($probe))
-          $probeArgs = @('-NoLogo','-NoProfile','-NonInteractive','-EncodedCommand',$encoded)
+          $probePath = Join-Path $probeDirectory 'probe.ps1'
+          Set-Content -LiteralPath $probePath -Value $probe -Encoding utf8
+          $probeArgs = @('-NoLogo','-NoProfile','-NonInteractive','-File',$probePath)
           $shell = Join-Path $PSHOME 'pwsh.exe'
-          if ((Invoke-CandidateProcess $shell $warmup $probeArgs 15) -ne 0) {
+          if ((Invoke-CandidateProcess $shell $probeDirectory $probeArgs 15) -ne 0) {
             throw 'Firewall probe destination was unreachable before applying the block'
           }
           $localUser = "D:(A;;CC;;;$($user.SID.Value))"
@@ -418,7 +427,7 @@ jobs:
                 ($effectiveRule | Get-NetFirewallSecurityFilter).LocalUser -ne $localUser) {
               throw 'Outbound block is absent from the active firewall policy'
             }
-            if ((Invoke-CandidateProcess $shell $warmup $probeArgs 15) -ne 73) {
+            if ((Invoke-CandidateProcess $shell $probeDirectory $probeArgs 15) -ne 73) {
               throw 'Candidate account did not demonstrate denied egress'
             }
             $control = [Net.Sockets.TcpClient]::new()
