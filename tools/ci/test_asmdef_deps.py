@@ -1,6 +1,7 @@
 """Exercise assembly graph validation using isolated project fixtures."""
 import json
 import pathlib
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -14,6 +15,9 @@ class AssemblyChecks(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.root = pathlib.Path(self.temp.name)
         (self.root / "Assets").mkdir()
+        self.policy = self.root / "Assets/_Sandspire/Editor/Generators/TestAssemblyReferenceAllowlist.cs"
+        self.policy.parent.mkdir(parents=True)
+        shutil.copy(CHECK.parents[2] / self.policy.relative_to(self.root), self.policy)
         self.addCleanup(self.temp.cleanup)
 
     def assembly(self, name, refs=(), pure=True, guid=None):
@@ -50,6 +54,8 @@ class AssemblyChecks(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("dependency cycle", result.stdout)
         self.assertIn("forbidden refs", result.stdout)
+        self.assembly("Sandspire.Tests.EditMode"); self.assembly("Sandspire.Composition", ["Sandspire.Tests.EditMode"])
+        self.assertIn("production assembly references tests", self.run_check().stdout)
 
     def test_ceiling(self):
         names = ["Movement", "Combat", "Skills", "Enemies", "Bosses", "Rooms", "Economy"]
@@ -58,25 +64,44 @@ class AssemblyChecks(unittest.TestCase):
         self.assembly("Sandspire.Runs", ["Sandspire." + name for name in names])
         self.assertIn("7 internal refs (max 6)", self.run_check().stdout)
 
-    def test_test_assembly_targets(self):
-        for name in ("Foundation", "Movement", "Combat", "Presentation"):
-            self.assembly("Sandspire." + name)
-        self.assembly("Sandspire.Tests.Core", ["Sandspire.Foundation", "Sandspire.Movement", "Sandspire.Combat"])
+    def test_baseline_policy_matches_current_edges(self):
+        rows = [line.strip().strip('",').split("|") for line in self.policy.read_text().splitlines()
+                if line.strip().startswith('"Sandspire.Tests.')]
+        self.assertEqual(len(rows), 5); self.assertTrue(all(row[2:] == ["PR-006EAA", "35"] for row in rows))
+        for _, target, _, _ in rows: self.assembly(target)
+        for source in {row[0] for row in rows}: self.assembly(source, [r[1] for r in rows if r[0] == source])
         self.assertEqual(self.run_check().returncode, 0)
-        self.assembly("Sandspire.Tests.Core", ["Sandspire.Presentation"])
-        self.assertIn("forbidden test refs", self.run_check().stdout)
 
-    def test_playmode_and_editor_targets(self):
-        for name in ("Foundation", "Gameplay.Unity", "Editor", "Presentation"):
-            self.assembly("Sandspire." + name)
-        for area in ("PlayMode", "Editor"):
-            name = "Sandspire.Tests." + area
-            target = "Sandspire.Gameplay.Unity" if area == "PlayMode" else "Sandspire.Editor"
-            self.assembly(name, ["Sandspire.Foundation", target])
-            self.assertEqual(self.run_check().returncode, 0)
-            self.assembly(name, ["Sandspire.Presentation"])
-            self.assertIn("forbidden test refs", self.run_check().stdout)
-            self.assembly(name, [target])
+    def test_candidate_policy_controls_membership(self):
+        self.assembly("Sandspire.Foundation"); self.assembly("Sandspire.Tests.Core", ["Sandspire.Foundation"])
+        self.assertEqual(self.run_check().returncode, 0)
+        self.policy.write_text(self.policy.read_text().replace('Core|Sandspire.Foundation|', 'Core|Sandspire.Rooms|'))
+        self.assertNotEqual(self.run_check().returncode, 0)
+
+    def test_invalid_policy_fails_closed(self):
+        for content in (None, "corrupt", self.policy.read_text().replace("|35", "|zero")):
+            if content is None: self.policy.unlink()
+            else: self.policy.write_text(content)
+            result = self.run_check()
+            self.assertNotEqual(result.returncode, 0); self.assertIn("policy", result.stdout)
+
+    def test_membership_governs_dag(self):
+        targets = ["Foundation", "Contracts", "Movement", "Combat", "Skills", "Enemies", "Bosses"]
+        for target in targets + ["Rooms"]: self.assembly("Sandspire." + target, guid=target)
+        source = "Sandspire.Tests.Core"
+        entries = ''.join(f'        "{source}|Sandspire.{target}|PR-TEST|35",\n' for target in targets[1:])
+        self.policy.write_text(self.policy.read_text().replace('    };', entries + '    };'))
+        self.assembly(source, ["GUID:" + target for target in targets])
+        self.assertEqual(self.run_check().returncode, 0)
+        self.assembly(source, ["GUID:" + target for target in targets[:-1] + ["Rooms"]])
+        result = self.run_check(); self.assertNotEqual(result.returncode, 0)
+        for text in (source, "Sandspire.Rooms", "membership"): self.assertIn(text, result.stdout)
+        for target in ("Foundation", "Contracts"):
+            self.assembly(source, ["Sandspire." + target])
+            original = self.policy.read_text()
+            self.policy.write_text(original.replace(f'{source}|Sandspire.{target}|', f'{source}|Sandspire.X|'))
+            self.assertIn("membership", self.run_check().stdout)
+            self.policy.write_text(original)
 
     def test_package_guid(self):
         package = self.root / "Packages"

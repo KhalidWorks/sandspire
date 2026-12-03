@@ -23,6 +23,24 @@ MAX_REFS = {"Sandspire.Runs": 6, "Sandspire.Gameplay.Unity": 10, "Sandspire.Pres
 PURE = {"Sandspire.Foundation", "Sandspire.Contracts", "Sandspire.Content"} | F  # must set noEngineReferences
 root = pathlib.Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else pathlib.Path(__file__).resolve().parents[2]
 errors, graph = [], {}
+TESTS = {"Sandspire.Tests.Core", "Sandspire.Tests.PlayMode", "Sandspire.Tests.Editor"}
+policy_path = root / "Assets/_Sandspire/Editor/Generators/TestAssemblyReferenceAllowlist.cs"
+entry = r'"(Sandspire\.Tests\.(?:Core|PlayMode|Editor))\|(Sandspire\.[A-Za-z0-9.]+)\|(PR-[A-Za-z0-9]+)\|([1-9][0-9]*)",'
+try:
+    policy = policy_path.read_text(encoding="utf-8")
+    header = (r'namespace Sandspire\.Editor\.Generators;\s*//[^\n]*\ninternal static class '
+              r'TestAssemblyReferenceAllowlist\s*\{\s*internal static readonly string\[\] Entries =\s*\{')
+    body = re.fullmatch(header + r'(.*?)\s*\};\s*\}\s*', policy, re.S)
+    if not body or not re.fullmatch(r'(?:\s*' + entry + r')*\s*', body.group(1)):
+        raise ValueError("malformed policy")
+    rows = re.findall(entry, body.group(1))
+    edges = [(source, target) for source, target, _, _ in rows]
+    if len(edges) != len(set(edges)):
+        raise ValueError("duplicate policy edge")
+    allowed_test_edges = set(edges)
+except (OSError, UnicodeError, ValueError) as exc:
+    errors.append(f"test reference policy {policy_path}: {exc}")
+    allowed_test_edges = set()
 definitions, guids = {}, {}
 for f in sorted(p for directory in ("Assets", "Packages") for p in (root / directory).rglob("*.asmdef")):
     try:
@@ -61,11 +79,13 @@ for name, entries in sorted(definitions.items()):
             "Sandspire.Tests.PlayMode", "Sandspire.Tests.Editor"
         }:
             errors.append(f"{f}: unknown Sandspire assembly")
-        test_targets = {"Sandspire.Tests.Core": PURE,
-                        "Sandspire.Tests.PlayMode": {"Sandspire.Gameplay.Unity"},
-                        "Sandspire.Tests.Editor": {"Sandspire.Editor"}}
-        if name in test_targets and not refs <= test_targets[name] | {"Sandspire.Foundation"}:
-            errors.append(f"{f}: forbidden test refs: {sorted(refs - test_targets[name] - {'Sandspire.Foundation'})}")
+        test_refs = {ref for ref in refs if ref.startswith("Sandspire.Tests.")}
+        if name.startswith("Sandspire.") and not name.startswith("Sandspire.Tests.") and test_refs:
+            errors.append(f"{f}: production assembly references tests: {sorted(test_refs)}")
+        if name in TESTS:
+            for ref in sorted(refs):
+                if (name, ref) not in allowed_test_edges:
+                    errors.append(f"{f}: {name} -> {ref}: missing test reference policy membership")
         if name in ALLOWED and not refs <= ALLOWED[name]:
             errors.append(f"{f}: forbidden refs: {sorted(refs - ALLOWED[name])}")
         internal = refs - {"Sandspire.Foundation", "Sandspire.Contracts"}
