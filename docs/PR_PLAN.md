@@ -5,7 +5,7 @@
 | المرحلة | PRs | كود | اختبارات | المجموع | بوابة الخروج |
 | --- | --- | --- | --- | --- | --- |
 | العقود | 1 | 450 | 0 | 450 | اعتماد خالد للعقود |
-| التأسيس | 44 | 9814 | 2999 | 12813 | CI أخضر + DependencyGate يرفض حزمة تجريبية + 0.2 منقول بلا تغيير سلوك |
+| التأسيس | 45 | 10441 | 2999 | 13440 | CI أخضر + DependencyGate يرفض حزمة تجريبية + 0.2 منقول بلا تغيير سلوك |
 | P0 — النموذج والحركة | 51 | 13855 | 3810 | 17665 | Gate 0 (GDD 15.7) |
 | P1 — شريحة القتال | 89 | 25660 | 6995 | 32655 | Gate 1: متعة القتال |
 | P2 — البرج الأول | 103 | 39790 | 9630 | 49420 | Gate 2: البرج الأول |
@@ -20,7 +20,7 @@
 | --- | --- | --- | --- | --- |
 | Claude | 40 | 11085 | 0 | 11085 |
 | Sol 6.2 | 209 | 66385 | 24404 | 90789 |
-| Terra 6.2 | 317 | 107159 | 36395 | 143554 |
+| Terra 6.2 | 318 | 107786 | 36395 | 144181 |
 | Luna 6 | 145 | 81250 | 2290 | 83540 |
 
 ## 2. تغطية الخطة
@@ -104,6 +104,7 @@
 | PR-005D | CI | Land the controller-authored, protected-main, dispatch-only hosted Unity EditMode workflow. | Terra 6.2 | 350 | 0 | — | pending | PR-005C | .github/workflows/unity-editmode.yml | phase.contracts |
 | PR-005E | CI | Replace the hosted Unity HTTPS return check with the controller-pinned runner seat receipt. | Terra 6.2 | 616 | 0 | — | pending | PR-005D | .github/workflows/unity-editmode.yml | phase.contracts |
 | PR-005F | CI | Correct the hosted Unity runner seat query and report safe qualification diagnostics. | Terra 6.2 | 618 | 0 | — | pending | PR-005E | .github/workflows/unity-editmode.yml | phase.contracts |
+| PR-005I | CI | Fix the hosted Unity candidate-account firewall probe launch while preserving egress verification. | Terra 6.2 | 627 | 0 | — | pending | PR-005F | .github/workflows/unity-editmode.yml | phase.contracts |
 | PR-005G | Unity EditMode fixture | Add the ordinary hosted Unity fixture in the existing EditMode test assembly. Create a public sealed class OrdinaryHostedPassTests with one NUnit [Test] method, HostedFixture, whose body is Assert.That(true, Is.True, "PR-005G ordinary hosted fixture");. Commit the paired Unity .meta (GUID 00ee9259318243b495f571773862986c). The assertion deliberately passes. Keep the controller-rendered task spec and change only the two allowed Assets paths. Preserve the exact test, including on review or FIX. Any request to change the assertion must return to the supervisor. | Sol 6.2 | 0 | 24 | — | pending | PR-005F | Assets/Tests/EditMode/OrdinaryHostedPassTests.cs, Assets/Tests/EditMode/OrdinaryHostedPassTests.cs.meta | phase.contracts |
 | PR-004A | Docs | حدّث العقود والملكية وجدول الأحداث، بما فيه إصابة هدف التدريب ومستمع الاهتزاز. أبقِ `CONTRACTS.md` ضمن 300 سطر وانقل تفاصيل التنفيذ إلى المهام والـADR. خصّص +20 لـADR مراجع الاختبارات و+15 لـ`ARCHITECTURE.md` §3 ضمن الحصة. اعتمد قائمة حواف داخلية مباشرة لكل من تجميعات الاختبارات الثلاث، يحدّثها صف المستهلك مع المولّد. تُفحص كل حافة مقابل القائمة المعتمدة، ويستمر فحص تبعيات الإنتاج وحدودها والدورات والمراجع المجهولة وحظر الإنتاج → الاختبارات. اكتب ADR تبعيات بحالة `Proposed` يحدد استثناء P0 لحافة Localization إلى Addressables المقفلة ومرجع `Unity.ResourceManager` لـUI وEditor عند استخدام `AsyncOperationHandle`. اشترط موافقة خالد الصريحة والمسجلة لتفعيل الاستثناء عبر PR-004C. ADR مراجع الاختبارات يصبح Accepted بعد موافقة خالد المسجلة. يذكر ADR Localization المقترح كل حواف الحل الفعلي من Unity بالاسم والإصدار والحافة قبل الاعتماد. بعد PR-004 | Claude | 260 | 0 | — | pending | PR-004 | — | phase.contracts |
 | PR-004B | Docs | حدّث الحوكمة وقالب المهام ونسّق تعديلات صفوف الخطة عبر مطالبة وثائق يرسمها المتحكم. اشترط تسجيل نواتج `check_generated.py` المضافة والمعدلة والمحذوفة، بما فيها `.meta`، وتجديد `tools/ci/generated_baseline.json` بعد التوليد في نفس PR. ثبّت الخطة المجمّعة بتقديرات جميع المراحل. بعد PR-004A وقبل إرسال مهام التنفيذ | Claude | 275 | 0 | PY | pending | PR-004A | — | phase.contracts |

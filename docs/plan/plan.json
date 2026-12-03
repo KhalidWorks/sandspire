@@ -1090,7 +1090,7 @@
     "PLAN-INTEGRATED.md": "0968098fe5c261ec52627f2e6e6a838c68cc9dbbb5b9ebeb3b6f80e3271f6696",
     "plan-meta.json": "0af59a42ca088344e365a54350d1d336ff185a4c8c78c2a7d05b32cd98f6c6cc"
   },
-  "markdown_sha256": "1f74df96750d8c2952397ccdb11d6294e039f31284f88883f54ed6fec6c29cca",
+  "markdown_sha256": "11a3c086420da2e83f3821776ac3c5b852cf7a77c654206d86cf171769d5f721",
   "owner_gates": {
     "android-audit-tools": {
       "decision_stage": "pre_merge_owner",
@@ -2130,6 +2130,33 @@
         "phase.contracts"
       ],
       "id": "PR-005F",
+      "libraries": [],
+      "merge_gate_keys": [],
+      "module": "CI",
+      "paths": [
+        ".github/workflows/unity-editmode.yml"
+      ],
+      "phase": "foundation",
+      "source_line": null,
+      "spec_allowance": 0,
+      "status": "pending",
+      "test_lines": 0,
+      "visual": false,
+      "writer": "Terra 6.2"
+    },
+    {
+      "cap": 800,
+      "category": "tools",
+      "code_lines": 627,
+      "content": "Fix the hosted Unity candidate-account firewall probe launch while preserving egress verification.",
+      "deps": [
+        "PR-005F"
+      ],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts"
+      ],
+      "id": "PR-005I",
       "libraries": [],
       "merge_gate_keys": [],
       "module": "CI",
