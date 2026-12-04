@@ -17,3 +17,5 @@ Every line is a real mistake with a clear fix (owner rule: repeated escalations 
     proved plan import and the controller-owned, protected-main, dispatch-only Unity EditMode workflow authorized
     by its ADR. Writer PRs may never change .github/. All other cloud CI files stay deferred. This overrides the
     GitHub Actions part of PR-005 in docs/PR_PLAN.md. Drop that part and keep the local checks.
+13. Never delete or weaken existing tests when changing a file that has them; keep every existing test and add new cases beside them. When a rule must keep existing behavior, keep or add a test for each existing path (e.g. the legacy `Assets/Tests/EditMode` path).
+14. Tests must not depend on the current contents of live policy or config files that later tasks may extend: build a self-contained fixture with exactly the entries the test needs instead of appending to a copy of the live file.
