@@ -23,6 +23,40 @@ MAX_REFS = {"Sandspire.Runs": 6, "Sandspire.Gameplay.Unity": 10, "Sandspire.Pres
 PURE = {"Sandspire.Foundation", "Sandspire.Contracts", "Sandspire.Content"} | F  # must set noEngineReferences
 root = pathlib.Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else pathlib.Path(__file__).resolve().parents[2]
 errors, graph = [], {}
+POLICY = "Assets/_Sandspire/Editor/Generators/TestAssemblyReferenceAllowlist.cs"
+TESTS = {"Sandspire.Tests.Core", "Sandspire.Tests.PlayMode", "Sandspire.Tests.Editor"}
+ENTRY = r'\(\s*"([^"\n]+)"\s*,\s*"([^"\n]+)"\s*,\s*"([^"\n]+)"\s*,\s*(\d+)\s*,\s*"([^"\n]+)"\s*\)\s*,'
+HEADER = (r'namespace\s+Sandspire\.Editor\.Generators\s*\{\s*public\s+static\s+class\s+'
+          r'TestAssemblyReferenceAllowlist\s*\{\s*public\s+static\s+readonly\s*'
+          r'\(string\s+SourceAssembly,\s*string\s+TargetAssembly,\s*string\s+ConsumingRow,\s*'
+          r'int\s+Quota,\s*string\s+BaselineRow\)\[\]\s+Entries\s*=\s*\{')
+
+
+def read_policy(path):
+    try:
+        content = path.read_text(encoding="utf-8")
+    except FileNotFoundError as exc:
+        raise ValueError(f"missing policy: {exc}") from exc
+    except (OSError, UnicodeError) as exc:
+        raise ValueError(f"unreadable policy: {exc}") from exc
+    match = re.fullmatch(HEADER + r'(?P<entries>.*?)\}\s*;\s*\}\s*\}\s*', content, re.S)
+    if not match:
+        raise ValueError("malformed policy structure")
+    entries = match.group("entries")
+    matches = list(re.finditer(ENTRY, entries))
+    if re.sub(ENTRY, "", entries).strip():
+        raise ValueError("malformed policy entries")
+    pairs = [(m.group(1), m.group(2)) for m in matches]
+    if len(pairs) != len(set(pairs)) or any(source not in TESTS for source, _ in pairs):
+        raise ValueError("malformed policy membership")
+    return set(pairs)
+
+
+try:
+    policy = read_policy(root / POLICY)
+except ValueError as exc:
+    errors.append(f"{root / POLICY}: {exc}")
+    policy = set()
 definitions, guids = {}, {}
 for f in sorted(p for directory in ("Assets", "Packages") for p in (root / directory).rglob("*.asmdef")):
     try:
@@ -61,11 +95,10 @@ for name, entries in sorted(definitions.items()):
             "Sandspire.Tests.PlayMode", "Sandspire.Tests.Editor"
         }:
             errors.append(f"{f}: unknown Sandspire assembly")
-        test_targets = {"Sandspire.Tests.Core": PURE,
-                        "Sandspire.Tests.PlayMode": {"Sandspire.Gameplay.Unity"},
-                        "Sandspire.Tests.Editor": {"Sandspire.Editor"}}
-        if name in test_targets and not refs <= test_targets[name] | {"Sandspire.Foundation"}:
-            errors.append(f"{f}: forbidden test refs: {sorted(refs - test_targets[name] - {'Sandspire.Foundation'})}")
+        if name in TESTS:
+            for ref in sorted(refs):
+                if (name, ref) not in policy:
+                    errors.append(f"{f}: forbidden test refs: {name} -> {ref}: missing policy membership")
         if name in ALLOWED and not refs <= ALLOWED[name]:
             errors.append(f"{f}: forbidden refs: {sorted(refs - ALLOWED[name])}")
         internal = refs - {"Sandspire.Foundation", "Sandspire.Contracts"}
