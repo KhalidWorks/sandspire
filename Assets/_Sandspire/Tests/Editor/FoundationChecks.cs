@@ -38,7 +38,7 @@ namespace Sandspire.Tests.Editor
             foreach (string path in Directory.GetFiles(assets, "*.asmdef", SearchOption.AllDirectories))
             {
                 var assembly = JsonUtility.FromJson<AssemblyDefinition>(File.ReadAllText(path));
-                context.Graph.Add(assembly.name, assembly);
+                if (!context.Graph.ContainsKey(assembly.name)) context.Graph.Add(assembly.name, assembly);
                 AddGuid(context, path, assembly.name);
             }
             string packages = Path.Combine(Directory.GetParent(assets).FullName, "Library", "PackageCache");
@@ -107,7 +107,7 @@ namespace Sandspire.Tests.Editor
             return module switch
             {
                 "Infrastructure" or "Progression" => new[] { "Foundation", "Contracts", "Economy" },
-                "Runs" => new[] { "Foundation", "Contracts" }.Concat(features.Where(x => x != "Runs")).ToArray(),
+                "Runs" => new[] { "Foundation", "Contracts" },
                 "Gameplay.Unity" => new[] { "Foundation", "Contracts", "Content" }.Concat(features).ToArray(),
                 "Composition" => modules.Where(x => x != "Composition").ToArray(),
                 "Editor" => modules,
@@ -150,6 +150,9 @@ namespace Sandspire.Tests.Editor
                     Require(names.Count == 1, diagnostic + "ambiguous reference");
                     target = names[0];
                 }
+                int matches = context.Guids.Values.SelectMany(names => names).Count(name => name == target);
+                Require(matches > 0, diagnostic + "missing or unknown reference");
+                Require(matches == 1, diagnostic + "ambiguous reference");
                 if (context.Graph.ContainsKey(target) && field == "references")
                 {
                     Require(IsTest(source) || !IsTest(target),

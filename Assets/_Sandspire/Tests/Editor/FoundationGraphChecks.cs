@@ -115,11 +115,14 @@ namespace Sandspire.Tests.Editor
         {
             var context = new FoundationChecks.Context { Membership = policy, Pure = new HashSet<string>(graph.Keys) };
             foreach (var item in graph)
+            {
+                context.Guids.Add(item.Key, new List<string> { item.Key });
                 context.Graph.Add(item.Key, new FoundationChecks.AssemblyDefinition
                 {
                     name = item.Key, references = item.Value, precompiledReferences = Array.Empty<string>(),
                     noEngineReferences = true
                 });
+            }
             return context;
         }
 
