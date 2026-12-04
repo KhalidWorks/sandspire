@@ -101,7 +101,7 @@ namespace Sandspire.Editor
             {
                 _simPrev = Position;
                 Model.Tick(Step);
-                Move(Step);
+                Move(Step, n + 1);
                 CheckTargets(_simPrev, frame.UnscaledTime);
                 _simCur = Position;
                 _accumulator -= Step;
@@ -163,13 +163,13 @@ namespace Sandspire.Editor
             }
             else Observe(Event.Rejected);
         }
-        private void Move(float dt)
+        private void Move(float dt, int step)
         {
             var m = Model;
             float r = m.T.heroRadius;
             Vector3 delta = (Vector3)(m.Velocity * dt);
             for (int i = 0; i < 3 && delta.sqrMagnitude > 1e-8f; i++)
-                delta = MoveSegment(delta, r);
+                delta = MoveSegment(delta, r, (step, i + 1));
 
             Vector3 center = Position + Vector3.up * BodyCenter;
             if (m.State == HeroState.Grounded &&
@@ -181,7 +181,7 @@ namespace Sandspire.Editor
                     QueryTriggerInteraction.Ignore) > 0)
                 Observe(Event.Penetration);
         }
-        private Vector3 MoveSegment(Vector3 delta, float r)
+        private Vector3 MoveSegment(Vector3 delta, float r, (int Step, int Sequence) order)
         {
             Vector3 center = Position + Vector3.up * BodyCenter;
             float dist = delta.magnitude;
@@ -204,7 +204,7 @@ namespace Sandspire.Editor
                 Vector2 landedVelocity = m.Velocity;
                 if (wasAir) Observe(Event.Land);
                 ContactResolved?.Invoke(new BuiltInOracleObservations.ContactResponse(
-                    hit, true, Vector3.zero, landedVelocity));
+                    order, hit, true, (Vector3.zero, landedVelocity)));
                 return Vector3.zero;
             }
 
@@ -213,7 +213,8 @@ namespace Sandspire.Editor
             Vector2 v = m.Velocity;
             float vn = Vector2.Dot(v, n);
             if (vn < 0) m.Velocity = v - vn * (Vector2)n;
-            ContactResolved?.Invoke(new BuiltInOracleObservations.ContactResponse(hit, false, rest, m.Velocity));
+            ContactResolved?.Invoke(new BuiltInOracleObservations.ContactResponse(
+                order, hit, false, (rest, m.Velocity)));
             return rest;
         }
         private void CheckTargets(Vector3 before, Func<float> unscaledTime)

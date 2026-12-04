@@ -2,81 +2,68 @@
 
 ## ObservedOracle_ReplaysFromPinnedSource
 
-Built-in source is `9bc343cb2188ec8f12c741071185ba9054ded79b`.
-Historical oracle is `ae89b07a10788d59454ecded8a4070501287006d`.
+Built-in source is `9bc343cb2188ec8f12c741071185ba9054ded79b`. Historical oracle is `ae89b07a10788d59454ecded8a4070501287006d`.
 Slot base is `32e1dbb6686fe66af63ad5f69880f637e3e437da`.
-Set `ABA_CANDIDATE` to the full clean candidate SHA for exact Git-blob evidence.
-Omit it to run against writer worktree bytes. Save stdout and stderr outside the tree.
+Set `ABA_CANDIDATE` to the clean candidate SHA or omit it for worktree bytes. Set `ABA_ARTIFACTS` to an existing directory outside the checkout.
+Save stdout and stderr there. Run PR-008AAD's block independently first.
 
 ```sh
 python -u - <<'PY'
 import os
 from pathlib import Path
-
 doc = Path("docs/tasks/PR-008AAB-oracle-replay.md").read_bytes()
 recipe = doc.split(b"python -u - <<'PY'\n", 1)[1].split(b"\nPY\n", 1)[0]
 extension = r"""
     candidate = os.environ.get("ABA_CANDIDATE")
+    slot_base = "32e1dbb6686fe66af63ad5f69880f637e3e437da"
     hero, hit_stop = paths
     observations = "Assets/Editor/BuiltInOracleObservations.cs"
     tests = "Assets/Tests/EditMode/BuiltInOracleObservationTests.cs"
     validator_path = "Assets/Editor/BuiltInOracleInputs.cs"
+    artifacts = Path(os.environ["ABA_ARTIFACTS"]).resolve(strict=True)
+    assert not artifacts.is_relative_to(Path.cwd())
     historical = [hero, hit_stop, hero + ".meta", hit_stop + ".meta", validator_path, validator_path + ".meta"]
     scope = [hero, observations, observations + ".meta"]
-
-    def git(*args):
-        return sp.check_output(["git", *args])
-
-    def compare(path, expected):
-        reference = root / "expected"
-        reference.write_bytes(expected)
-        result = sp.run(["git", "diff", "--no-index", "--exit-code", path, reference.name],
-                        cwd=root, capture_output=True)
-        actual = (root / path).read_bytes()
-        print(f"{path} sha256={sha256(actual).hexdigest()} exit={result.returncode} "
-              f"stdout={result.stdout!r} stderr={result.stderr!r}")
-        assert actual == expected and sha256(actual).digest() == sha256(expected).digest()
-        assert result.returncode == 0 and not result.stdout and not result.stderr
-
-    print("Historical companions and validator")
+    def git(*args, **kwargs):
+        print("git", *args, flush=True)
+        return sp.run(["git", *args], capture_output=True, **kwargs)
     for path in historical[2:]:
-        historical_bytes = blob(merged, path)
-        (root / path).write_bytes(historical_bytes)
-        compare(path, blob("HEAD", path))
-
+        raw = blob(merged, path)
+        (root / path).write_bytes(raw)
+        print(f"{merged}:{path} sha256={sha256(raw).hexdigest()}")
     diff = ["diff", "--no-ext-diff", "--no-textconv", "--no-renames", "--full-index"]
     if candidate:
-        assert git("rev-parse", f"{candidate}^{{commit}}").decode().strip() == candidate
-        args = [*diff, merged, candidate, "--", *scope]
-        print("git", *args)
-        patch = git(*args)
+        assert git("rev-parse", f"{candidate}^{{commit}}", check=True).stdout.decode().strip() == candidate
+        patch = git(*diff, merged, candidate, "--", *scope, check=True).stdout
     else:
-        args = [*diff, merged, "--", hero]
-        print("git", *args)
-        patch = git(*args)
+        patch = git(*diff, merged, "--", hero, check=True).stdout
         for path in scope[1:]:
-            args = [*diff, "--no-index", "--", "/dev/null", path]
-            print("git", *args)
-            result = sp.run(["git", *args], capture_output=True)
+            result = git(*diff, "--no-index", "--", "/dev/null", path)
             assert result.returncode == 1 and result.stdout and not result.stderr
             patch += result.stdout
     filename = root / "observations.patch"
     filename.write_bytes(patch)
+    (artifacts / f"{candidate or 'worktree'}.patch").write_bytes(patch)
     print(f"tested={candidate or 'WORKTREE'} patch_sha256={sha256(patch).hexdigest()}")
     for args in (["--check", filename.name], [filename.name]):
-        result = sp.run(["git", "apply", *args], cwd=root, capture_output=True)
-        print(f"git apply {' '.join(args)}: exit={result.returncode} "
-              f"stdout={result.stdout!r} stderr={result.stderr!r}")
+        result = git("apply", *args, cwd=root)
+        print(f"exit={result.returncode} stdout={result.stdout!r} stderr={result.stderr!r}")
         assert result.returncode == 0 and not result.stdout and not result.stderr
-
     def tested(path):
         return blob(candidate, path) if candidate else Path(path).read_bytes()
-
     for path in historical + scope[1:]:
-        compare(path, tested(path))
-    for path, original in inputs.items():
+        actual, expected = (root / path).read_bytes(), tested(path)
+        (root / "expected").write_bytes(expected)
+        result = git("diff", "--no-index", "--exit-code", path, "expected", cwd=root)
+        print(f"sha256={sha256(actual).hexdigest()} exit={result.returncode} "
+              f"stdout={result.stdout!r} stderr={result.stderr!r}")
+        assert actual == expected and sha256(actual).digest() == sha256(expected).digest()
+        assert result.returncode == 0 and not result.stdout and not result.stderr
+    pins = ("docs/tasks/PR-008AAA-input-lock.md", "docs/tasks/PR-008AAB-oracle-replay.md",
+            "Packages/manifest.json", "Packages/packages-lock.json")
+    for path, original in [*inputs.items(), *((p, blob(slot_base, p)) for p in pins)]:
         assert tested(path) == original, path
-        print(f"{path} sha256={sha256(tested(path)).hexdigest()} locked input matched")
+        print(f"{path} sha256={sha256(original).hexdigest()} preserved")
     for path in (tests, tests + ".meta"):
         print(f"{path} sha256={sha256(tested(path)).hexdigest()}")
 """
@@ -86,47 +73,70 @@ print("ObservedOracle_ReplaysFromPinnedSource:", "PASS" if os.environ.get("ABA_C
 PY
 ```
 
-## Wiring audit
+## Exact isolation diff
 
-`RunAscent` still validates the 16 inputs before opening either preview scene. The replay room uses `EditorSceneManager.NewPreviewScene` in EditMode, requires local 3D physics and receives copied colliders explicitly. Both scenes close in finally blocks.
+Relative to `4cadeca923c0c54e1e717c358243abbab8c35edd`. Its Unity run compiled and ran 33 cases (29 passed, 4 failed) at
+`unity-evidence/4cadeca923c0c54e1e717c358243abbab8c35edd/attempt-7b0pdyp5`. The runtime-only scene creation originated in `RunAscent`.
 
-`Update` publishes one-based per-frame step snapshots after model tick, movement, target processing, pose updates, accumulator debit and first-step bookkeeping. The existing cap, interpolation and reset stay in their original positions.
+The isolation-only patch below also lives in `/tmp/PR-008ABA-evidence/isolation.patch`.
+```diff
+diff --git a/Assets/Editor/BuiltInHeroOracle.cs b/Assets/Editor/BuiltInHeroOracle.cs
+index 5fd8327..a768969 100644
+--- a/Assets/Editor/BuiltInHeroOracle.cs
++++ b/Assets/Editor/BuiltInHeroOracle.cs
+@@ -53,0 +54 @@
++        internal Scene ReplayScene => _room.Scene;
+@@ -69 +69,0 @@
+-            Scene active = SceneManager.GetActiveScene();
+@@ -73,2 +73 @@
+-                Scene room = SceneManager.CreateScene("Built-in 0.2 Oracle",
+-                    new CreateSceneParameters(LocalPhysicsMode.Physics3D));
++                Scene room = EditorSceneManager.NewPreviewScene();
+@@ -77,2 +76,2 @@
+-                    if (!SceneManager.SetActiveScene(room))
+-                        throw new InvalidOperationException("Cannot activate the oracle room.");
++                    if (room.GetPhysicsScene().Equals(Physics.defaultPhysicsScene))
++                        throw new InvalidOperationException("The oracle room requires isolated 3D physics.");
+@@ -81,5 +80 @@
+-                finally
+-                {
+-                    if (SceneManager.GetActiveScene() != active) SceneManager.SetActiveScene(active);
+-                    EditorSceneManager.CloseScene(room, true);
+-                }
++                finally { EditorSceneManager.ClosePreviewScene(room); }
+@@ -264,0 +260 @@
++            internal readonly Scene Scene;
+@@ -272,0 +269 @@
++                Scene = room;
+@@ -281,0 +279 @@
++                UnityEngine.Physics.SyncTransforms();
+@@ -295 +293 @@
+-            private static void CopyBox(BoxCollider box)
++            private void CopyBox(BoxCollider box)
+@@ -297,0 +296 @@
++                SceneManager.MoveGameObjectToScene(copy, Scene);
+```
 
-`MoveSegment` uses the original sphere cast and copies its entity ID, point and raw normal. It publishes a single pair per swept hit from the landing and slide branches. Landing velocity is copied immediately after `Land` and published after the legacy event. Slide uses the original projected remainder and velocity. Ground support and penetration queries retain their existing roles. An
-unsubscribed event skips payload construction.
+The preview room owns local 3D physics. Copies move before colliders are added and synchronized. Validation precedes creation. Both finally blocks close previews on replay failure, with the caller's active scene preserved.
 
-The new payloads contain only readonly values. Both files compile in `Assembly-CSharp-Editor`. The legacy EditMode fixture binds through reflection. The assembly definition diff is empty. GDD §§4.1–4.5, 4.7–4.8 and 14.1–14.2 describe the behavior domain covered by the oracle. The copies preserve the pinned 0.2 rules.
+## Preservation audit
+
+`Update` publishes copied post-step values after tick, movement, target processing and accumulator debit. The 12-step cap, discard, interpolation and reset retain their original order.
+`MoveSegment` pairs the original hit with its resolved response and tags the pair with the one-based frame step and segment. Raw normal, planar projection and resolved velocity retain their original sources.
+Landing still publishes the legacy event after `Land`. The observations add no queries, clock reads, simulation steps or assembly edges. These are the Built-in 0.2 rules under GDD §§4.1–4.3, 4.5, 4.7–4.8 and 14.1–14.2.
 
 ## Writer results
 
-The incoming clean SHA was `4cadeca923c0c54e1e717c358243abbab8c35edd`. Its Unity gate compiled and ran 33 cases (29 passed, 4 failed, 0 skipped) at `unity-evidence/4cadeca923c0c54e1e717c358243abbab8c35edd/attempt-7b0pdyp5`. All four failures occurred at the runtime-only scene creation call. The revised fixture places its controlled collider in the preview room and retains the original assertions.
-
-| Command or audit | Actual result |
-| --- | --- |
-| Historical recipe from PR-008AAD | Exit 0 in 0.10 s. All 16 inputs matched. Both reconstructed sources matched the historical Git blobs with empty diff output. Historical patch SHA-256 `5bde108120ffb540910ddb0cc526c871d68e6170a4d9f2fad5c68a62cf14997a`. |
-| Supplemental recipe, incoming SHA | Exit 0 in 0.27 s, exact Git blob matches. Patch SHA-256 `4a2d39a4f0c79a56391d523c5c852516dca2fae6f64302c6f4b0e914a9808028`. |
-| Supplemental recipe, revised worktree | Exit 0 in 0.17 s. Patch SHA-256 `632de8f26933839867e607dbd0c33d77d5876075d4b9be71a411532f03444b38`. Both apply commands and all eight file comparisons exited 0 with empty output. All 16 locked inputs matched. The controller must repeat this against the new clean candidate SHA. |
-| `python tools/ci/run_all.py` | Exit 0 in 10.63 s, `ALL: PASS`. Twelve listed checks and three analyzer stages (self-tests, locked restore, scan). 87 tests passed across seven suites. Analyzer reported 0 violations. NU1900 reported unavailable NuGet advisory data. |
-| Offline Roslyn C# 9 compile | Exit 0 in 3.55 s for Core, target, Editor oracle and the EditMode fixture using staged references. |
-| `git diff --check` and `git diff --exit-code 32e1dbb -- '*.asmdef' '*.asmref' 'Packages/**'` | Both exited 0 with empty output. |
-| `wc -l Assets/Editor/BuiltInHeroOracle.cs` and scoped `git diff --numstat 32e1dbb` | Hero 326 lines, +17/−11 (28 changed, +6 net). Observation source and companion +58/+2. Test source and companion +150/+2. Proof and pinned spec are additions against the slot base. |
-
-The revised test source SHA-256 is `5b8264978e16d35d86ecf505a81cf032802ce5ed8a5620fbb11c02d1978570df`.
-Its companion SHA-256 is `2dd9673431b58b3f1b4f5c77d0fb360bfe41b55594d934a40b36670de3cc928c`.
-The transcripts record per-path SHA-256 values, patch commands and raw comparisons.
-
-Transcripts are under `/tmp/PR-008ABA-editmode/`.
-
-| Transcript | SHA-256 |
-| --- | --- |
-| `historical.log` | `bfa3781a4e4d90ef843ce065a89871f213786407ccf94d20ca3a3acfff17a7b8` |
-| `incoming.log` | `e85bbeeaa0622b5c672e505103ada6918081018a66a88f214a0296f4d4da1393` |
-| `supplemental.log` | `bd0f8cc45b6b10e5e56243c33a628b84ece4b24d8a763eae85be37c75dfb2a18` |
-| `fast.log` | `4ad1690f7c248906675b48b7b76217c6c98aa9b20bc0113b57ae19b8daa37ce9` |
-| `compile.log` | `093cc6c3fb9832ccf8197b5f939bbb668507fe31d4144de19adeff28229f7032` |
+Writer HEAD `9a22a07fd0b1df16361ab6f5ab36cb92a2a7ffce`. Raw logs and patches are in `/tmp/PR-008ABA-evidence` with `SHA256SUMS` digest `93bc5df36fb111c6629a57f0c762b96faa095ba00891b3aa693701be9aba76dc`.
+Historical recipe exited 0 in 0.12 s with 16 input pins and two exact oracle matches. `historical.log` SHA-256 `ee04960b34264f005d2675629001a2dfce4de31149f15f2dd9c11a83bbc556ca`.
+Supplemental worktree recipe exited 0 in 0.17 s with eight byte and digest matches and empty diffs. `supplemental.log` SHA-256 `43e17931041acb0295bcde36448c96ea16e765a02dbad8b6cb610f7d4554dd2a`. `worktree.patch` SHA-256 `f8aab6be9be887000bfa57cf57f7e2865289bcb71a6b489a74006d3a150ebaa9`.
+The clean-blob mode also passed on writer HEAD before the worktree changes. Injected apply exit 73 produced Python exit 1 and removed the temporary replay directory.
+`python tools/ci/run_all.py` reported `ALL: PASS` in 11.53 s. Twelve checks and three analyzer stages ran. Seven suites passed 87 tests. Analyzer reported 0 violations and NuGet audit access emitted NU1900.
+Offline Roslyn compiled Core, legacy Target, the Editor oracle and the fixture against staged assemblies. `git diff --check` and the assembly/package diff exited 0 with empty output.
+Slot numstat is Hero +22/−15 (327 lines), observation +62 and meta +2, fixture +150 and meta +2. The pinned spec is 73 lines before controller Evidence, 53 above its 20-line reservation.
 
 ## Controller evidence pending
 
-Run the supplemental recipe with `ABA_CANDIDATE` set to the exact clean candidate. Record the candidate and merged SHAs, raw Git-blob fingerprints, transcript and slot-base numstat.
-
-Unity and PowerShell are absent here. The required Windows x64 run is `pwsh -File tools/build/build.ps1 -Mode Tests` with Unity 6000.6.10f1 (40e81493c67d) and UTF 1.8.0. Compilation evidence and fresh EditMode XML with actual counts and durations remain pending for the five observation cases and existing tests. Human appearance and feel acceptance remains pending in PR-007A and PR-008B.
+Run `pwsh -File tools/build/build.ps1 -Mode Tests` with Unity 6000.6.10f1 (40e81493c67d) and UTF 1.8.0 on Windows x64.
+Record the tested and merged SHAs, fresh compilation log and EditMode XML with counts, durations and SHA-256 values, and exact candidate replay artifacts.
+Verify merged oracle blobs against the tested blobs and reconcile the 20-line spec reservation. Human visual acceptance remains in PR-007A and PR-008B.

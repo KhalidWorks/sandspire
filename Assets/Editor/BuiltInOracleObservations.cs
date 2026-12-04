@@ -37,6 +37,8 @@ namespace Sandspire.Editor
         /// <summary>One swept hit and its response, delivered in movement segment order.</summary>
         public readonly struct ContactResponse
         {
+            /// <summary>One-based step in Update and movement segment within that step.</summary>
+            public readonly (int Step, int Sequence) Order;
             /// <summary>Collider identity scoped to the isolated replay.</summary>
             public readonly EntityId ColliderId;
             public readonly Vector3 HitPoint, RawNormal;
@@ -44,14 +46,16 @@ namespace Sandspire.Editor
             public readonly Vector3 Remainder;
             public readonly Vector2 Velocity;
 
-            internal ContactResponse(RaycastHit hit, bool landed, Vector3 remainder, Vector2 velocity)
+            internal ContactResponse((int Step, int Sequence) order, RaycastHit hit, bool landed,
+                (Vector3 Remainder, Vector2 Velocity) response)
             {
+                Order = order;
                 ColliderId = hit.colliderEntityId;
                 HitPoint = hit.point;
                 RawNormal = hit.normal;
                 Landed = landed;
-                Remainder = remainder;
-                Velocity = velocity;
+                Remainder = response.Remainder;
+                Velocity = response.Velocity;
             }
         }
     }
