@@ -1090,7 +1090,7 @@
     "PLAN-INTEGRATED.md": "0968098fe5c261ec52627f2e6e6a838c68cc9dbbb5b9ebeb3b6f80e3271f6696",
     "plan-meta.json": "0af59a42ca088344e365a54350d1d336ff185a4c8c78c2a7d05b32cd98f6c6cc"
   },
-  "markdown_sha256": "fd362db008d297c01703be7ea13eac6a19eb7f75bc8631bc99462519fe39e07c",
+  "markdown_sha256": "4b3307b1a941248109bf330a14a20d8afda105b0e3cf2a2b8844ca68e48910bb",
   "owner_gates": {
     "android-audit-tools": {
       "decision_stage": "pre_merge_owner",
@@ -2673,7 +2673,7 @@
       "cap": 800,
       "category": "foundation",
       "code_lines": 0,
-      "content": "طبّق في FoundationChecks سياسة FoundationLayout المشتركة على رسم المرشح الحي وعينات مستقلة عبر مسار التحقق نفسه؛ احتفظ بـRun() العامة بلا معاملات وبجسر FoundationGateTests ومسار عينات السلف. خصّص لـFoundationChecks حتى 160 سطرًا متغيّرًا للمحلل المشترك وربط الفحص الحي، بحد نمو صافٍ 161 سطرًا من أساس 189 وسقف 350 إجمالًا. خصّص لملف FoundationGraphChecks الموجود حتى 190 سطرًا متغيّرًا للعينات من أساس 131 وسقف 350 إجمالًا. احسب الأسطر المتغيّرة بجمع الإضافات والحذف، وأبقِ بيانات العينات وإنشاءها في FoundationGraphChecks. حافظ على فحص مخرجات التجميعات الـ21 منفصلًا عن اكتشاف مراجع EditMode الحية. حلّ الأسماء الدقيقة وGUID عبر meta، بما في ذلك GUID الخارجي المصرح به بحل فريد، وارفض المرجع المفقود أو الملتبس أو المجهول أو غير المصرح به في أي من الحقلين مع تشخيص المصدر والحقل والمرجع والسبب. احفظ العضوية الداخلية وقوائم الإنتاج والحدود 4 و6 و10 وإعفاءات عدّ Foundation وContracts وEditor وComposition، وامنع حواف الإنتاج إلى الاختبارات بما فيها Editor وComposition وEditMode، وافحص DAG الداخلي وnoEngineReferences. احفظ كل عينات السلف. نفّذ ExternalPolicy_IsConsumerAndFieldSpecific وReferenceResolution_RejectsMissingAndAmbiguous وExternalReferences_DoNotCount وProductionToTest_IsRejected وExternalReferences_StayOutsideDag وPureAssemblies_RequireNoEngineReferences وفحص ثبات المخرجات عبر الجسر، مع تغطية حالات القبول والرفض والتشخيص المحددة هنا. حافظ على الجرد والبايتات وGUIDs والبصمات، دون أصول أو حواف حية جديدة، وأجّل تفعيل المولّد إلى PR-006EC. يشغّل الكاتب فحوص Python الأربعة المرشحة. تشغّل بوابة UNITY فحص FoundationChecks_RunPasses وعيناته وفحص التوليد الحتمي واختبارات DashModel الثمانية من EditMode القديم وتنتج XML وسجل المحرر. Run every named case without skips or environment gates. Use complete self-contained graphs and fixture policies, including explicit empty policies where applicable. Unity samples inject their own policy into the live validation path. Preserve CheckProjectOutputs and Generation_PreservesBytesAndGuids. Run the legacy EditMode baseline in UNITY: EachDashCostsOneCharge, SecondSwipeAcceptedDuringSlash, SecondSwipeAcceptedMidDash, HitRefundsChargeCappedAtMax, LandingRestoresCharges, GravityPullsDownAfterDash, UnlimitedModeNeverRunsOut and ZeroSwipeIsRejected. ExternalPolicy_IsConsumerAndFieldSpecific must exercise approved consumers and exceptions, a known target used by another consumer, an unknown target, and wrong-field references. Cover both fields and verify diagnostics. Include rejection of extra legacy externals and direct Addressables use under the P0 exception. ReferenceResolution_RejectsMissingAndAmbiguous must exercise unique names and GUIDs, absent names and GUIDs, and duplicate names and GUIDs. Confirm a resolved GUID applies the same consumer rules as a name. ExternalReferences_DoNotCount must exercise 4, 6 and 10 counted internal edges and one over each ceiling, preserving Foundation and Contracts exemptions. Assert count diagnostics independently where production membership also rejects an overflow graph. Add authorized externals where applicable and exercise count-exempt Editor and Composition. ProductionToTest_IsRejected must reject ordinary production, Editor and Composition edges to test assemblies including legacy EditMode. Assert source, target and reason with the graph acyclic and counts otherwise valid. ExternalReferences_StayOutsideDag must verify the internal DAG contains only resolved internal edges, accepts an acyclic graph with approved external references and rejects an internal cycle with other checks satisfied. PureAssemblies_RequireNoEngineReferences must assert rejection for false and absent values and passage for true, with other checks satisfied. Include pure Content with an approved Newtonsoft reference. بعد PR-006EBA",
+      "content": "نفّذ المحلّل المشترك واربطه بفحص المرشح الحي؛ أبقِ عينات السلف عاملة عبر جسر الاختبارات. Apply PR-006EBA's FoundationLayout external policy to the live graph through a reusable resolver and validator that accepts fixture-owned graphs, metadata and policies. Keep the 21 generated-assembly output, script and PlayMode constraint checks separate from live graph discovery, which includes legacy Sandspire.Tests.EditMode and its direct Sandspire.Core edge. Resolve exact names and GUIDs through companion meta files, including unique authorized external GUIDs. Apply the same consumer and field rules by name or GUID. Reject missing, ambiguous, unknown or unauthorized references in references and precompiledReferences with source, field, original reference and reason. Enforce internal test membership using TestAssemblyReferenceAllowlist and preserve exact production membership, 4/6/10 ceilings, Foundation and Contracts target exemptions and Editor and Composition count exemptions. Reject production, Editor and Composition edges to all test assemblies including legacy EditMode. Traverse only resolved internal edges for the DAG and require noEngineReferences true for pure assemblies. Leave the shared live policies unedited. Report any proposed new live edge with consumer, target, consuming row and quota for separate authorization. Keep all predecessor fixtures compiling and executing against the shared path. Keep `BaselineEdges_MatchPythonMembership`, `SameCountDag_RequiresListedEdges`, `FoundationAndContracts_RequireMembership`, `Cycle_IsRejected`, `MissingReference_IsRejected`, `ProductionLimits_ArePreserved` and `ProductionToTest_IsRejected` running through the existing sample path with equivalent assertions. Retain the rejection for direct production edges outside the production membership lists, including when counts would otherwise pass. Limit FoundationGraphChecks changes here to migrating inherited fixtures and assertions, using explicit fixture-owned policy and metadata where needed. The expanded matrix belongs to the next slice. Limits for the new spec are 0 code and 295 changed test lines, comprising FoundationChecks.cs up to 240 changed lines from 189 with maximum net growth 161 and final size 350, and FoundationGraphChecks.cs up to 55 changed lines from 131 with maximum net growth 44 and final size 175. Keep CheckProjectOutputs and Generation_PreservesBytesAndGuids, including both scratch generation passes and output, byte and GUID comparisons. Keep the public parameterless Run() and FoundationGateTests bridge. Run every case assigned to or inherited by this slice without skips or environment gates. Run the ordinary legacy EditMode baseline in UNITY with `EachDashCostsOneCharge`, `SecondSwipeAcceptedDuringSlash`, `SecondSwipeAcceptedMidDash`, `HitRefundsChargeCappedAtMax`, `LandingRestoresCharges`, `GravityPullsDownAfterDash`, `UnlimitedModeNeverRunsOut` and `ZeroSwipeIsRejected`. The writer runs python tools/ci/check_asmdef_deps.py ., python tools/ci/test_asmdef_deps.py, python tools/ci/check_generated.py and python tools/ci/run_all.py on the candidate. The UNITY gate runs the pinned Editor in batch EditMode and retains fresh XML and Editor log for the bridge and all legacy cases. Compare candidate with its base for zero live edges or generated inventory, byte, GUID or fingerprint changes. Keep generator activation in PR-006EC. Changes are limited to the listed test sources and the slice task spec. Count additions plus deletions and report actual per-file counts. بعد PR-006EBA",
       "deps": [
         "PR-006EBA"
       ],
@@ -2682,7 +2682,7 @@
         "phase.contracts",
         "test-assembly-adr"
       ],
-      "id": "PR-006EBB",
+      "id": "PR-006EBBA",
       "libraries": [
         "UE",
         "UTF",
@@ -2699,7 +2699,40 @@
       "source_line": null,
       "spec_allowance": 20,
       "status": "pending",
-      "test_lines": 350,
+      "test_lines": 295,
+      "visual": false,
+      "writer": "Terra 6.2"
+    },
+    {
+      "cap": 800,
+      "category": "foundation",
+      "code_lines": 0,
+      "content": "وسّع مصفوفة العينات المستقلة في FoundationGraphChecks عبر المحلّل المشترك. Use complete self-contained graphs, resolution metadata and fixture-owned policies, including explicit empty policies where applicable. Inject them into the shared path wired by the previous slice. Satisfy unrelated rules in negative cases except where an overflow also violates production membership; assert count diagnostics independently in that case. `ExternalPolicy_IsConsumerAndFieldSpecific` exercises the inherited approved grants by exact consumer and field. Cover Input System for Gameplay.Unity, Cinemachine for Presentation, URP for Gameplay.Unity and Presentation, Localization for UI and Editor, and Newtonsoft for Content, Infrastructure and Editor. Cover Editor-only glTFast, the UI and Editor `Unity.ResourceManager` exception for approved Localization APIs returning `AsyncOperationHandle`, and platform-specific Performance Testing, Unity Test Runner and NUnit grants. Legacy EditMode permits `UnityEngine.TestRunner` and `UnityEditor.TestRunner` in `references` and `nunit.framework.dll` in `precompiledReferences` as its only external targets. Exercise acceptance and rejection in both fields, including a known target used by another consumer, an unknown target, wrong-field references and extra legacy externals. Reject direct Addressables references under the P0 exception, which permits the locked transitive Localization package edge. Assert source, field, original reference and reason. `ReferenceResolution_RejectsMissingAndAmbiguous` exercises unique, absent and duplicate names and GUIDs. Include unique authorized external GUID resolution and compare an external target's permitted and forbidden consumer verdicts by name and GUID. Assert source, field, original reference and missing or ambiguous reason in rejection diagnostics. `ExternalReferences_DoNotCount` accepts 4, 6 and 10 counted internal edges and rejects one over each ceiling. Include Foundation and Contracts as exempt targets and authorized externals where applicable. Exercise count-exempt Editor and Composition above the counted ceilings. Assert count diagnostics independently where production membership also rejects the overflow graph. `ProductionToTest_IsRejected` retains the predecessor cases and rejects ordinary production, Editor and Composition edges to tests, including legacy EditMode. Keep graphs acyclic and counts otherwise valid. Assert source, resolved target and production-to-test reason. `ExternalReferences_StayOutsideDag` asserts that the internal DAG contains only resolved internal edges. Accept an acyclic graph with approved external references and reject an internal cycle with all other checks satisfied. `PureAssemblies_RequireNoEngineReferences` independently rejects false and absent values and accepts true with other checks satisfied. Include pure Content with an approved Newtonsoft reference. Keep `BaselineEdges_MatchPythonMembership`, `SameCountDag_RequiresListedEdges`, `FoundationAndContracts_RequireMembership`, `Cycle_IsRejected`, `MissingReference_IsRejected`, `ProductionLimits_ArePreserved` and `ProductionToTest_IsRejected` running through the existing sample path with equivalent assertions. Retain the rejection for direct production edges outside the production membership lists, including when counts would otherwise pass. Wire every fixture through the existing bridge. Limits for the new spec are 0 code and 250 changed test lines, all in FoundationGraphChecks.cs, measured against the merged first slice with a final size ceiling of 350 and net growth limited to 350 minus that measured baseline. Keep CheckProjectOutputs and Generation_PreservesBytesAndGuids, including both scratch generation passes and output, byte and GUID comparisons. Keep the public parameterless Run() and FoundationGateTests bridge. Run every case assigned to or inherited by this slice without skips or environment gates. Run the ordinary legacy EditMode baseline in UNITY with `EachDashCostsOneCharge`, `SecondSwipeAcceptedDuringSlash`, `SecondSwipeAcceptedMidDash`, `HitRefundsChargeCappedAtMax`, `LandingRestoresCharges`, `GravityPullsDownAfterDash`, `UnlimitedModeNeverRunsOut` and `ZeroSwipeIsRejected`. The writer runs python tools/ci/check_asmdef_deps.py ., python tools/ci/test_asmdef_deps.py, python tools/ci/check_generated.py and python tools/ci/run_all.py on the candidate. The UNITY gate runs the pinned Editor in batch EditMode and retains fresh XML and Editor log for the bridge and all legacy cases. Compare candidate with its base for zero live edges or generated inventory, byte, GUID or fingerprint changes. Keep generator activation in PR-006EC. Changes are limited to the listed test sources and the slice task spec. Count additions plus deletions and report actual per-file counts. بعد PR-006EBBA",
+      "deps": [
+        "PR-006EBBA"
+      ],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts",
+        "test-assembly-adr"
+      ],
+      "id": "PR-006EBBB",
+      "libraries": [
+        "UE",
+        "UTF",
+        "PY",
+        "NET"
+      ],
+      "merge_gate_keys": [],
+      "module": "Foundation",
+      "paths": [
+        "Assets/_Sandspire/Tests/Editor/FoundationGraphChecks.cs"
+      ],
+      "phase": "foundation",
+      "source_line": null,
+      "spec_allowance": 20,
+      "status": "pending",
+      "test_lines": 250,
       "visual": false,
       "writer": "Terra 6.2"
     },
@@ -2707,9 +2740,9 @@
       "cap": 800,
       "category": "foundation",
       "code_lines": 125,
-      "content": "اربط FoundationLayout (50) بمصدر الحواف وسياسة الخارجيات، وفعّل المرجع عند دخول المستهلك المصرح له مع الحزمة المعتمدة المتاحة. فعّل UTF من القفل الحالي: Core وEditor للمحرر فقط وPlayMode لبناء الاختبارات فقط. أبقِ الحواف الأولية؛ أي حافة ضرورية إضافية تسجّل ضمن 5 أسطر تعديل محجوزة هنا مع إبقاء جدول المصدر ضمن حصته الأصلية 30 مع المستهلك والهدف والصف وحصته وتجدّد في التغيير نفسه. جدّد asmdefs الثلاثة (15 لكل ملف) والبصمات (25) ذريًا، مع ثلاث تعديلات مولّدة وصفر إضافات وحذف وحفظ GUIDs وملفات meta. اختبر إعدادات UTF في FoundationChecks (20). شغّل Unity المقفل للتوليد مرتين وقارن البايتات وGUIDs، وشغّل check_generated.py وFoundationChecks.Run لتجميعات Foundation الـ21 وEditMode وPlayMode بمخرجات منفصلة، مع دليل الاكتشاف والترجمة للتجميعات بلا حالات. شغّل فاحصي Python المرشحين وrun_all.py وسجّل الجرد والنتائج والأعداد والمدد. حافظ على نطاق Foundation وحدود المعمارية بلا تغيير للحزم أو المشاهد أو المشغّل. بعد PR-006EBB وقبل أي توسيع لاحق لمراجع الاختبار",
+      "content": "اربط FoundationLayout (50) بمصدر الحواف وسياسة الخارجيات، وفعّل المرجع عند دخول المستهلك المصرح له مع الحزمة المعتمدة المتاحة. فعّل UTF من القفل الحالي: Core وEditor للمحرر فقط وPlayMode لبناء الاختبارات فقط. أبقِ الحواف الأولية؛ أي حافة ضرورية إضافية تسجّل ضمن 5 أسطر تعديل محجوزة هنا مع إبقاء جدول المصدر ضمن حصته الأصلية 30 مع المستهلك والهدف والصف وحصته وتجدّد في التغيير نفسه. جدّد asmdefs الثلاثة (15 لكل ملف) والبصمات (25) ذريًا، مع ثلاث تعديلات مولّدة وصفر إضافات وحذف وحفظ GUIDs وملفات meta. اختبر إعدادات UTF في FoundationChecks (20). شغّل Unity المقفل للتوليد مرتين وقارن البايتات وGUIDs، وشغّل check_generated.py وFoundationChecks.Run لتجميعات Foundation الـ21 وEditMode وPlayMode بمخرجات منفصلة، مع دليل الاكتشاف والترجمة للتجميعات بلا حالات. شغّل فاحصي Python المرشحين وrun_all.py وسجّل الجرد والنتائج والأعداد والمدد. حافظ على نطاق Foundation وحدود المعمارية بلا تغيير للحزم أو المشاهد أو المشغّل. بعد PR-006EBBB وقبل أي توسيع لاحق لمراجع الاختبار",
       "deps": [
-        "PR-006EBB"
+        "PR-006EBBB"
       ],
       "evidence_for": [],
       "gate_keys": [
@@ -24856,6 +24889,45 @@
         "spec_allowance": 20,
         "status": "pending",
         "test_lines": 340,
+        "visual": false,
+        "writer": "Terra 6.2"
+      }
+    },
+    {
+      "completion_alias": "PR-006EBBB",
+      "evidence_remap": {},
+      "id": "PR-006EBB",
+      "row": {
+        "cap": 800,
+        "category": "foundation",
+        "code_lines": 0,
+        "content": "طبّق في FoundationChecks سياسة FoundationLayout المشتركة على رسم المرشح الحي وعينات مستقلة عبر مسار التحقق نفسه؛ احتفظ بـRun() العامة بلا معاملات وبجسر FoundationGateTests ومسار عينات السلف. خصّص لـFoundationChecks حتى 160 سطرًا متغيّرًا للمحلل المشترك وربط الفحص الحي، بحد نمو صافٍ 161 سطرًا من أساس 189 وسقف 350 إجمالًا. خصّص لملف FoundationGraphChecks الموجود حتى 190 سطرًا متغيّرًا للعينات من أساس 131 وسقف 350 إجمالًا. احسب الأسطر المتغيّرة بجمع الإضافات والحذف، وأبقِ بيانات العينات وإنشاءها في FoundationGraphChecks. حافظ على فحص مخرجات التجميعات الـ21 منفصلًا عن اكتشاف مراجع EditMode الحية. حلّ الأسماء الدقيقة وGUID عبر meta، بما في ذلك GUID الخارجي المصرح به بحل فريد، وارفض المرجع المفقود أو الملتبس أو المجهول أو غير المصرح به في أي من الحقلين مع تشخيص المصدر والحقل والمرجع والسبب. احفظ العضوية الداخلية وقوائم الإنتاج والحدود 4 و6 و10 وإعفاءات عدّ Foundation وContracts وEditor وComposition، وامنع حواف الإنتاج إلى الاختبارات بما فيها Editor وComposition وEditMode، وافحص DAG الداخلي وnoEngineReferences. احفظ كل عينات السلف. نفّذ ExternalPolicy_IsConsumerAndFieldSpecific وReferenceResolution_RejectsMissingAndAmbiguous وExternalReferences_DoNotCount وProductionToTest_IsRejected وExternalReferences_StayOutsideDag وPureAssemblies_RequireNoEngineReferences وفحص ثبات المخرجات عبر الجسر، مع تغطية حالات القبول والرفض والتشخيص المحددة هنا. حافظ على الجرد والبايتات وGUIDs والبصمات، دون أصول أو حواف حية جديدة، وأجّل تفعيل المولّد إلى PR-006EC. يشغّل الكاتب فحوص Python الأربعة المرشحة. تشغّل بوابة UNITY فحص FoundationChecks_RunPasses وعيناته وفحص التوليد الحتمي واختبارات DashModel الثمانية من EditMode القديم وتنتج XML وسجل المحرر. Run every named case without skips or environment gates. Use complete self-contained graphs and fixture policies, including explicit empty policies where applicable. Unity samples inject their own policy into the live validation path. Preserve CheckProjectOutputs and Generation_PreservesBytesAndGuids. Run the legacy EditMode baseline in UNITY: EachDashCostsOneCharge, SecondSwipeAcceptedDuringSlash, SecondSwipeAcceptedMidDash, HitRefundsChargeCappedAtMax, LandingRestoresCharges, GravityPullsDownAfterDash, UnlimitedModeNeverRunsOut and ZeroSwipeIsRejected. ExternalPolicy_IsConsumerAndFieldSpecific must exercise approved consumers and exceptions, a known target used by another consumer, an unknown target, and wrong-field references. Cover both fields and verify diagnostics. Include rejection of extra legacy externals and direct Addressables use under the P0 exception. ReferenceResolution_RejectsMissingAndAmbiguous must exercise unique names and GUIDs, absent names and GUIDs, and duplicate names and GUIDs. Confirm a resolved GUID applies the same consumer rules as a name. ExternalReferences_DoNotCount must exercise 4, 6 and 10 counted internal edges and one over each ceiling, preserving Foundation and Contracts exemptions. Assert count diagnostics independently where production membership also rejects an overflow graph. Add authorized externals where applicable and exercise count-exempt Editor and Composition. ProductionToTest_IsRejected must reject ordinary production, Editor and Composition edges to test assemblies including legacy EditMode. Assert source, target and reason with the graph acyclic and counts otherwise valid. ExternalReferences_StayOutsideDag must verify the internal DAG contains only resolved internal edges, accepts an acyclic graph with approved external references and rejects an internal cycle with other checks satisfied. PureAssemblies_RequireNoEngineReferences must assert rejection for false and absent values and passage for true, with other checks satisfied. Include pure Content with an approved Newtonsoft reference. بعد PR-006EBA",
+        "deps": [
+          "PR-006EBA"
+        ],
+        "evidence_for": [],
+        "gate_keys": [
+          "phase.contracts",
+          "test-assembly-adr"
+        ],
+        "id": "PR-006EBB",
+        "libraries": [
+          "UE",
+          "UTF",
+          "PY",
+          "NET"
+        ],
+        "merge_gate_keys": [],
+        "module": "Foundation",
+        "paths": [
+          "Assets/_Sandspire/Tests/Editor/FoundationChecks.cs",
+          "Assets/_Sandspire/Tests/Editor/FoundationGraphChecks.cs"
+        ],
+        "phase": "foundation",
+        "source_line": null,
+        "spec_allowance": 20,
+        "status": "pending",
+        "test_lines": 350,
         "visual": false,
         "writer": "Terra 6.2"
       }
