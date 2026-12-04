@@ -1090,7 +1090,7 @@
     "PLAN-INTEGRATED.md": "0968098fe5c261ec52627f2e6e6a838c68cc9dbbb5b9ebeb3b6f80e3271f6696",
     "plan-meta.json": "0af59a42ca088344e365a54350d1d336ff185a4c8c78c2a7d05b32cd98f6c6cc"
   },
-  "markdown_sha256": "9e36afa21e2223786aa0223ce0ce2ff7f62c901fbb1af9c381e9d046c8379e94",
+  "markdown_sha256": "508ef5516ac14873dc6828c01fabe84d37283fedd7b51125ceaa0730edecae66",
   "owner_gates": {
     "android-audit-tools": {
       "decision_stage": "pre_merge_owner",
@@ -2438,8 +2438,8 @@
     {
       "cap": 800,
       "category": "foundation",
-      "code_lines": 70,
-      "content": "أنشئ مصدر الحواف الداخلية وحصصها مع اسم التجميعة والهدف والصف المستهلك: Core إلى Foundation، وPlayMode إلى Foundation وGameplay.Unity، وEditor إلى Foundation وEditor. خصّص 35 للمصدر و5 للمرافق و30 لفاحص Python و60 لاختباراته. اقرأ C# من جذر المرشح بالمكتبة القياسية وافشل عند فساد السياسة. اختبر تبديل سياسة المرشح، وقبول DAG بقائمة عينة فيها Foundation وContracts وخمسة أهداف أخرى، ورفض هدف محلول غير مدرج بنفس عدد الحواف مع تشخيص المصدر والهدف والعضوية؛ اختبر رفض غياب Foundation وContracts وحافظ على حدود الإنتاج والدورات والحل والمسار القديم. لا تغيّر أي حافة أو مخرج مولّد أو بصمة أو GUID. شغّل فاحص Python واختباراته مباشرة من المرشح مع check_generated.py وrun_all.py؛ Fast Checks في المتحكم يستعمل أدوات main. Unity EditMode من المتحكم فقط. Acceptance guidance. Apply the accepted docs/ADR/ADR-csharp9-block-namespaces.md ruling cited by Architecture §8. Use a C# 9 block-scoped namespace in the policy and accept that form in the Python parser. Use self-contained temporary candidate roots with complete fixture-owned policy files for all DAG and policy-behavior tests. Never copy or extend the live policy in those fixtures. Keep every existing test and its assertions, including test_test_assembly_targets, test_playmode_and_editor_targets, and external-reference and name/GUID resolution coverage. Supply explicit fixture membership where existing passing cases need it. In test_legacy_editmode_path place a Sandspire.Tests.EditMode asmdef under Assets/Tests/EditMode with a missing internal reference. Assert a nonzero exit and a diagnostic containing both that fixture-relative asmdef path and the missing target. Verify that skipping the directory makes the test fail. In the acceptance table, use the exact implemented identifiers in tools/ci/test_asmdef_deps.py. Use test_candidate_policy_swap for changing fixture policy against the same graph, test_invalid_policy_fails for missing, unreadable and malformed policy, test_listed_dag for acceptance of all seven listed targets, test_membership_with_same_edge_count for the resolved unlisted substitution and its source, target and membership diagnostic, and test_foundation_and_contracts_require_membership for independent removal of each entry with its edge intact. For graph regressions cite test_legacy_editmode_path, test_names_and_guids, test_missing_and_engine_flag, test_cycles_and_forbidden, test_ceiling, test_test_assembly_targets, test_playmode_and_editor_targets, test_package_guid and test_ambiguous_guid where they supply the assertion. For the five baseline edges cite TestAssemblyReferenceAllowlist.cs and its .meta directly. Verify every test evidence pointer resolves to a discovered test containing the cited assertion.",
+      "code_lines": 40,
+      "content": "أضف مصدر سياسة حواف الاختبارات ومرافق Unity في تجميعة Editor. خصّص 35 سطرًا للمصدر و5 للمرافق. Use the C# 9 block-scoped namespace required by docs/ADR/ADR-csharp9-block-namespaces.md. Define the shared format for the Python and FoundationChecks consumers. Record source assembly, target assembly, consuming row and the shared 35-line source quota with the original PR-006EAA baseline attribution for all five edges: Sandspire.Tests.Core to Sandspire.Foundation, Sandspire.Tests.PlayMode to Sandspire.Foundation and Sandspire.Gameplay.Unity, and Sandspire.Tests.Editor to Sandspire.Foundation and Sandspire.Editor. Cite TestAssemblyReferenceAllowlist.cs and its .meta directly. Deliver the source and companion only. Future consumers record new internal edges and their quotas under the consuming row in this source, coordinate plan adjustments with the controller per Architecture §9 and own generation, fingerprints and Unity companions for edges they activate. External references stay in FoundationLayout.cs. Run from the candidate root: python tools/ci/check_asmdef_deps.py ., python tools/ci/test_asmdef_deps.py, python tools/ci/check_generated.py and python tools/ci/run_all.py. Record commands, actual results, test counts, durations, additions/deletions and remaining issues. Gate Fast Checks uses main’s tools. The controller owns Unity EditMode and its evidence. Confirm the diff is limited to this row’s paths and spec. Preserve actual graph edges, asmdefs, asmrefs, generated outputs and fingerprints, existing GUIDs, FoundationLayout.cs, FoundationChecks.CheckGraph, runner, packages, Unity settings and workflows.",
       "deps": [
         "PR-004A",
         "PR-006DB"
@@ -2449,7 +2449,7 @@
         "phase.contracts",
         "test-assembly-adr"
       ],
-      "id": "PR-006EAA",
+      "id": "PR-006EAAA",
       "libraries": [
         "UE",
         "UTF",
@@ -2460,7 +2460,39 @@
       "module": "Foundation",
       "paths": [
         "Assets/_Sandspire/Editor/Generators/TestAssemblyReferenceAllowlist.cs",
-        "Assets/_Sandspire/Editor/Generators/TestAssemblyReferenceAllowlist.cs.meta",
+        "Assets/_Sandspire/Editor/Generators/TestAssemblyReferenceAllowlist.cs.meta"
+      ],
+      "phase": "foundation",
+      "source_line": null,
+      "spec_allowance": 20,
+      "status": "pending",
+      "test_lines": 0,
+      "visual": false,
+      "writer": "Terra 6.2"
+    },
+    {
+      "cap": 800,
+      "category": "foundation",
+      "code_lines": 60,
+      "content": "فعّل عضوية سياسة الحواف في فاحص Python وحدّث العينات القائمة في التغيير نفسه. خصّص 60 سطرًا للفاحص و60 للاختبارات. Read the C# 9 block-scoped policy in the specified candidate root using only the Python standard library. Require it on every root without a fallback. For missing, unreadable or malformed policy return nonzero with the policy path and reason. Replace the old rules for Core, PlayMode and Editor with explicit membership for every resolved internal direct edge of those assemblies, including Foundation and Contracts. Include source, target and membership reason in the diagnostic and keep the existing forbidden test refs text asserted by tests. Preserve cycles, production limits and production-to-test rejection, name/GUID resolution including external references, and legacy EditMode discovery. Keep the legacy Sandspire.Tests.EditMode to Sandspire.Core edge under existing graph checks, consistent with the five-edge ADR baseline. Keep all existing tests and assertions. Migrate all temporary candidate roots atomically with checker activation. Give each root a complete fixture-owned policy, including explicit membership for existing passing cases. Never copy or extend the live policy. Add test_candidate_policy_swap with the graph held fixed and test_invalid_policy_fails for independent missing, unreadable and malformed cases, each starting from a complete fixture. Test unreadability deterministically even when chmod would be bypassed. Verify evidence pointers by unittest discovery and inspection of assertions. Run from the candidate root: python tools/ci/check_asmdef_deps.py ., python tools/ci/test_asmdef_deps.py, python tools/ci/check_generated.py and python tools/ci/run_all.py. Record commands, actual results, test counts, durations, additions/deletions and remaining issues. Gate Fast Checks uses main’s tools. The controller owns Unity EditMode and its evidence. Confirm the diff is limited to this row’s paths and spec. Preserve actual graph edges, asmdefs, asmrefs, generated outputs and fingerprints, existing GUIDs, FoundationLayout.cs, FoundationChecks.CheckGraph, runner, packages, Unity settings and workflows.",
+      "deps": [
+        "PR-006EAAA"
+      ],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts",
+        "test-assembly-adr"
+      ],
+      "id": "PR-006EAAB",
+      "libraries": [
+        "UE",
+        "UTF",
+        "PY",
+        "NET"
+      ],
+      "merge_gate_keys": [],
+      "module": "Foundation",
+      "paths": [
         "tools/ci/check_asmdef_deps.py",
         "tools/ci/test_asmdef_deps.py"
       ],
@@ -2475,10 +2507,43 @@
     {
       "cap": 800,
       "category": "foundation",
+      "code_lines": 0,
+      "content": "أكمل اختبارات انحدار سياسة الحواف وأدلة القبول. خصّص 55 سطر اختبار. Preserve every existing test and assertion. Use complete self-contained temporary roots with fixture-owned C# 9 block-scoped policies. Never copy or extend the live policy. Add test_listed_dag accepting all seven listed targets with actual edges, including Foundation, Contracts and five others. Add test_membership_with_same_edge_count replacing a listed edge with a resolved unlisted target at the same edge count and assert source, target and membership reason. Add test_foundation_and_contracts_require_membership removing each entry independently while its edge stays present. In test_legacy_editmode_path put Sandspire.Tests.EditMode.asmdef in Assets/Tests/EditMode with assembly name Sandspire.Tests.EditMode and a missing internal reference. Assert nonzero exit and a diagnostic with the fixture-relative path and missing target. Disable only legacy directory discovery in a temporary checker copy, verify this test fails and verify it passes with the candidate checker. Cover production-to-test rejection in test_cycles_and_forbidden. Verify all acceptance pointers against discovery and actual assertions in tools/ci/test_asmdef_deps.py. Cite test_candidate_policy_swap, test_invalid_policy_fails, test_listed_dag, test_membership_with_same_edge_count, test_foundation_and_contracts_require_membership, test_legacy_editmode_path, test_names_and_guids, test_missing_and_engine_flag, test_cycles_and_forbidden, test_ceiling, test_test_assembly_targets, test_playmode_and_editor_targets, test_package_guid and test_ambiguous_guid for their respective assertions. Cite the first slice’s policy source and .meta for the baseline edges. Run from the candidate root: python tools/ci/check_asmdef_deps.py ., python tools/ci/test_asmdef_deps.py, python tools/ci/check_generated.py and python tools/ci/run_all.py. Record commands, actual results, test counts, durations, additions/deletions and remaining issues. Gate Fast Checks uses main’s tools. The controller owns Unity EditMode and its evidence. Confirm the diff is limited to this row’s paths and spec. Preserve actual graph edges, asmdefs, asmrefs, generated outputs and fingerprints, existing GUIDs, FoundationLayout.cs, FoundationChecks.CheckGraph, runner, packages, Unity settings and workflows.",
+      "deps": [
+        "PR-006EAAB"
+      ],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts",
+        "test-assembly-adr"
+      ],
+      "id": "PR-006EAAC",
+      "libraries": [
+        "UE",
+        "UTF",
+        "PY",
+        "NET"
+      ],
+      "merge_gate_keys": [],
+      "module": "Foundation",
+      "paths": [
+        "tools/ci/test_asmdef_deps.py"
+      ],
+      "phase": "foundation",
+      "source_line": null,
+      "spec_allowance": 20,
+      "status": "pending",
+      "test_lines": 55,
+      "visual": false,
+      "writer": "Terra 6.2"
+    },
+    {
+      "cap": 800,
+      "category": "foundation",
       "code_lines": 35,
       "content": "طبّق عضوية المصدر المشترك في FoundationChecks.CheckGraph لكل حافة اختبار داخلية مباشرة بما فيها Foundation وContracts. خصّص 35 تنفيذًا و85 اختبارًا لتغييرات FoundationChecks و55 للجسر ومرافقه. اختبر الحواف الخمس للسياسة والمطابقة مع Python في القبول والرفض، وعينة DAG بنفس العدد والحافة غير المدرجة، وحذف Foundation أو Contracts من القائمة، والدورات والمراجع المفقودة وحدود الإنتاج ومنع إنتاج إلى اختبار. أضف NUnit عاديًا في تجميعة EditMode القديمة يستدعي FoundationChecks.Run عبر البحث المحدد بالاسم والتجميعة ويفشل عند غيابه أو فشله؛ تحقق في الاختبار من وجود حالات DashModelTests الثماني ضمن التجميعة القديمة. تحقق في Unity من المخرجات وGUIDs وقارن نسخة مؤقتة من شجرة المخرجات المتتبعة قبل وبعد كل من تشغيلين GenerateAt مع مطابقة المسارات والبايتات والمرافقات؛ افحص مشروع المرشح للقراءة فقط. لا تغيّر asmdefs أو المخرجات أو الحزم أو CI. الكاتب يشغّل Python المرشح وcheck_generated.py وrun_all.py؛ UNITY يشغّل NUnit وEditMode القديمة ويمتلك دليل التنفيذ. لا تشغيل Unity ولا سجلات أو XML من الكاتب.",
       "deps": [
-        "PR-006EAA"
+        "PR-006EAAC"
       ],
       "evidence_for": [],
       "gate_keys": [
@@ -24575,6 +24640,48 @@
         "test_lines": 600,
         "visual": false,
         "writer": "Sol 6.2"
+      }
+    },
+    {
+      "completion_alias": "PR-006EAAC",
+      "evidence_remap": {},
+      "id": "PR-006EAA",
+      "row": {
+        "cap": 800,
+        "category": "foundation",
+        "code_lines": 70,
+        "content": "أنشئ مصدر الحواف الداخلية وحصصها مع اسم التجميعة والهدف والصف المستهلك: Core إلى Foundation، وPlayMode إلى Foundation وGameplay.Unity، وEditor إلى Foundation وEditor. خصّص 35 للمصدر و5 للمرافق و30 لفاحص Python و60 لاختباراته. اقرأ C# من جذر المرشح بالمكتبة القياسية وافشل عند فساد السياسة. اختبر تبديل سياسة المرشح، وقبول DAG بقائمة عينة فيها Foundation وContracts وخمسة أهداف أخرى، ورفض هدف محلول غير مدرج بنفس عدد الحواف مع تشخيص المصدر والهدف والعضوية؛ اختبر رفض غياب Foundation وContracts وحافظ على حدود الإنتاج والدورات والحل والمسار القديم. لا تغيّر أي حافة أو مخرج مولّد أو بصمة أو GUID. شغّل فاحص Python واختباراته مباشرة من المرشح مع check_generated.py وrun_all.py؛ Fast Checks في المتحكم يستعمل أدوات main. Unity EditMode من المتحكم فقط. Acceptance guidance. Apply the accepted docs/ADR/ADR-csharp9-block-namespaces.md ruling cited by Architecture §8. Use a C# 9 block-scoped namespace in the policy and accept that form in the Python parser. Use self-contained temporary candidate roots with complete fixture-owned policy files for all DAG and policy-behavior tests. Never copy or extend the live policy in those fixtures. Keep every existing test and its assertions, including test_test_assembly_targets, test_playmode_and_editor_targets, and external-reference and name/GUID resolution coverage. Supply explicit fixture membership where existing passing cases need it. In test_legacy_editmode_path place a Sandspire.Tests.EditMode asmdef under Assets/Tests/EditMode with a missing internal reference. Assert a nonzero exit and a diagnostic containing both that fixture-relative asmdef path and the missing target. Verify that skipping the directory makes the test fail. In the acceptance table, use the exact implemented identifiers in tools/ci/test_asmdef_deps.py. Use test_candidate_policy_swap for changing fixture policy against the same graph, test_invalid_policy_fails for missing, unreadable and malformed policy, test_listed_dag for acceptance of all seven listed targets, test_membership_with_same_edge_count for the resolved unlisted substitution and its source, target and membership diagnostic, and test_foundation_and_contracts_require_membership for independent removal of each entry with its edge intact. For graph regressions cite test_legacy_editmode_path, test_names_and_guids, test_missing_and_engine_flag, test_cycles_and_forbidden, test_ceiling, test_test_assembly_targets, test_playmode_and_editor_targets, test_package_guid and test_ambiguous_guid where they supply the assertion. For the five baseline edges cite TestAssemblyReferenceAllowlist.cs and its .meta directly. Verify every test evidence pointer resolves to a discovered test containing the cited assertion.",
+        "deps": [
+          "PR-004A",
+          "PR-006DB"
+        ],
+        "evidence_for": [],
+        "gate_keys": [
+          "phase.contracts",
+          "test-assembly-adr"
+        ],
+        "id": "PR-006EAA",
+        "libraries": [
+          "UE",
+          "UTF",
+          "PY",
+          "NET"
+        ],
+        "merge_gate_keys": [],
+        "module": "Foundation",
+        "paths": [
+          "Assets/_Sandspire/Editor/Generators/TestAssemblyReferenceAllowlist.cs",
+          "Assets/_Sandspire/Editor/Generators/TestAssemblyReferenceAllowlist.cs.meta",
+          "tools/ci/check_asmdef_deps.py",
+          "tools/ci/test_asmdef_deps.py"
+        ],
+        "phase": "foundation",
+        "source_line": null,
+        "spec_allowance": 20,
+        "status": "pending",
+        "test_lines": 60,
+        "visual": false,
+        "writer": "Terra 6.2"
       }
     }
   ]
