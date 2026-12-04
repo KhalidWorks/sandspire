@@ -37,6 +37,8 @@ namespace Sandspire.Editor
         public event Action<Event, int, Vector2> Observed;
         public event Action<float, float> Latency;
         public event Action<Vector3> Interpolated;
+        public event Action<BuiltInOracleObservations.Step> StepCompleted;
+        public event Action<BuiltInOracleObservations.ContactResponse> ContactResolved;
         private const float Step = 1f / 120f;
         private const int MaxStepsPerFrame = 12;
         private const float Skin = 0.02f;
@@ -49,6 +51,7 @@ namespace Sandspire.Editor
         public BuiltInHitStopOracle HitStop { get; } = new();
         public Vector3 Position { get; private set; }
         public bool Cleared { get; private set; }
+        internal Scene ReplayScene => _room.Scene;
         private float BodyCenter => _room.HeroHeight * 0.5f;
         private BuiltInHeroOracle(Ascent room)
         {
@@ -64,23 +67,17 @@ namespace Sandspire.Editor
             BuiltInOracleInputs.Validate(root, relocated);
             if (EditorApplication.isPlayingOrWillChangePlaymode)
                 throw new InvalidOperationException("The Built-in oracle runs in EditMode.");
-            Scene active = SceneManager.GetActiveScene();
             Scene source = EditorSceneManager.OpenPreviewScene("Assets/Scenes/Ascent.unity");
             try
             {
-                Scene room = SceneManager.CreateScene("Built-in 0.2 Oracle",
-                    new CreateSceneParameters(LocalPhysicsMode.Physics3D));
+                Scene room = EditorSceneManager.NewPreviewScene();
                 try
                 {
-                    if (!SceneManager.SetActiveScene(room))
-                        throw new InvalidOperationException("Cannot activate the oracle room.");
+                    if (room.GetPhysicsScene().Equals(Physics.defaultPhysicsScene))
+                        throw new InvalidOperationException("The oracle room requires isolated 3D physics.");
                     replay(new BuiltInHeroOracle(new Ascent(source, room)));
                 }
-                finally
-                {
-                    if (SceneManager.GetActiveScene() != active) SceneManager.SetActiveScene(active);
-                    EditorSceneManager.CloseScene(room, true);
-                }
+                finally { EditorSceneManager.ClosePreviewScene(room); }
             }
             finally { EditorSceneManager.ClosePreviewScene(source); }
         }
@@ -104,12 +101,13 @@ namespace Sandspire.Editor
             {
                 _simPrev = Position;
                 Model.Tick(Step);
-                Move(Step);
+                Move(Step, n + 1);
                 CheckTargets(_simPrev, frame.UnscaledTime);
                 _simCur = Position;
                 _accumulator -= Step;
                 n++;
                 if (_input.AwaitingStep) { _input.AwaitingStep = false; _input.MeasureThisFrame = true; }
+                StepCompleted?.Invoke(new BuiltInOracleObservations.Step(n, _simPrev, this));
             }
             if (n == MaxStepsPerFrame) _accumulator = 0f;
             Interpolated?.Invoke(Vector3.Lerp(_simPrev, _simCur, Mathf.Clamp01(_accumulator / Step)));
@@ -165,13 +163,13 @@ namespace Sandspire.Editor
             }
             else Observe(Event.Rejected);
         }
-        private void Move(float dt)
+        private void Move(float dt, int step)
         {
             var m = Model;
             float r = m.T.heroRadius;
             Vector3 delta = (Vector3)(m.Velocity * dt);
             for (int i = 0; i < 3 && delta.sqrMagnitude > 1e-8f; i++)
-                delta = MoveSegment(delta, r);
+                delta = MoveSegment(delta, r, (step, i + 1));
 
             Vector3 center = Position + Vector3.up * BodyCenter;
             if (m.State == HeroState.Grounded &&
@@ -183,7 +181,7 @@ namespace Sandspire.Editor
                     QueryTriggerInteraction.Ignore) > 0)
                 Observe(Event.Penetration);
         }
-        private Vector3 MoveSegment(Vector3 delta, float r)
+        private Vector3 MoveSegment(Vector3 delta, float r, (int Step, int Sequence) order)
         {
             Vector3 center = Position + Vector3.up * BodyCenter;
             float dist = delta.magnitude;
@@ -203,7 +201,10 @@ namespace Sandspire.Editor
             {
                 bool wasAir = m.State != HeroState.Grounded;
                 m.Land();
+                Vector2 landedVelocity = m.Velocity;
                 if (wasAir) Observe(Event.Land);
+                ContactResolved?.Invoke(new BuiltInOracleObservations.ContactResponse(
+                    order, hit, true, (Vector3.zero, landedVelocity)));
                 return Vector3.zero;
             }
 
@@ -212,6 +213,8 @@ namespace Sandspire.Editor
             Vector2 v = m.Velocity;
             float vn = Vector2.Dot(v, n);
             if (vn < 0) m.Velocity = v - vn * (Vector2)n;
+            ContactResolved?.Invoke(new BuiltInOracleObservations.ContactResponse(
+                order, hit, false, (rest, m.Velocity)));
             return rest;
         }
         private void CheckTargets(Vector3 before, Func<float> unscaledTime)
@@ -255,6 +258,7 @@ namespace Sandspire.Editor
         }
         private sealed class Ascent
         {
+            internal readonly Scene Scene;
             internal readonly PhysicsScene Physics;
             internal readonly Collider[] Overlap = new Collider[1];
             internal readonly List<OracleTarget> Targets = new();
@@ -263,6 +267,7 @@ namespace Sandspire.Editor
             internal float HeroHeight;
             internal Ascent(Scene source, Scene room)
             {
+                Scene = room;
                 Physics = room.GetPhysicsScene();
                 foreach (var root in source.GetRootGameObjects())
                 {
@@ -272,6 +277,7 @@ namespace Sandspire.Editor
                     foreach (var box in root.GetComponentsInChildren<BoxCollider>())
                         CopyBox(box);
                 }
+                UnityEngine.Physics.SyncTransforms();
             }
 
             private void ReadHero(GameObject root)
@@ -285,9 +291,10 @@ namespace Sandspire.Editor
                 if (Spawn == Vector3.zero) Spawn = Start;
             }
 
-            private static void CopyBox(BoxCollider box)
+            private void CopyBox(BoxCollider box)
             {
                 var copy = new GameObject(box.name) { layer = box.gameObject.layer };
+                SceneManager.MoveGameObjectToScene(copy, Scene);
                 copy.transform.SetPositionAndRotation(box.transform.position, box.transform.rotation);
                 copy.transform.localScale = box.transform.lossyScale;
                 var collider = copy.AddComponent<BoxCollider>();
