@@ -37,6 +37,8 @@ namespace Sandspire.Editor
         public event Action<Event, int, Vector2> Observed;
         public event Action<float, float> Latency;
         public event Action<Vector3> Interpolated;
+        public event Action<BuiltInOracleObservations.Step> StepCompleted;
+        public event Action<BuiltInOracleObservations.ContactResponse> ContactResolved;
         private const float Step = 1f / 120f;
         private const int MaxStepsPerFrame = 12;
         private const float Skin = 0.02f;
@@ -110,6 +112,7 @@ namespace Sandspire.Editor
                 _accumulator -= Step;
                 n++;
                 if (_input.AwaitingStep) { _input.AwaitingStep = false; _input.MeasureThisFrame = true; }
+                StepCompleted?.Invoke(new BuiltInOracleObservations.Step(n, _simPrev, this));
             }
             if (n == MaxStepsPerFrame) _accumulator = 0f;
             Interpolated?.Invoke(Vector3.Lerp(_simPrev, _simCur, Mathf.Clamp01(_accumulator / Step)));
@@ -203,7 +206,10 @@ namespace Sandspire.Editor
             {
                 bool wasAir = m.State != HeroState.Grounded;
                 m.Land();
+                Vector2 landedVelocity = m.Velocity;
                 if (wasAir) Observe(Event.Land);
+                ContactResolved?.Invoke(new BuiltInOracleObservations.ContactResponse(
+                    hit, true, Vector3.zero, landedVelocity));
                 return Vector3.zero;
             }
 
@@ -212,6 +218,7 @@ namespace Sandspire.Editor
             Vector2 v = m.Velocity;
             float vn = Vector2.Dot(v, n);
             if (vn < 0) m.Velocity = v - vn * (Vector2)n;
+            ContactResolved?.Invoke(new BuiltInOracleObservations.ContactResponse(hit, false, rest, m.Velocity));
             return rest;
         }
         private void CheckTargets(Vector3 before, Func<float> unscaledTime)
