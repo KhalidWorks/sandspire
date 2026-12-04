@@ -10,7 +10,6 @@ using UnityEditor;
 using UnityEditorInternal;
 using UnityEngine.SceneManagement;
 using UnityEngine;
-using Debug = UnityEngine.Debug;
 namespace Sandspire.Editor
 {
     public static class BuiltInTraceCapture
@@ -29,7 +28,7 @@ namespace Sandspire.Editor
             }
             catch (Exception failure)
             {
-                Debug.LogError(failure.ToString());
+                UnityEngine.Debug.LogError(failure.ToString());
                 EditorApplication.Exit(1);
             }
         }
@@ -84,7 +83,6 @@ namespace Sandspire.Editor
 
         private static string Resolve(string directory) =>
             Path.GetFullPath(Unsupported.ResolveSymlinks(directory));
-
         private static void RejectUnresolvedLinks(string directory)
         {
             for (var parent = new DirectoryInfo(directory); parent != null; parent = parent.Parent)
@@ -149,21 +147,26 @@ namespace Sandspire.Editor
         }
 
         private static object Read(object value, string field) => value.GetType().GetField(field).GetValue(value);
-
         private static string TestedCommit(string root)
         {
-            var options = new ProcessStartInfo("git", "rev-parse --verify HEAD")
+            string metadata = Path.Combine(root, ".git");
+            if (!File.Exists(metadata) && !Directory.Exists(metadata))
+            {
+                string supplied = Environment.GetEnvironmentVariable("SANDSPIRE_SHA");
+                if (Core.BuildSha.IsValid(supplied)) return supplied;
+                throw new IOException("A Git-free project requires SANDSPIRE_SHA from the verified checkout.");
+            }
+            using var git = Process.Start(new ProcessStartInfo("git", "rev-parse --verify HEAD")
             {
                 WorkingDirectory = root, UseShellExecute = false, RedirectStandardOutput = true, CreateNoWindow = true
-            };
-            using var git = Process.Start(options);
+            });
             if (!git.WaitForExit(10000))
             {
                 git.Kill();
                 throw new IOException("Timed out resolving the tested Git commit.");
             }
             string sha = git.StandardOutput.ReadToEnd().Trim();
-            if (git.ExitCode != 0 || sha.Length != 40 || sha.Any(c => !"0123456789abcdef".Contains(c)))
+            if (git.ExitCode != 0 || !Core.BuildSha.IsValid(sha))
                 throw new IOException("Could not resolve the tested Git commit.");
             return sha;
         }
