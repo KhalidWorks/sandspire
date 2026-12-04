@@ -6,6 +6,36 @@ namespace Sandspire.Editor.Generators
 {
     public static class FoundationLayout
     {
+        public static readonly (string Consumer, string Field, string Target)[] ExternalReferences =
+        {
+            ("Sandspire.Gameplay.Unity", "references", "Unity.InputSystem"),
+            ("Sandspire.Gameplay.Unity", "references", "Unity.RenderPipelines.Universal.Runtime"),
+            ("Sandspire.Presentation", "references", "Unity.Cinemachine"),
+            ("Sandspire.Presentation", "references", "Unity.RenderPipelines.Universal.Runtime"),
+            ("Sandspire.UI", "references", "Unity.Localization"),
+            ("Sandspire.UI", "references", "Unity.ResourceManager"),
+            ("Sandspire.Editor", "references", "Unity.Localization"),
+            ("Sandspire.Editor", "references", "Unity.ResourceManager"),
+            ("Sandspire.Content", "precompiledReferences", "Newtonsoft.Json.dll"),
+            ("Sandspire.Infrastructure", "precompiledReferences", "Newtonsoft.Json.dll"),
+            ("Sandspire.Editor", "precompiledReferences", "Newtonsoft.Json.dll"),
+            ("Sandspire.Editor", "references", "glTFast"),
+            ("Sandspire.Tests.Core", "references", "UnityEngine.TestRunner"),
+            ("Sandspire.Tests.Core", "references", "UnityEditor.TestRunner"),
+            ("Sandspire.Tests.Editor", "references", "UnityEngine.TestRunner"),
+            ("Sandspire.Tests.Editor", "references", "UnityEditor.TestRunner"),
+            ("Sandspire.Tests.EditMode", "references", "UnityEngine.TestRunner"),
+            ("Sandspire.Tests.EditMode", "references", "UnityEditor.TestRunner"),
+            ("Sandspire.Tests.PlayMode", "references", "UnityEngine.TestRunner"),
+            ("Sandspire.Tests.Core", "precompiledReferences", "nunit.framework.dll"),
+            ("Sandspire.Tests.Editor", "precompiledReferences", "nunit.framework.dll"),
+            ("Sandspire.Tests.EditMode", "precompiledReferences", "nunit.framework.dll"),
+            ("Sandspire.Tests.PlayMode", "precompiledReferences", "nunit.framework.dll"),
+            ("Sandspire.Tests.Core", "references", "Unity.PerformanceTesting"),
+            ("Sandspire.Tests.Editor", "references", "Unity.PerformanceTesting"),
+            ("Sandspire.Tests.PlayMode", "references", "Unity.PerformanceTesting"),
+        };
+
         private const string Prefix = "Sandspire.";
 
         private static readonly string[] Features =
