@@ -1090,7 +1090,7 @@
     "PLAN-INTEGRATED.md": "0968098fe5c261ec52627f2e6e6a838c68cc9dbbb5b9ebeb3b6f80e3271f6696",
     "plan-meta.json": "0af59a42ca088344e365a54350d1d336ff185a4c8c78c2a7d05b32cd98f6c6cc"
   },
-  "markdown_sha256": "508ef5516ac14873dc6828c01fabe84d37283fedd7b51125ceaa0730edecae66",
+  "markdown_sha256": "0063c042c270d708dea62e4f4bcb92077330a36276fefc7bab859bbc5f569696",
   "owner_gates": {
     "android-audit-tools": {
       "decision_stage": "pre_merge_owner",
@@ -2540,8 +2540,8 @@
     {
       "cap": 800,
       "category": "foundation",
-      "code_lines": 35,
-      "content": "طبّق عضوية المصدر المشترك في FoundationChecks.CheckGraph لكل حافة اختبار داخلية مباشرة بما فيها Foundation وContracts. خصّص 35 تنفيذًا و85 اختبارًا لتغييرات FoundationChecks و55 للجسر ومرافقه. اختبر الحواف الخمس للسياسة والمطابقة مع Python في القبول والرفض، وعينة DAG بنفس العدد والحافة غير المدرجة، وحذف Foundation أو Contracts من القائمة، والدورات والمراجع المفقودة وحدود الإنتاج ومنع إنتاج إلى اختبار. أضف NUnit عاديًا في تجميعة EditMode القديمة يستدعي FoundationChecks.Run عبر البحث المحدد بالاسم والتجميعة ويفشل عند غيابه أو فشله؛ تحقق في الاختبار من وجود حالات DashModelTests الثماني ضمن التجميعة القديمة. تحقق في Unity من المخرجات وGUIDs وقارن نسخة مؤقتة من شجرة المخرجات المتتبعة قبل وبعد كل من تشغيلين GenerateAt مع مطابقة المسارات والبايتات والمرافقات؛ افحص مشروع المرشح للقراءة فقط. لا تغيّر asmdefs أو المخرجات أو الحزم أو CI. الكاتب يشغّل Python المرشح وcheck_generated.py وrun_all.py؛ UNITY يشغّل NUnit وEditMode القديمة ويمتلك دليل التنفيذ. لا تشغيل Unity ولا سجلات أو XML من الكاتب.",
+      "code_lines": 50,
+      "content": "طبّق عضوية المصدر المشترك في FoundationChecks.CheckGraph لكل حافة اختبار داخلية مباشرة بما فيها Foundation وContracts. خصّص 50 تنفيذًا و195 اختبارًا لتغييرات FoundationChecks و55 للجسر ومرافقه. اختبر الحواف الخمس للسياسة والمطابقة مع Python في القبول والرفض، وعينة DAG بنفس العدد والحافة غير المدرجة، وحذف Foundation أو Contracts من القائمة، والدورات والمراجع المفقودة وحدود الإنتاج ومنع إنتاج إلى اختبار. أضف NUnit عاديًا في تجميعة EditMode القديمة يستدعي FoundationChecks.Run عبر البحث المحدد بالاسم والتجميعة ويفشل عند غيابه أو فشله؛ تحقق في الاختبار من وجود حالات DashModelTests الثماني ضمن التجميعة القديمة. تحقق في Unity من المخرجات وGUIDs وقارن نسخة مؤقتة من شجرة المخرجات المتتبعة قبل وبعد كل من تشغيلين GenerateAt مع مطابقة المسارات والبايتات والمرافقات؛ افحص مشروع المرشح للقراءة فقط. لا تغيّر asmdefs أو المخرجات أو الحزم أو CI. الكاتب يشغّل Python المرشح وcheck_generated.py وrun_all.py؛ UNITY يشغّل NUnit وEditMode القديمة ويمتلك دليل التنفيذ. لا تشغيل Unity ولا سجلات أو XML من الكاتب.",
       "deps": [
         "PR-006EAAC"
       ],
@@ -2568,7 +2568,7 @@
       "source_line": null,
       "spec_allowance": 20,
       "status": "pending",
-      "test_lines": 140,
+      "test_lines": 250,
       "visual": false,
       "writer": "Terra 6.2"
     },
