@@ -64,6 +64,13 @@ class AssemblyChecks(unittest.TestCase):
         self.assertIn("dependency cycle", result.stdout)
         self.assertIn("forbidden refs", result.stdout)
 
+        self.assembly("Sandspire.Foundation", ["Sandspire.Tests.Core"])
+        self.assembly("Sandspire.Presentation")
+        self.assembly("Sandspire.Tests.Core")
+        result = self.run_check()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("forbidden refs: ['Sandspire.Tests.Core']", result.stdout)
+        self.assertIn("Sandspire.Foundation.asmdef", result.stdout)
     def test_ceiling(self):
         names = ["Movement", "Combat", "Skills", "Enemies", "Bosses", "Rooms", "Economy"]
         for name in names:
@@ -121,6 +128,54 @@ class AssemblyChecks(unittest.TestCase):
                 if path.is_dir():
                     path.rmdir()
 
+    def test_listed_dag(self):
+        source = "Sandspire.Tests.Core"
+        targets = ["Sandspire." + name for name in (
+            "Foundation", "Contracts", "Movement", "Combat", "Skills", "Enemies", "Bosses")]
+        for target in targets:
+            self.assembly(target)
+        self.assembly(source, targets)
+        self.policy([(source, target) for target in targets])
+        self.assertEqual(self.run_check().returncode, 0)
+
+    def test_membership_with_same_edge_count(self):
+        source = "Sandspire.Tests.Core"
+        listed, unlisted = "Sandspire.Movement", "Sandspire.Combat"
+        for target in (listed, unlisted):
+            self.assembly(target)
+        self.policy([(source, listed)])
+        self.assembly(source, [listed])
+        self.assertEqual(self.run_check().returncode, 0)
+        self.assembly(source, [unlisted])
+        result = self.run_check()
+        self.assertNotEqual(result.returncode, 0)
+        for text in (source, unlisted, "missing policy membership"):
+            self.assertIn(text, result.stdout)
+
+    def test_foundation_and_contracts_require_membership(self):
+        source = "Sandspire.Tests.Core"
+        targets = ["Sandspire.Foundation", "Sandspire.Contracts"]
+        for target in targets:
+            self.assembly(target)
+        self.assembly(source, targets)
+        self.policy([(source, target) for target in targets])
+        self.assertEqual(self.run_check().returncode, 0)
+        for omitted in targets:
+            with self.subTest(omitted=omitted):
+                self.policy([(source, target) for target in targets if target != omitted])
+                result = self.run_check()
+                self.assertNotEqual(result.returncode, 0)
+                for text in (source, omitted, "missing policy membership"):
+                    self.assertIn(text, result.stdout)
+
+    def test_legacy_editmode_path(self):
+        path = self.root / "Assets/Tests/EditMode/Sandspire.Tests.EditMode.asmdef"
+        path.parent.mkdir(parents=True)
+        path.write_text(json.dumps({"name": "Sandspire.Tests.EditMode", "references": ["Sandspire.Missing"]}))
+        result = self.run_check()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Assets/Tests/EditMode/Sandspire.Tests.EditMode.asmdef", result.stdout)
+        self.assertIn("Sandspire.Missing", result.stdout)
     def test_package_guid(self):
         package = self.root / "Packages"
         package.mkdir()
