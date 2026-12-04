@@ -241,6 +241,7 @@ jobs:
           if (git ls-tree -r HEAD | Select-String '^120000 |^160000 ') { throw 'Unsupported checkout entry' }
           if ($LASTEXITCODE) { throw 'Unable to inspect checkout entries' }
       - name: Run isolated EditMode
+        id: editmode
         if: inputs.purpose == 'test'
         shell: >-
           C:\PROGRA~1\PowerShell\7\pwsh.exe -NoLogo -NoProfile -NonInteractive
@@ -291,9 +292,7 @@ jobs:
             $budget = [long]$env:EDITOR_DEADLINE - [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
             if ($budget -le 0) { throw 'No Editor time remains' }
             $editorArgs = @('-batchmode','-nographics','-projectPath',$Directory) + $Arguments
-            if ((Invoke-CandidateProcess $env:UNITY_EDITOR_PATH $Directory $editorArgs $budget) -ne 0) {
-              throw 'Unity failed'
-            }
+            return (Invoke-CandidateProcess $env:UNITY_EDITOR_PATH $Directory $editorArgs $budget)
           }
           function Protect-Directory($Path, $Rights, $Mask) {
             $directoryInfo = Get-Item -LiteralPath $Path -Force
@@ -385,7 +384,9 @@ jobs:
             Grant-Directory $directory $identity
           }
           try {
-            Invoke-Editor $warmup @('-quit','-logFile',(Join-Path $temp 'Setup.log'))
+            if ((Invoke-Editor $warmup @('-quit','-logFile',(Join-Path $temp 'Setup.log'))) -ne 0) {
+              throw 'Unity failed'
+            }
           } finally {
             Stop-Candidate $user.SID.Value
           }
@@ -450,7 +451,7 @@ jobs:
             }
             Set-Location -LiteralPath $env:RUNNER_TEMP
             [Environment]::CurrentDirectory = $env:RUNNER_TEMP
-            Invoke-Editor $project @('-buildTarget','win64','-job-worker-count','2','-runTests',
+            $editorExit = Invoke-Editor $project @('-buildTarget','win64','-job-worker-count','2','-runTests',
               '-testPlatform','EditMode','-testResults',$results,'-logFile',$log)
           } finally {
             Disable-LocalUser -Name $name
@@ -461,6 +462,59 @@ jobs:
             if (!$dir.Exists -or ($dir.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
               throw 'Unsafe NUnit result directory'
             }
+          }
+          function Clean-Diagnostic([string]$Text, [int]$Limit) {
+            $first = ($Text -split '[\r\n\u0085\u2028\u2029]', 2)[0]
+            $clean = $first -creplace '[^ -~]', '?' -replace '(?i)(?:[a-z]:[\\/]|\\\\|(?<![\w/])/(?:Users|home|tmp|var)/)\S+', '[path]'
+            $clean = $clean -replace '(?i)https?://\S+|\b(?:gh[pousr]_|github_pat_|eyJ)\S+', '[redacted]'
+            return $clean.Substring(0, [Math]::Min($clean.Length, $Limit)).Trim()
+          }
+          function Save-Failure($Kind, $Counts, $Diagnostics) {
+            if (!$Diagnostics.Count) { throw 'Unity failed without structured diagnostics' }
+            $payload = [ordered]@{
+              kind = $Kind
+              'candidate-sha' = $env:CANDIDATE
+              'base-sha' = $env:BASE
+              'controller-attempt-id' = $env:ATTEMPT
+              purpose = 'test'
+              run_id = [long]$env:GITHUB_RUN_ID
+              run_attempt = [int]$env:GITHUB_RUN_ATTEMPT
+              diagnostics = $Diagnostics.ToArray()
+            }
+            if ($Counts) { $payload['counts'] = $Counts }
+            $json = ConvertTo-Json -InputObject $payload -Depth 4 -Compress
+            if ([Text.Encoding]::UTF8.GetByteCount($json) -gt 32KB) { throw 'Unity diagnostics exceed size limit' }
+            $target = New-Item -ItemType Directory -Path "$env:RUNNER_TEMP/unity-$env:ATTEMPT"
+            [IO.File]::WriteAllText((Join-Path $target.FullName 'failure.json'), $json)
+            Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value 'evidence=failure' -Encoding utf8
+          }
+          if ($editorExit -ne 0 -and !(Test-Path -LiteralPath $results)) {
+            $logFile = Get-Item -LiteralPath $log -Force
+            if ($logFile -isnot [IO.FileInfo] -or $logFile.LinkType -or
+                ($logFile.Attributes -band [IO.FileAttributes]::ReparsePoint) -or $logFile.Length -gt 32MB) {
+              throw 'Unsafe Editor log file'
+            }
+            $errors = [Collections.Generic.List[object]]::new()
+            $prefix = $project.Replace('\','/') + '/'
+            $pattern = '^(?<file>(?:Assets|Packages|Library/PackageCache)/[A-Za-z0-9_@./ +()-]{1,210}\.cs)' +
+              '\((?<line>[1-9][0-9]{0,8}),[0-9]+\): error (?<code>CS[0-9]{4}): (?<message>.+)$'
+            foreach ($line in [IO.File]::ReadLines($log)) {
+              if ($line.Length -gt 8192) { continue }
+              $entry = $line.Replace('\','/')
+              if ($entry.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) {
+                $entry = $entry.Substring($prefix.Length)
+              }
+              if ($entry -cmatch $pattern) {
+                $fields = $Matches
+                if (($fields.file -split '/') -match '^\.{0,2}$') { continue }
+                $message = Clean-Diagnostic $fields.message 480
+                if (!$message) { continue }
+                $errors.Add(@{file=$fields.file; line=[int]$fields.line; code=$fields.code; message=$message})
+                if ($errors.Count -ge 16) { break }
+              }
+            }
+            Save-Failure 'compile' $null $errors
+            return
           }
           $file = Get-Item -LiteralPath $results -Force
           if ($file -isnot [IO.FileInfo] -or $file.LinkType -or
@@ -489,6 +543,27 @@ jobs:
             $counts[$key] = [long]$value
           }
           $cases = $report.SelectNodes('.//test-case')
+          if ($report.get_Name() -ceq 'test-run' -and !$report.get_NamespaceURI() -and
+              $report.GetAttribute('result') -ceq 'Failed' -and $counts.failed -gt 0 -and
+              !$counts.inconclusive -and !$counts.warnings -and
+              $counts.total -eq ($counts.passed + $counts.failed + $counts.skipped) -and
+              $cases.Count -eq $counts.total -and
+              $report.SelectNodes(".//test-case[@result='Passed']").Count -eq $counts.passed -and
+              $report.SelectNodes(".//test-case[@result='Skipped']").Count -eq $counts.skipped) {
+            $failed = $report.SelectNodes(".//test-case[@result='Failed']")
+            if ($failed.Count -ne $counts.failed) { throw 'Inconsistent failed NUnit counts' }
+            $diagnostics = [Collections.Generic.List[object]]::new()
+            foreach ($case in $failed) {
+              $name = Clean-Diagnostic ($case.GetAttribute('fullname')) 240
+              if (!$name) { continue }
+              $message = $case.SelectSingleNode('failure/message')
+              $diagnostics.Add(@{name=$name; message=(Clean-Diagnostic $message.InnerText 480)})
+              if ($diagnostics.Count -ge 16) { break }
+            }
+            Save-Failure 'nunit' $counts $diagnostics
+            return
+          }
+          if ($editorExit -ne 0) { throw 'Unity failed' }
           if ($report.get_Name() -cne 'test-run' -or $report.get_NamespaceURI() -or
               $report.GetAttribute('result') -cne 'Passed' -or
               !$counts.passed -or $counts.failed -or $counts.inconclusive -or $counts.warnings -or
@@ -618,10 +693,31 @@ jobs:
           if-no-files-found: error
           retention-days: 7
       - name: Upload NUnit evidence
-        if: inputs.purpose == 'test' && steps.verify-seat.outcome == 'success'
+        if: >-
+          inputs.purpose == 'test' && steps.verify-seat.outcome == 'success' &&
+          steps.editmode.outputs.evidence != 'failure'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: unity-editmode-${{ inputs.attempt_id }}
           path: ${{ runner.temp }}/unity-${{ inputs.attempt_id }}/results.xml
           if-no-files-found: error
           retention-days: 7
+      - name: Upload candidate failure evidence
+        if: >-
+          inputs.purpose == 'test' && steps.verify-seat.outcome == 'success' &&
+          steps.editmode.outputs.evidence == 'failure'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: unity-editmode-${{ inputs.attempt_id }}
+          path: ${{ runner.temp }}/unity-${{ inputs.attempt_id }}/failure.json
+          if-no-files-found: error
+          retention-days: 7
+      - name: Preserve failed EditMode conclusion
+        if: always() && steps.editmode.outputs.evidence == 'failure'
+        shell: >-
+          C:\PROGRA~1\PowerShell\7\pwsh.exe -NoLogo -NoProfile -NonInteractive
+          -Command "& ([scriptblock]::Create([IO.File]::ReadAllText('{0}')))"
+        working-directory: ${{ runner.temp }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          throw 'Unity EditMode reported a candidate failure'
