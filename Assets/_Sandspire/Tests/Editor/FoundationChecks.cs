@@ -92,16 +92,14 @@ namespace Sandspire.Tests.Editor
             try
             {
                 Directory.CreateDirectory(scratch);
+                SeedOutputs(FoundationGenerator.ProjectRoot, root);
                 File.WriteAllText(root + ".meta", existingMeta);
-                FoundationGenerator.GenerateAt(root);
-                Require(File.ReadAllText(root + ".meta") == existingMeta, "Generation changed an existing GUID.");
                 var before = Snapshot(scratch);
                 FoundationGenerator.GenerateAt(root);
-                var after = Snapshot(scratch);
-                Require(before.Count == after.Count, "Regeneration changed the output paths.");
-                foreach (var file in before)
-                    Require(after.TryGetValue(file.Key, out var bytes) && bytes.SequenceEqual(file.Value),
-                        "Regeneration changed bytes or a GUID: " + file.Key);
+                Require(File.ReadAllText(root + ".meta") == existingMeta, "Generation changed an existing GUID.");
+                CompareSnapshots(before, Snapshot(scratch));
+                FoundationGenerator.GenerateAt(root);
+                CompareSnapshots(before, Snapshot(scratch));
             }
             finally
             {
@@ -111,9 +109,39 @@ namespace Sandspire.Tests.Editor
             }
         }
 
+        private static void SeedOutputs(string source, string target)
+        {
+            Directory.CreateDirectory(target);
+            File.Copy(source + ".meta", target + ".meta");
+            foreach (var file in FoundationLayout.Files())
+            {
+                string relative = file.Key;
+                string folder = Path.GetDirectoryName(relative);
+                while (!string.IsNullOrEmpty(folder))
+                {
+                    string destination = Path.Combine(target, folder);
+                    Directory.CreateDirectory(destination);
+                    File.Copy(Path.Combine(source, folder) + ".meta", destination + ".meta", true);
+                    folder = Path.GetDirectoryName(folder);
+                }
+                string path = Path.Combine(target, relative);
+                File.Copy(Path.Combine(source, relative), path);
+                if (Path.GetFileName(path) != ".gitkeep")
+                    File.Copy(Path.Combine(source, relative) + ".meta", path + ".meta");
+            }
+        }
+
         private static Dictionary<string, byte[]> Snapshot(string folder) =>
             Directory.GetFiles(folder, "*", SearchOption.AllDirectories)
-                .ToDictionary(path => path, File.ReadAllBytes, StringComparer.Ordinal);
+                .ToDictionary(path => Path.GetRelativePath(folder, path), File.ReadAllBytes, StringComparer.Ordinal);
+
+        private static void CompareSnapshots(Dictionary<string, byte[]> before, Dictionary<string, byte[]> after)
+        {
+            Require(before.Count == after.Count, "Regeneration changed the output paths.");
+            foreach (var file in before)
+                Require(after.TryGetValue(file.Key, out var bytes) && bytes.SequenceEqual(file.Value),
+                    "Regeneration changed bytes or a GUID: " + file.Key);
+        }
 
         private static void CheckProjectOutputs(string root)
         {
@@ -131,11 +159,16 @@ namespace Sandspire.Tests.Editor
                 if (path.EndsWith(".meta", StringComparison.Ordinal) || Path.GetFileName(path) == ".gitkeep")
                     continue;
                 string meta = path + ".meta";
-                string line = File.ReadLines(meta).Single(value => value.StartsWith("guid: ", StringComparison.Ordinal));
-                Require(Guid.TryParseExact(line.Substring(6), "N", out var guid) && guid != Guid.Empty && guids.Add(guid),
-                    "Invalid or duplicate GUID: " + meta);
+                Require(File.Exists(meta), "Missing metadata: " + meta);
+                string[] lines = File.ReadAllLines(meta)
+                    .Where(value => value.StartsWith("guid:", StringComparison.Ordinal)).ToArray();
+                Require(ValidGuid(lines, guids), "Invalid or duplicate GUID: " + meta);
             }
         }
+
+        private static bool ValidGuid(string[] lines, HashSet<Guid> guids) =>
+            lines.Length == 1 && lines[0].StartsWith("guid: ", StringComparison.Ordinal) &&
+            Guid.TryParseExact(lines[0].Substring(6), "N", out var guid) && guid != Guid.Empty && guids.Add(guid);
 
         private static void Require(bool condition, string error)
         {
