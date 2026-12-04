@@ -1090,7 +1090,7 @@
     "PLAN-INTEGRATED.md": "0968098fe5c261ec52627f2e6e6a838c68cc9dbbb5b9ebeb3b6f80e3271f6696",
     "plan-meta.json": "0af59a42ca088344e365a54350d1d336ff185a4c8c78c2a7d05b32cd98f6c6cc"
   },
-  "markdown_sha256": "0063c042c270d708dea62e4f4bcb92077330a36276fefc7bab859bbc5f569696",
+  "markdown_sha256": "d04c92992ee5e4d908aeb6c2550a64033989643614360b9be70eb0b0eebef938",
   "owner_gates": {
     "android-audit-tools": {
       "decision_stage": "pre_merge_owner",
@@ -2540,8 +2540,8 @@
     {
       "cap": 800,
       "category": "foundation",
-      "code_lines": 50,
-      "content": "طبّق عضوية المصدر المشترك في FoundationChecks.CheckGraph لكل حافة اختبار داخلية مباشرة بما فيها Foundation وContracts. خصّص 50 تنفيذًا و195 اختبارًا لتغييرات FoundationChecks و55 للجسر ومرافقه. اختبر الحواف الخمس للسياسة والمطابقة مع Python في القبول والرفض، وعينة DAG بنفس العدد والحافة غير المدرجة، وحذف Foundation أو Contracts من القائمة، والدورات والمراجع المفقودة وحدود الإنتاج ومنع إنتاج إلى اختبار. أضف NUnit عاديًا في تجميعة EditMode القديمة يستدعي FoundationChecks.Run عبر البحث المحدد بالاسم والتجميعة ويفشل عند غيابه أو فشله؛ تحقق في الاختبار من وجود حالات DashModelTests الثماني ضمن التجميعة القديمة. تحقق في Unity من المخرجات وGUIDs وقارن نسخة مؤقتة من شجرة المخرجات المتتبعة قبل وبعد كل من تشغيلين GenerateAt مع مطابقة المسارات والبايتات والمرافقات؛ افحص مشروع المرشح للقراءة فقط. لا تغيّر asmdefs أو المخرجات أو الحزم أو CI. الكاتب يشغّل Python المرشح وcheck_generated.py وrun_all.py؛ UNITY يشغّل NUnit وEditMode القديمة ويمتلك دليل التنفيذ. لا تشغيل Unity ولا سجلات أو XML من الكاتب.",
+      "code_lines": 0,
+      "content": "خصّص 75 سطر اختبار لتغييرات FoundationChecks و50 للجسر و5 لمرافقه، كلها لفحوص الاختبار. طول FoundationChecks الحالي 154 سطرًا، وحده بعد هذا الصف 229 سطرًا. أضف NUnit عاديًا في Sandspire.Tests.EditMode يستدعي Run العامة الساكنة عديمة المعاملات على Sandspire.Tests.Editor.FoundationChecks بالاسم والتجميعة المحددين ويفشل عند الغياب أو فشل الاستدعاء أو الفحص. تحقق من حالات DashModelTests الثماني بأسمائها وسمات NUnit وتجميعتها القديمة، ويتحقق UNITY من اكتشافها ونجاحها مع الجسر. أبقِ CheckProjectOutputs للقراءة فقط مع فحوص المحتوى وGUIDs والمرافقات المفقودة واليتيمة وغير الصالحة والمكررة. احتفظ بتأكيد GUID القائم في Generation_PreservesBytesAndGuids؛ ازرع شجرة مؤقتة بالمخرجات المتتبعة بما فيها مرافقات الجذر والمجلدات والملفات والعناصر النائبة. قارن المسارات النسبية والبايتات قبل وبعد كل من تشغيلين GenerateAt داخل الشجرة المؤقتة فقط ونظّفها عند النجاح والفشل. الجسر ومرافقه هما الأصلان الجديدان الوحيدان. أبقِ سلوك الرسم البياني الحالي. لا تغيّر asmdefs أو asmrefs أو الحواف الحية أو المخرجات ومرافقها وGUIDs وبصماتها أو المولّد أو FoundationLayout أو السياسة الحية أو الحزم أو إعدادات المشروع أو أدوات Python أو CI. الكاتب يشغّل check_asmdef_deps.py وtest_asmdef_deps.py وcheck_generated.py وrun_all.py على المرشح ويوثّق حصر المسارات؛ UNITY يملك تشغيل EditMode والأدلة والسجلات وXML.",
       "deps": [
         "PR-006EAAC"
       ],
@@ -2550,7 +2550,7 @@
         "phase.contracts",
         "test-assembly-adr"
       ],
-      "id": "PR-006EAB",
+      "id": "PR-006EABA",
       "libraries": [
         "UE",
         "UTF",
@@ -2568,7 +2568,42 @@
       "source_line": null,
       "spec_allowance": 20,
       "status": "pending",
-      "test_lines": 250,
+      "test_lines": 130,
+      "visual": false,
+      "writer": "Terra 6.2"
+    },
+    {
+      "cap": 800,
+      "category": "foundation",
+      "code_lines": 60,
+      "content": "طبّق عضوية المصدر المشترك في FoundationChecks.CheckGraph لكل حافة اختبار داخلية مباشرة بما فيها Foundation وContracts. خصّص 60 سطر تنفيذ و10 أسطر اختبار لتغييرات FoundationChecks.cs، و160 سطر اختبار لملف FoundationGraphChecks.cs الجديد و5 أسطر لمرافقه. ضع إعداد العينات والتأكيدات في النوع الداخلي FoundationGraphChecks ضمن تجميعة Sandspire.Tests.Editor الحالية. مرّر مدقق CheckGraph نفسه إلى فحوص العينات من Run مع إمكانية تزويده بسياسة العينة؛ لا تنسخ منطق المدقق. ملف الاختبار ومرافقه هما الأصلان الجديدان الوحيدان في هذا الصف. استخدم GUID جديدًا فريدًا وفق آلية المتحكم للمرافقات، وأبقِ كل GUID قائم. أبقِ معاملة EditMode القديمة ومرجعها المباشر إلى Sandspire.Core. اختبر الحواف الخمس للسياسة والمطابقة مع Python في القبول والرفض، وعينة DAG بنفس العدد والحافة غير المدرجة، وحذف Foundation أو Contracts من القائمة، والدورات والمراجع المفقودة وحدود الإنتاج ومنع إنتاج إلى اختبار. استخدم مدخل المدقق نفسه الذي يستدعيه Run وسياسات عينات مكتملة مستقلة. قارن نتائج Python في جذور مؤقتة بسياسات C# 9 واذكر مصدر السياسة الحية ومرافقه بصورة مستقلة. اختبر الحواف الخمس مع حذف كل عضوية منفردة وثبات الرسم البياني، وDAG بسبع حواف مع استبدال حافة بحافة محلولة غير مدرجة وثبات العدد والسياسة، وحذف عضوية Foundation وContracts بشكل مستقل مع ثبات الحواف. أثبت المصدر والهدف وسبب الرفض. اختبر الدورة عبر CheckGraph والمرجع المفقود بتشخيص الهدف. اختبر حدود الإنتاج عند 4 و6 و10 وفوق كل حد، واستبعاد Foundation وContracts وإعفاء Editor وComposition، ورفض حافة إنتاج إلى اختبار مع إثبات المصدر والهدف بمعزل عن العد والدورات. استدعِ تأكيدات الرسم البياني الجديدة من FoundationChecks.Run ليشغّلها الجسر القائم مع فحوص التوليد والمخرجات في بوابة UNITY. أبقِ FoundationChecks.cs ضمن 299 سطرًا بعد هذا الصف (154 + 75 + 60 + 10) وضمن سقف Architecture البالغ 350، وملف العينات ضمن مخصصه البالغ 160 سطرًا وسقف ملفات الاختبار البالغ 400. تحقّق من الأطوال الفعلية ومن حدود الدوال والأنواع. احتفظ بأسماء حالات BaselineEdges_MatchPythonMembership وSameCountDag_RequiresListedEdges وFoundationAndContracts_RequireMembership وCycle_IsRejected وMissingReference_IsRejected وProductionLimits_ArePreserved وProductionToTest_IsRejected. نسّق أي حاجة مكتشفة إلى حافة حية مع المتحكم حسب Architecture §9 قبل التفعيل. لا تغيّر asmdefs أو asmrefs أو الحواف الحية أو المخرجات ومرافقها وGUIDs وبصماتها أو المولّد أو FoundationLayout أو السياسة الحية أو الحزم أو إعدادات المشروع أو أدوات Python أو CI. الكاتب يشغّل check_asmdef_deps.py وtest_asmdef_deps.py وcheck_generated.py وrun_all.py على المرشح ويوثّق حصر المسارات؛ UNITY يملك تشغيل EditMode والأدلة والسجلات وXML.",
+      "deps": [
+        "PR-006EABA"
+      ],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts",
+        "test-assembly-adr"
+      ],
+      "id": "PR-006EABB",
+      "libraries": [
+        "UE",
+        "UTF",
+        "PY",
+        "NET"
+      ],
+      "merge_gate_keys": [],
+      "module": "Foundation",
+      "paths": [
+        "Assets/_Sandspire/Tests/Editor/FoundationChecks.cs",
+        "Assets/_Sandspire/Tests/Editor/FoundationGraphChecks.cs",
+        "Assets/_Sandspire/Tests/Editor/FoundationGraphChecks.cs.meta"
+      ],
+      "phase": "foundation",
+      "source_line": null,
+      "spec_allowance": 20,
+      "status": "pending",
+      "test_lines": 175,
       "visual": false,
       "writer": "Terra 6.2"
     },
@@ -2576,9 +2611,9 @@
       "cap": 800,
       "category": "foundation",
       "code_lines": 210,
-      "content": "عرّف في FoundationLayout (95) سياسة asmdef وDLL حسب المستهلك: Input System لـGameplay.Unity، Cinemachine لـPresentation، URP لهما، Localization لـUI وEditor، Newtonsoft لـContent وInfrastructure وEditor ضمن الحدود المعتمدة، Performance Testing للاختبارات المصرح لها، وUnity Test Runner وNUnit للاختبارات المصرح لها بما فيها مراجع EditMode القديمة الحالية فقط. احفظ استثناءات ADR-0005 وPR-006F. اجعل فاحص Python (115) يقرأ السياسة من المصدر المرشح، واستخدمها في FoundationChecks. حلّ الداخلي بالاسم وGUID وارفض الغائب والملتبس والخارجي المجهول أو غير المصرح للمستهلك في الحقلين. استبعد الخارجي المصرح من العد وDAG. خصّص 50 لتغييرات FoundationChecks و85 لاختبارات Python. اختبر في الفاحصين الرفض والقبول وعدّ الإنتاج وحواف الإنتاج إلى الاختبار بما فيها Editor وComposition والدورات وnoEngineReferences. أبقِ المخرجات الحالية مطابقة وأجّل تفعيل المولّد إلى الصف التالي. شغّل فحوص Python المرشحة وفحص Foundation. بعد PR-006EAB أعد استعمال جسر FoundationGateTests في بوابة UNITY لعينات السياسة الخارجية وفحص ثبات المخرجات؛ الكاتب يشغّل فحوص Python المرشحة، ولا يطلب منه تشغيل محرر Unity أو تقديم سجلاته.",
+      "content": "عرّف في FoundationLayout (95) سياسة asmdef وDLL حسب المستهلك: Input System لـGameplay.Unity، Cinemachine لـPresentation، URP لهما، Localization لـUI وEditor، Newtonsoft لـContent وInfrastructure وEditor ضمن الحدود المعتمدة، Performance Testing للاختبارات المصرح لها، وUnity Test Runner وNUnit للاختبارات المصرح لها بما فيها مراجع EditMode القديمة الحالية فقط. احفظ استثناءات ADR-0005 وPR-006F. اجعل فاحص Python (115) يقرأ السياسة من المصدر المرشح، واستخدمها في FoundationChecks. حلّ الداخلي بالاسم وGUID وارفض الغائب والملتبس والخارجي المجهول أو غير المصرح للمستهلك في الحقلين. استبعد الخارجي المصرح من العد وDAG. خصّص 50 لتغييرات FoundationChecks و85 لاختبارات Python. اختبر في الفاحصين الرفض والقبول وعدّ الإنتاج وحواف الإنتاج إلى الاختبار بما فيها Editor وComposition والدورات وnoEngineReferences. أبقِ المخرجات الحالية مطابقة وأجّل تفعيل المولّد إلى الصف التالي. شغّل فحوص Python المرشحة وفحص Foundation. بعد PR-006EABB أعد استعمال جسر FoundationGateTests في بوابة UNITY لعينات السياسة الخارجية وفحص ثبات المخرجات؛ الكاتب يشغّل فحوص Python المرشحة، ولا يطلب منه تشغيل محرر Unity أو تقديم سجلاته.",
       "deps": [
-        "PR-006EAB"
+        "PR-006EABB"
       ],
       "evidence_for": [],
       "gate_keys": [
@@ -24680,6 +24715,46 @@
         "spec_allowance": 20,
         "status": "pending",
         "test_lines": 60,
+        "visual": false,
+        "writer": "Terra 6.2"
+      }
+    },
+    {
+      "completion_alias": "PR-006EABB",
+      "evidence_remap": {},
+      "id": "PR-006EAB",
+      "row": {
+        "cap": 800,
+        "category": "foundation",
+        "code_lines": 50,
+        "content": "طبّق عضوية المصدر المشترك في FoundationChecks.CheckGraph لكل حافة اختبار داخلية مباشرة بما فيها Foundation وContracts. خصّص 50 تنفيذًا و195 اختبارًا لتغييرات FoundationChecks و55 للجسر ومرافقه. اختبر الحواف الخمس للسياسة والمطابقة مع Python في القبول والرفض، وعينة DAG بنفس العدد والحافة غير المدرجة، وحذف Foundation أو Contracts من القائمة، والدورات والمراجع المفقودة وحدود الإنتاج ومنع إنتاج إلى اختبار. أضف NUnit عاديًا في تجميعة EditMode القديمة يستدعي FoundationChecks.Run عبر البحث المحدد بالاسم والتجميعة ويفشل عند غيابه أو فشله؛ تحقق في الاختبار من وجود حالات DashModelTests الثماني ضمن التجميعة القديمة. تحقق في Unity من المخرجات وGUIDs وقارن نسخة مؤقتة من شجرة المخرجات المتتبعة قبل وبعد كل من تشغيلين GenerateAt مع مطابقة المسارات والبايتات والمرافقات؛ افحص مشروع المرشح للقراءة فقط. لا تغيّر asmdefs أو المخرجات أو الحزم أو CI. الكاتب يشغّل Python المرشح وcheck_generated.py وrun_all.py؛ UNITY يشغّل NUnit وEditMode القديمة ويمتلك دليل التنفيذ. لا تشغيل Unity ولا سجلات أو XML من الكاتب.",
+        "deps": [
+          "PR-006EAAC"
+        ],
+        "evidence_for": [],
+        "gate_keys": [
+          "phase.contracts",
+          "test-assembly-adr"
+        ],
+        "id": "PR-006EAB",
+        "libraries": [
+          "UE",
+          "UTF",
+          "PY",
+          "NET"
+        ],
+        "merge_gate_keys": [],
+        "module": "Foundation",
+        "paths": [
+          "Assets/_Sandspire/Tests/Editor/FoundationChecks.cs",
+          "Assets/Tests/EditMode/FoundationGateTests.cs",
+          "Assets/Tests/EditMode/FoundationGateTests.cs.meta"
+        ],
+        "phase": "foundation",
+        "source_line": null,
+        "spec_allowance": 20,
+        "status": "pending",
+        "test_lines": 250,
         "visual": false,
         "writer": "Terra 6.2"
       }
