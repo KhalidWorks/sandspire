@@ -14,8 +14,9 @@ namespace Sandspire.Tests.Editor
         {
             string root = FoundationGenerator.ProjectRoot;
             CheckProjectOutputs(root);
-            CheckGraph(ReadGraph(root));
-            Cycle_IsRejected();
+            CheckGraph(ReadGraph(root), TestAssemblyReferenceAllowlist.Entries
+                .Select(entry => (entry.SourceAssembly, entry.TargetAssembly)).ToArray());
+            FoundationGraphChecks.Run(CheckGraph);
             Generation_PreservesBytesAndGuids();
             Debug.Log("Sandspire foundation checks passed: 21 assemblies, DAG, deterministic bytes and GUIDs.");
         }
@@ -33,25 +34,34 @@ namespace Sandspire.Tests.Editor
             return assemblies.ToDictionary(assembly => assembly.name, assembly => assembly.references, StringComparer.Ordinal);
         }
 
-        private static void CheckGraph(Dictionary<string, string[]> graph)
+        internal static void CheckGraph(Dictionary<string, string[]> graph, (string, string)[] policy)
         {
             foreach (var assembly in graph)
             {
+                if (IsTest(assembly.Key))
+                {
+                    foreach (string reference in assembly.Value)
+                        Require(policy.Contains((assembly.Key, reference)),
+                            $"{assembly.Key} -> {reference}: missing policy membership");
+                    continue;
+                }
                 int direct = assembly.Value.Count(reference =>
                     reference != "Sandspire.Foundation" && reference != "Sandspire.Contracts");
-                int limit = assembly.Key switch
-                {
-                    "Sandspire.Editor" or "Sandspire.Composition" => int.MaxValue,
-                    "Sandspire.Gameplay.Unity" => 10,
-                    "Sandspire.Runs" or "Sandspire.Infrastructure" or "Sandspire.Presentation" or "Sandspire.UI" => 6,
-                    _ => 4
-                };
+                int limit = ProductionLimit(assembly.Key);
                 Require(direct <= limit, "Exceeded direct dependency limit: " + assembly.Key);
-                Require(IsTest(assembly.Key) || !assembly.Value.Any(IsTest),
-                    "Production assembly references tests: " + assembly.Key);
+                foreach (string reference in assembly.Value)
+                    Require(!IsTest(reference), $"Production assembly references tests: {assembly.Key} -> {reference}");
             }
             RequireAcyclic(graph);
         }
+
+        private static int ProductionLimit(string name) => name switch
+        {
+            "Sandspire.Editor" or "Sandspire.Composition" => int.MaxValue,
+            "Sandspire.Gameplay.Unity" => 10,
+            "Sandspire.Runs" or "Sandspire.Infrastructure" or "Sandspire.Presentation" or "Sandspire.UI" => 6,
+            _ => 4
+        };
 
         private static bool IsTest(string name) => name.StartsWith("Sandspire.Tests.", StringComparison.Ordinal);
 
@@ -73,14 +83,6 @@ namespace Sandspire.Tests.Editor
                 Visit(reference, graph, open, done);
             open.Remove(name);
             done.Add(name);
-        }
-
-        private static void Cycle_IsRejected()
-        {
-            var cycle = new Dictionary<string, string[]> { ["A"] = new[] { "B" }, ["B"] = new[] { "A" } };
-            try { RequireAcyclic(cycle); }
-            catch (InvalidDataException error) when (error.Message == "Assembly cycle at A") { return; }
-            throw new InvalidDataException("The synthetic cycle was accepted.");
         }
 
         private static void Generation_PreservesBytesAndGuids()
