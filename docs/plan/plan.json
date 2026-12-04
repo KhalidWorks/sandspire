@@ -1090,7 +1090,7 @@
     "PLAN-INTEGRATED.md": "0968098fe5c261ec52627f2e6e6a838c68cc9dbbb5b9ebeb3b6f80e3271f6696",
     "plan-meta.json": "0af59a42ca088344e365a54350d1d336ff185a4c8c78c2a7d05b32cd98f6c6cc"
   },
-  "markdown_sha256": "d5598382bce3cbad7bdbc99b3d35ef82f0318504c556dbc3f6c2b551362a9b04",
+  "markdown_sha256": "f12316ec24dc767bdb1f992268ae3f5ae4eb72593403137906abdef358cbccd5",
   "owner_gates": {
     "android-audit-tools": {
       "decision_stage": "pre_merge_owner",
@@ -2828,7 +2828,7 @@
       "cap": 800,
       "category": "foundation",
       "code_lines": 0,
-      "content": "أغلق الالتقاط في UNITY على Built-in بعد صف تثبيت برنامج المرجع وقبل استخراج مدخل الإطار أو URP. سجّل الوصفة المتتبعة ومدخلات خمس حالات من Ascent: استهلاك شحنة، تماس واستجابة، قتل، رد حتى السقف، وسحبة أثناء توقف الضربة. افحص تطابق مصدر المرجع وإعدادات وحالة Ascent والقفل على خط الأساس؛ ثبّت هندسة التصادم والإعدادات العابرة في الوصفة لتبقى مستقلة عن مشهد المرشح لاحقًا. استعمل الزمن الصريح وتوقيت ترتيب 0.2 دون انتظار حقيقي؛ سجّل قبول السحب والخطوات والموضع والسرعة والحالات والشحنات والحياة وأحداث التماس والقتل والرد وحدود التوقف. سجّل SHA ونسخة Unity ومراجعتها وبيئة Windows x64 headless ومنصة وواجهة التشغيل وأبعاد الشاشة الافتراضية وإعدادات الفيزياء والحالة والمدخلات. أضف Capture بأمر executeMethod وخيار مسار صريح لإخراج JSON حقيقي مؤقت؛ NUnit العادي في EditMode القائمة يستدعي الالتقاط بالانعكاس المحدد بلا حواف جديدة، ويثبت اكتمال الحالات ونتائجها الجوهرية وتطابق التقاطين مستقلين وحتميتهما. خصّص 205 و205 لأداتي الالتقاط والحالات و80 للاختبار و90 للوصفة و20 للمرافقات. خزّن الوصفة وبرنامج المرجع في Git والآثار الفعلية في مخرجات الاختبار المؤقتة؛ بوابة المتحكم تحفظ إثبات النجاح فقط. يعيد المقارن توليد التوقعات من المرجع المثبّت وليس المرشح. الكاتب يشغّل run_all.py وفحوص الوصفة الثابتة، ولا يطلب منه تشغيل Unity أو PowerShell أو Android أو إنتاج آثار. في اختبار الالتقاط الأول افحص أن العارض Built-in، وطابق وصفة التصادم والحالة مع Ascent المتتبع بالقراءة فقط. نفّذ لاحقًا الوضع المرجعي من الوصفة نفسها داخل عزل مؤقت، ولا تجعل حالة عارض المرشح بعد URP شرطًا للمرجع. ثبّت ترتيب الهدف الفيزيائي وحالة العشوائية وأعد المشهد والزمن والحالة العامة عند النجاح والفشل. لا تستخدم نتائج المحاكاة في ملف المدخلات.",
+      "content": "أضف رصدًا للقراءة فقط إلى مرجع Built-in 0.2 بعد PR-008AAD. التقط لقطة بعد كل خطوة مكتملة داخل Frame، والتقط هوية المصادم والنقطة والاتجاه العمودي وتسلسل التماس والاستجابة بما فيها الانزلاق من نتيجة SphereCast الأصلية. حافظ على تواقيع المرجع والترتيب والتوقيت والحركة والقتل والرد والسحب وتوقف الضربة. لا تقسّم الإطار أو تكرر الاستعلام أو تعد تنفيذ الحركة. استخدم لقطات قيم محددة واختبار NUnit بانعكاس دقيق من التجميعة القائمة بلا حواف جديدة. أثبت ترتيب الخطوات المتعددة وحد 12 وترتيب التماس والاستجابة وتكافؤ السلوك عند تفعيل الرصد. أضف وصفة إعادة بناء تكميلية تبدأ من إثبات PR-008AAD ثم تطبق فرق المرصد للالتزام المختبر في عزل مؤقت وتتحقق من بصمات المصادر والمرافقات. يثبت المتحكم SHA المدمج ودليل UNITY في الإثبات. خصص 45 سطر تغيير لتوصيلات المرجع داخل سقف الملف 350 و125 للقطات مع المرافق و155 للاختبارات مع المرافق و145 للإثبات. الكاتب يفحص ثابتًا والمتحكم ينفذ UNITY على Windows x64 headless. احفظ Ascent والأصول والإعدادات والقفل ومرجع PR-008AAD التاريخي. قارن إعادة بناء PR-008AAD بملفات Git عند SHA التاريخي المثبت. طبّق فرق الرصد التكميلي في العزل ثم قارن بالمرجع المرصود في الالتزام المختبر. لا تقارن نسخة العمل المرصودة بالبصمة التاريخية. هذا الصف هو الاستثناء المحدد لقيد عدم تعديل المرجع في المهمة الأصلية. ملف BuiltInHeroOracle.cs الحالي 320 سطرًا. تحقق من سقف Architecture §1 البالغ 350 سطرًا للملف النهائي ومن حد 45 للإضافات والحذف معًا، أي لا يزيد صافي النمو عن 30 سطرًا على الأساس الحالي. ضع أنواع الرصد في ملفها المخصص.",
       "deps": [
         "PR-008AAD"
       ],
@@ -2836,7 +2836,75 @@
       "gate_keys": [
         "phase.contracts"
       ],
-      "id": "PR-008AB",
+      "id": "PR-008ABA",
+      "libraries": [
+        "UE",
+        "UTF"
+      ],
+      "merge_gate_keys": [],
+      "module": "Unity",
+      "paths": [
+        "Assets/Editor/BuiltInHeroOracle.cs",
+        "Assets/Editor/BuiltInOracleObservations.cs",
+        "Assets/Editor/BuiltInOracleObservations.cs.meta",
+        "Assets/Tests/EditMode/BuiltInOracleObservationTests.cs",
+        "Assets/Tests/EditMode/BuiltInOracleObservationTests.cs.meta",
+        "docs/tasks/PR-008ABA-oracle-observation-proof.md"
+      ],
+      "phase": "foundation",
+      "source_line": null,
+      "spec_allowance": 20,
+      "status": "pending",
+      "test_lines": 470,
+      "visual": false,
+      "writer": "Sol 6.2"
+    },
+    {
+      "cap": 800,
+      "category": "foundation",
+      "code_lines": 0,
+      "content": "بعد PR-008ABA، ثبّت وصفة مدخلات الحالات الخمس المرتبة من Ascent على Built-in 0.2: استهلاك شحنة، تماس واستجابة، قتل، رد عند السقف ومحاولة تجاوزه، وسحب أثناء توقف الضربة. ثبّت SHA المصدر 9bc343cb2188ec8f12c741071185ba9054ded79b وقفل PR-008AAA وإثبات PR-008AAD وSHA وبصمات المرجع المرصود من إثبات PR-008ABA. سجّل الهندسة وترتيب إنشاء المصادمات والأهداف وهوياتها وحياتها ووضعياتها وإعدادات الفيزياء والتوازن والعابر والحالة الأولية وإعادة الضبط والشاشة الافتراضية والسحب والساعات. الوصفة مدخلات فقط. أضف BuiltInTraceScenario لتدقيق Built-in والوصفة والإعدادات ومطابقتها لـAscent وDashSettings والقفل بالقراءة فقط قبل الالتقاط الأول. قد المرجع في مسار مستقل من الوصفة داخل عزل مؤقت مستقل عن مشهد المرشح وعارضه باستعمال الزمن المقاس وغير المقاس وزمن الإفلات وترتيب 0.2، بما فيه الإفلات قبل إضافة الزمن وخطوات 120 Hz وحد 12 وتوقف الضربة. استخدم نقاط الرصد المثبتة واستعد المشاهد والمشهد النشط والزمن والعشوائية والفيزياء والحالة العامة عند النجاح والفشل وأزل كائنات العزل. خصص 345 للأداة و215 للـJSON و10 للمرافق. تحقق الكاتب ثابت فقط عبر run_all.py وفحوص الوصفة والبصمات. بوابة UNITY للمتحكم تتحقق من التجميع والاختبارات القائمة، ويضيف PR-008ABC اختبار التدقيق Baseline_MatchesPinnedBuiltIn واختبارات الالتقاط وإعادة التشغيل. احفظ المشاهد والمرجع والقفل.",
+      "deps": [
+        "PR-008ABA"
+      ],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts"
+      ],
+      "id": "PR-008ABB",
+      "libraries": [
+        "UE",
+        "UTF"
+      ],
+      "merge_gate_keys": [],
+      "module": "Unity",
+      "paths": [
+        "Assets/Editor/BuiltInTraceScenario.cs",
+        "Assets/Editor/BuiltInTraceScenario.cs.meta",
+        "Assets/Tests/EditMode/BuiltInTraceInputs.json",
+        "Assets/Tests/EditMode/BuiltInTraceInputs.json.meta"
+      ],
+      "phase": "foundation",
+      "source_line": null,
+      "spec_allowance": 20,
+      "status": "pending",
+      "test_lines": 570,
+      "visual": false,
+      "writer": "Sol 6.2"
+    },
+    {
+      "cap": 800,
+      "category": "foundation",
+      "code_lines": 0,
+      "content": "أكمل التقاط مرجع الحالات الخمس على Built-in قبل استخراج مدخل الإطار أو التحويل إلى URP. استخدم المرجع المثبت والوصفة والعزل والتدقيق من الصف السابق. أضف Sandspire.Editor.BuiltInTraceCapture.Capture لأمر executeMethod بوسيط -tracePath إلزامي خارج الشجرة المتتبعة وCapture(string) متزامنًا عبر المسار نفسه. سجّل JSON مؤقتًا بالترتيب الحتمي للإطارات والخطوات والسحب والموضع والسرعة والحالات والشحنات وحياة الأهداف المنطقية والتماس والاستجابة والقتل والرد وحدود التوقف والسحب والخروج. سجّل SHA المصدر والمرجع والالتزام المختبر وإصدار Unity ومراجعته ووضع Windows x64 headless والمنصة والواجهة الخلفية والرسومية وبيانات الشاشة والفيزياء والحالة والمدخلات. أبق المقاييس والمسارات المؤقتة خارج الحمولة الحتمية وأزل الخرج الجزئي عند الفشل. استخدم NUnit قابلًا للاكتشاف في EditMode بانعكاس دقيق للتجميعة والنوع والتوقيع وبلا حواف جديدة. أثبت تدقيق Built-in أولًا باختبار Baseline_MatchesPinnedBuiltIn واكتمال JSON وترتيب المشاهدات ونتائج الحالات، بما فيها رد السقف ومحاولة تجاوزه والسحب المقبول أثناء التوقف، وتطابق تشغيلين مستقلين واستعادة الحالة بعد إخفاق مقصود. يستخدم المقارن لاحقًا نفس الوصفة والمرجع في عزل مستقل عن عارض المرشح. الكاتب ينفذ run_all.py والفحوص الثابتة. المتحكم يشغّل UNITY وEditMode وexecuteMethod ويتحقق من فشل وسيط المسار الغائب ويحفظ إثبات النجاح المرتبط بـSHA. القبول البصري وإحساس اللعب وAndroid في البوابات اللاحقة. خصص 335 لأداة الالتقاط و345 للاختبار و10 للمرافق. خصص 100 سطر تغيير كحد أقصى للمواصفة الكاملة docs/tasks/PR-008ABC.md شاملة Evidence التي يضيفها المتحكم. المجموع 790 من سقف 800 سطر تغيير بما فيه الإضافات والحذف. في بوابة UNITY نفّذ تدقيق الأساس قبل التشغيل، وتحقق من نجاح كل اختبار بالاسم في XML حديث دون تخطٍّ: Baseline_MatchesPinnedBuiltIn، Capture_WritesCompleteTrace، ChargeSpend_ConsumesOne، Contact_ChangesMotion، Kill_ChangesLivenessOnce، Refund_ClampsAtCap، StoppedSwipe_PreservesLegacyOrder، Capture_ReplaysDeterministically، Capture_RestoresStateOnFailure، Capture_UsesExactEditorEntryPoint. استخدم Unity 6000.6.10f1 (40e81493c67d) وUTF 1.8.0 المثبت على Windows x64 headless. تحقق من مرجع Assembly-CSharp-Editor والتوقيع Capture(string) بالضبط ومن عدم تغير asmdef.",
+      "deps": [
+        "PR-008ABB"
+      ],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts"
+      ],
+      "id": "PR-008ABC",
       "libraries": [
         "UE",
         "UTF"
@@ -2846,18 +2914,14 @@
       "paths": [
         "Assets/Editor/BuiltInTraceCapture.cs",
         "Assets/Editor/BuiltInTraceCapture.cs.meta",
-        "Assets/Editor/BuiltInTraceScenario.cs",
-        "Assets/Editor/BuiltInTraceScenario.cs.meta",
         "Assets/Tests/EditMode/BuiltInTraceTests.cs",
-        "Assets/Tests/EditMode/BuiltInTraceTests.cs.meta",
-        "Assets/Tests/EditMode/BuiltInTraceInputs.json",
-        "Assets/Tests/EditMode/BuiltInTraceInputs.json.meta"
+        "Assets/Tests/EditMode/BuiltInTraceTests.cs.meta"
       ],
       "phase": "foundation",
       "source_line": null,
       "spec_allowance": 20,
       "status": "pending",
-      "test_lines": 600,
+      "test_lines": 690,
       "visual": false,
       "writer": "Sol 6.2"
     },
@@ -2868,7 +2932,7 @@
       "content": "استخرج مدخل الإطار المشترك للحي وإعادة التشغيل في Assembly-CSharp؛ مرّر السحب المرتب والزمن المقاس وغير المقاس ومعامل القياس واضبط بدء وانتهاء HitStopRunner. احصر Time.timeScale في المحول الحي واحفظ لحظة أخذ الزمن وترتيب الإدخال وتراكم وخطوات 120 Hz والاصطدام والقتل والرد والعرض والإعادة والقياس الحي. حافظ على الأصول والتوازن وعلى سقف HeroController البالغ 265 سطرًا و16 حقلًا والاستثناء الضيق لـInput System. ميزانيات التغيير للتنفيذ: HeroController 105 وHeroFrame 40 وHitStopRunner 50 وLegacyMovementTrace 50 والمرافقات 15. أضف LegacyMovementTraceCommand.Compare للمحرر بوسيط -tracePath يقبل JSON مرجعيًا من Capture؛ يقارن الحالات الخمس بالتسلسل وبتمثيل ثابت وسماحيات عددية ثابتة بوحداتها ويبلغ عن أول اختلاف، ويعيد صفرًا للتطابق وغير صفر للانحراف أو الغياب أو التلف أو مخالفة البيئة. خصّص 100 للأمر ومرافقه، و175 للمقارن ومرافقه، و50 لتوسيع NUnit. UNITY يولّد JSON المؤقت من المرجع الثابت في حالة معزولة ثم يمرره إلى نفس مسار أمر المقارنة مع اختبار الربط بحالة الخروج، ويكرر المقارنة ويفحص تبديل الاصطدام والرد وحذف إطار أو حدث وعينة تالفة ومسارًا غائبًا وبيئة مخالفة. شغّل حالات الحركة القديمة الثماني. لا تحديث مرجع من تشغيل المرشح ولا كتابة في الشجرة المتتبعة؛ الكاتب يشغّل run_all.py فقط وما يناسب من فحوص ثابتة. المحرر وPowerShell وAndroid وADB والفحص البصري ليست مهام الكاتب؛ يبقى القبول المرئي والجهاز عند تحويل العارض ونقل النموذج. وثّق أمرَي الالتقاط والمقارنة. استخدم نواة واحدة تُرجع نتيجة المقارنة وتستهلكها نقطة الخروج في Unity وتختبرها NUnit دون إنهاء عملية الاختبار. اختبر المقارن أيضًا بانتقال حتمي في ناتج المرشح نفسه للتأكد من أن الاختبار يصل فعلًا إلى مدخل إعادة التشغيل.",
       "deps": [
         "PR-008AAD",
-        "PR-008AB"
+        "PR-008ABC"
       ],
       "evidence_for": [],
       "gate_keys": [
@@ -24467,6 +24531,48 @@
         "spec_allowance": 20,
         "status": "pending",
         "test_lines": 780,
+        "visual": false,
+        "writer": "Sol 6.2"
+      }
+    },
+    {
+      "completion_alias": "PR-008ABC",
+      "evidence_remap": {},
+      "id": "PR-008AB",
+      "row": {
+        "cap": 800,
+        "category": "foundation",
+        "code_lines": 0,
+        "content": "أغلق الالتقاط في UNITY على Built-in بعد صف تثبيت برنامج المرجع وقبل استخراج مدخل الإطار أو URP. سجّل الوصفة المتتبعة ومدخلات خمس حالات من Ascent: استهلاك شحنة، تماس واستجابة، قتل، رد حتى السقف، وسحبة أثناء توقف الضربة. افحص تطابق مصدر المرجع وإعدادات وحالة Ascent والقفل على خط الأساس؛ ثبّت هندسة التصادم والإعدادات العابرة في الوصفة لتبقى مستقلة عن مشهد المرشح لاحقًا. استعمل الزمن الصريح وتوقيت ترتيب 0.2 دون انتظار حقيقي؛ سجّل قبول السحب والخطوات والموضع والسرعة والحالات والشحنات والحياة وأحداث التماس والقتل والرد وحدود التوقف. سجّل SHA ونسخة Unity ومراجعتها وبيئة Windows x64 headless ومنصة وواجهة التشغيل وأبعاد الشاشة الافتراضية وإعدادات الفيزياء والحالة والمدخلات. أضف Capture بأمر executeMethod وخيار مسار صريح لإخراج JSON حقيقي مؤقت؛ NUnit العادي في EditMode القائمة يستدعي الالتقاط بالانعكاس المحدد بلا حواف جديدة، ويثبت اكتمال الحالات ونتائجها الجوهرية وتطابق التقاطين مستقلين وحتميتهما. خصّص 205 و205 لأداتي الالتقاط والحالات و80 للاختبار و90 للوصفة و20 للمرافقات. خزّن الوصفة وبرنامج المرجع في Git والآثار الفعلية في مخرجات الاختبار المؤقتة؛ بوابة المتحكم تحفظ إثبات النجاح فقط. يعيد المقارن توليد التوقعات من المرجع المثبّت وليس المرشح. الكاتب يشغّل run_all.py وفحوص الوصفة الثابتة، ولا يطلب منه تشغيل Unity أو PowerShell أو Android أو إنتاج آثار. في اختبار الالتقاط الأول افحص أن العارض Built-in، وطابق وصفة التصادم والحالة مع Ascent المتتبع بالقراءة فقط. نفّذ لاحقًا الوضع المرجعي من الوصفة نفسها داخل عزل مؤقت، ولا تجعل حالة عارض المرشح بعد URP شرطًا للمرجع. ثبّت ترتيب الهدف الفيزيائي وحالة العشوائية وأعد المشهد والزمن والحالة العامة عند النجاح والفشل. لا تستخدم نتائج المحاكاة في ملف المدخلات.",
+        "deps": [
+          "PR-008AAD"
+        ],
+        "evidence_for": [],
+        "gate_keys": [
+          "phase.contracts"
+        ],
+        "id": "PR-008AB",
+        "libraries": [
+          "UE",
+          "UTF"
+        ],
+        "merge_gate_keys": [],
+        "module": "Unity",
+        "paths": [
+          "Assets/Editor/BuiltInTraceCapture.cs",
+          "Assets/Editor/BuiltInTraceCapture.cs.meta",
+          "Assets/Editor/BuiltInTraceScenario.cs",
+          "Assets/Editor/BuiltInTraceScenario.cs.meta",
+          "Assets/Tests/EditMode/BuiltInTraceTests.cs",
+          "Assets/Tests/EditMode/BuiltInTraceTests.cs.meta",
+          "Assets/Tests/EditMode/BuiltInTraceInputs.json",
+          "Assets/Tests/EditMode/BuiltInTraceInputs.json.meta"
+        ],
+        "phase": "foundation",
+        "source_line": null,
+        "spec_allowance": 20,
+        "status": "pending",
+        "test_lines": 600,
         "visual": false,
         "writer": "Sol 6.2"
       }
