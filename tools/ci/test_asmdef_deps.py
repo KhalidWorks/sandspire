@@ -15,6 +15,19 @@ class AssemblyChecks(unittest.TestCase):
         self.root = pathlib.Path(self.temp.name)
         (self.root / "Assets").mkdir()
         self.addCleanup(self.temp.cleanup)
+        self.policy([(f"Sandspire.Tests.{source}", f"Sandspire.{target}") for source, target in (
+            ("Core", "Foundation"), ("Core", "Movement"), ("Core", "Combat"),
+            ("PlayMode", "Foundation"), ("PlayMode", "Gameplay.Unity"),
+            ("Editor", "Foundation"), ("Editor", "Editor"))])
+
+    def policy(self, entries):
+        path = self.root / "Assets/_Sandspire/Editor/Generators/TestAssemblyReferenceAllowlist.cs"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        rows = "".join(f'("{source}", "{target}", "fixture", 1, "fixture"),\n' for source, target in entries)
+        path.write_text("namespace Sandspire.Editor.Generators { public static class TestAssemblyReferenceAllowlist {"
+                        " public static readonly (string SourceAssembly, string TargetAssembly, string ConsumingRow,"
+                        " int Quota, string BaselineRow)[] Entries = {" + rows + "}; } }", encoding="utf-8")
+        return path
 
     def assembly(self, name, refs=(), pure=True, guid=None):
         path = self.root / "Assets" / (name + ".asmdef")
@@ -77,6 +90,36 @@ class AssemblyChecks(unittest.TestCase):
             self.assembly(name, ["Sandspire.Presentation"])
             self.assertIn("forbidden test refs", self.run_check().stdout)
             self.assembly(name, [target])
+
+    def test_candidate_policy_swap(self):
+        self.assembly("Sandspire.Foundation")
+        self.assembly("Sandspire.Tests.Core", ["Sandspire.Foundation"])
+        self.policy([("Sandspire.Tests.Core", "Sandspire.Foundation")])
+        self.assertEqual(self.run_check().returncode, 0)
+        self.policy([])
+        result = self.run_check()
+        self.assertNotEqual(result.returncode, 0)
+        for text in ("Sandspire.Tests.Core", "Sandspire.Foundation",
+                     "missing policy membership", "forbidden test refs"):
+            self.assertIn(text, result.stdout)
+
+    def test_invalid_policy_fails(self):
+        for reason in ("missing", "unreadable", "malformed"):
+            with self.subTest(reason=reason):
+                path = self.policy([])
+                if reason == "missing":
+                    path.unlink()
+                elif reason == "unreadable":
+                    path.unlink()
+                    path.mkdir()
+                else:
+                    path.write_text("invalid", encoding="utf-8")
+                result = self.run_check()
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(str(path), result.stdout)
+                self.assertIn(reason, result.stdout)
+                if path.is_dir():
+                    path.rmdir()
 
     def test_package_guid(self):
         package = self.root / "Packages"
