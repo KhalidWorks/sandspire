@@ -38,7 +38,7 @@ namespace Sandspire.Tests
             Assert.That(trace.environment.sourceCommit, Is.EqualTo(pinned.provenance.sourceCommit));
             Assert.That(trace.environment.observedTestedCommit, Is.EqualTo(pinned.provenance.observedTestedCommit));
             Assert.That((trace.environment.testedCommit, trace.environment.unityVersion),
-                Is.EqualTo((TestCommit, Application.unityVersion)));
+                Is.EqualTo((Environment.GetEnvironmentVariable("SANDSPIRE_SHA"), Application.unityVersion)));
             Assert.That(trace.environment.unityRevision, Does.Contain("40e81493c67d"));
             Assert.That(trace.environment.editorPlatform, Is.EqualTo(Application.platform.ToString()));
             Assert.That(trace.environment.graphicsApi, Is.EqualTo(SystemInfo.graphicsDeviceType.ToString()));
@@ -221,16 +221,20 @@ namespace Sandspire.Tests
                 Assert.That(Directory.GetFiles(dir).Length, Is.EqualTo(1));
                 throw failure;
             }
-            // This pinned case emits regular events, completed steps and swept contacts.
-            var thrown = Assert.Throws<IOException>(() => capture(path, Fail, replay => forwarded = replay()));
+            var cleanup = new IOException("Induced failure after replay subscriptions were detached");
+            var thrown = Assert.Throws<IOException>(() => capture(path, Fail, replay =>
+            {
+                forwarded = replay();
+                throw cleanup;
+            }));
             Assert.That(thrown, Is.SameAs(failure));
+            Assert.That(thrown.Data["ReplayCleanupFailure"], Is.SameAs(cleanup));
             Assert.That(forwarded, Is.Zero);
             Assert.That((room.IsValid(), roots.All(root => root == null)), Is.EqualTo((false, true)));
             Assert.That(SceneSnapshot(), Is.EqualTo(setup));
             Assert.That(GlobalState(), Is.EqualTo(state));
             Assert.That(Directory.GetFileSystemEntries(dir), Is.Empty);
         });
-
         [Test]
         public void Capture_UsesExactEditorEntryPoint()
         {
@@ -243,6 +247,18 @@ namespace Sandspire.Tests
             Assert.That(GetType().Assembly.GetReferencedAssemblies().Select(item => item.Name),
                 Does.Not.Contain("Assembly-CSharp-Editor"));
         }
+
+        [Test]
+        public void Capture_RejectsMissingOrInvalidSha() => WithDirectory(dir =>
+        {
+            foreach (string value in new[] { null, new string('g', 40), "1234" })
+            {
+                Environment.SetEnvironmentVariable("SANDSPIRE_SHA", value);
+                var failure = Assert.Throws<ArgumentException>(() => Capture(Path.Combine(dir, "invalid.json")));
+                Assert.That(failure.Message, Does.Contain("40-character hexadecimal SHA").And.Contain("SANDSPIRE_SHA"));
+                Assert.That(Directory.GetFileSystemEntries(dir), Is.Empty);
+            }
+        });
         private static object Field(object instance, string name) =>
             instance.GetType().GetField(name).GetValue(instance);
         private static object GlobalState() => (
@@ -262,7 +278,7 @@ namespace Sandspire.Tests
             string previous = Environment.GetEnvironmentVariable("SANDSPIRE_SHA");
             try
             {
-                Environment.SetEnvironmentVariable("SANDSPIRE_SHA", TestCommit);
+                Environment.SetEnvironmentVariable("SANDSPIRE_SHA", previous ?? TestCommit);
                 return action(dir);
             }
             finally

@@ -40,7 +40,7 @@ namespace Sandspire.Editor
             void Setup(BuiltInHeroOracle hero, string id, int frames, int targets);
             void Observe(Observation observation, int targetIndex);
             void FrameExited(int frame, float admissionScale);
-            void Detached(Action replay);
+            void Detached(Action replay, Exception replayFailure);
         }
         public static void Preflight() => LoadValidated();
         internal static string ReadRecipe() =>
@@ -225,15 +225,17 @@ namespace Sandspire.Editor
             hero.Observed += Event;
             hero.StepCompleted += Step;
             hero.ContactResolved += Contact;
+            Exception replayFailure = null;
             try {
                 callbacks.Sink?.Setup(hero, scenario.id, scenario.frames.Length, recipe.targets.Length);
                 ReplayFrames(callbacks.Sink);
             }
+            catch (Exception failure) { replayFailure = failure; throw; }
             finally {
                 hero.ContactResolved -= Contact;
                 hero.StepCompleted -= Step;
                 hero.Observed -= Event;
-                if (frame < 0) callbacks.Sink?.Detached(() => ReplayFrames(null));
+                if (frame < 0) callbacks.Sink?.Detached(() => ReplayFrames(null), replayFailure);
             }
         }
         private static void DriveFrame(BuiltInHeroOracle hero, FrameInput input, Vector2Int screen,

@@ -47,8 +47,8 @@ namespace Sandspire.Editor
         {
             string root = Path.GetDirectoryName(Application.dataPath);
             string destination = ValidatePath(root, tracePath);
-            if (!Core.BuildSha.IsValid(testedCommit))
-                throw new ArgumentException("Supply the tested 40-character lowercase SHA in -traceCommit " +
+            if (testedCommit == null || testedCommit.Length != 40 || !testedCommit.All(Uri.IsHexDigit))
+                throw new ArgumentException("Supply the tested 40-character hexadecimal SHA in -traceCommit " +
                     "or SANDSPIRE_SHA.");
             string staging = Path.Combine(Path.GetDirectoryName(destination), Path.GetRandomFileName());
             using var stream = new FileStream(staging, FileMode.CreateNew, FileAccess.Write, FileShare.None);
@@ -196,14 +196,20 @@ namespace Sandspire.Editor
                 _frame.observations.Add(sample);
             }
 
-            public void Detached(Action replay)
+            public void Detached(Action replay, Exception replayFailure)
             {
-                _afterDetach?.Invoke(() =>
+                try
                 {
-                    int before = _frame.observations.Count;
-                    replay();
-                    return _frame.observations.Count - before;
-                });
+                    _afterDetach?.Invoke(() =>
+                    {
+                        replay();
+                        return _frame.observations.Count;
+                    });
+                }
+                catch (Exception cleanupFailure) when (replayFailure != null)
+                {
+                    replayFailure.Data["ReplayCleanupFailure"] = cleanupFailure;
+                }
             }
 
             public void FrameExited(int index, float admissionScale)
