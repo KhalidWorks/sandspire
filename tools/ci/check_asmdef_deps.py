@@ -52,11 +52,44 @@ def read_policy(path):
     return set(pairs)
 
 
+EXTERNAL_POLICY = "Assets/_Sandspire/Editor/Generators/FoundationLayout.cs"
+EXTERNAL_HEADER = (r"public\s+static\s+readonly\s*\(string\s+Consumer,\s*string\s+Field,\s*"
+                   r"string\s+Target\)\[\]\s+ExternalReferences\s*=\s*\{")
+EXTERNAL_ENTRY = r'\(\s*"([^"\n]+)"\s*,\s*"([^"\n]+)"\s*,\s*"([^"\n]+)"\s*\)\s*,'
+
+
+def read_external_policy(path):
+    try:
+        content = path.read_text(encoding="utf-8")
+    except FileNotFoundError as exc:
+        raise ValueError(f"missing policy: {exc}") from exc
+    except (OSError, UnicodeError) as exc:
+        raise ValueError(f"unreadable policy: {exc}") from exc
+    headers = list(re.finditer(EXTERNAL_HEADER, content))
+    if len(headers) != 1:
+        raise ValueError("malformed or ambiguous policy declaration")
+    tail = content[headers[0].end():]
+    body = re.match(r"(.*?)\}\s*;", tail, re.S)
+    if not body or re.sub(EXTERNAL_ENTRY, "", body.group(1)).strip():
+        raise ValueError("malformed policy entries")
+    entries = [m.groups() for m in re.finditer(EXTERNAL_ENTRY, body.group(1))]
+    if len(entries) != len(set(entries)) or any(field not in ("references", "precompiledReferences")
+                                               for _, field, _ in entries):
+        raise ValueError("ambiguous or malformed policy entries")
+    return set(entries)
+
+
 try:
     policy = read_policy(root / POLICY)
 except ValueError as exc:
     errors.append(f"{root / POLICY}: {exc}")
     policy = set()
+try:
+    external_policy = read_external_policy(root / EXTERNAL_POLICY)
+except ValueError as exc:
+    errors.append(f"{root / EXTERNAL_POLICY}: {exc}")
+    external_policy = set()
+external_targets = {target for _, _, target in external_policy}
 definitions, guids = {}, {}
 for f in sorted(p for directory in ("Assets", "Packages") for p in (root / directory).rglob("*.asmdef")):
     try:
@@ -78,17 +111,26 @@ for guid, names in sorted(guids.items()):
 for name, entries in sorted(definitions.items()):
     for f, d in entries:
         refs = set()
-        for ref in d.get("references", []):
-            if ref.upper().startswith("GUID:"):
-                targets = guids.get(ref[5:].lower(), [])
-                if len(targets) != 1:
-                    errors.append(f"{f}: unresolved or ambiguous reference {ref}")
-                    continue
-                ref = targets[0]
-            if ref.startswith("Sandspire."):
-                refs.add(ref)
-                if len(definitions.get(ref, [])) != 1:
-                    errors.append(f"{f}: missing or ambiguous internal reference {ref}")
+        for field in ("references", "precompiledReferences"):
+            for original in d.get(field, []):
+                ref = original
+                if ref.upper().startswith("GUID:"):
+                    targets = guids.get(ref[5:].lower(), [])
+                    if len(targets) != 1:
+                        errors.append(f"{f}: {field} {original}: unresolved or ambiguous reference")
+                        continue
+                    ref = targets[0]
+                if ref.startswith("Sandspire."):
+                    if len(definitions.get(ref, [])) != 1:
+                        errors.append(f"{f}: {field} {original}: missing or ambiguous internal reference")
+                        continue
+                    refs.add(ref)
+                elif len(definitions.get(ref, [])) > 1:
+                    errors.append(f"{f}: {field} {original}: ambiguous reference")
+                elif ref not in external_targets and len(definitions.get(ref, [])) != 1:
+                    errors.append(f"{f}: {field} {original}: missing or unknown external reference")
+                elif (name, field, ref) not in external_policy:
+                    errors.append(f"{f}: {field} {original}: unauthorized external reference")
         graph.setdefault(name, set()).update(refs)
         if "_Sandspire" in f.parts and name.startswith("Sandspire.") and name not in ALLOWED and name not in {
             "Sandspire.Composition", "Sandspire.Editor", "Sandspire.Tests.Core",
@@ -99,6 +141,10 @@ for name, entries in sorted(definitions.items()):
             for ref in sorted(refs):
                 if (name, ref) not in policy:
                     errors.append(f"{f}: forbidden test refs: {name} -> {ref}: missing policy membership")
+        if not name.startswith("Sandspire.Tests."):
+            for ref in sorted(refs):
+                if ref.startswith("Sandspire.Tests."):
+                    errors.append(f"{f}: {name} -> {ref}: production-to-test reference")
         if name in ALLOWED and not refs <= ALLOWED[name]:
             errors.append(f"{f}: forbidden refs: {sorted(refs - ALLOWED[name])}")
         internal = refs - {"Sandspire.Foundation", "Sandspire.Contracts"}
