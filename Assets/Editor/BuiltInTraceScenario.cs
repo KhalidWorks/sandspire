@@ -15,7 +15,7 @@ namespace Sandspire.Editor
     public static class BuiltInTraceScenario
     {
         private const string RecipePath = "Assets/Tests/EditMode/BuiltInTraceInputs.json";
-        private const string RecipeHash = "b08d67dd66c8d1d5c5a266f49723b1f2419df4301208fc4913e69c06c55628a9";
+        internal const string RecipeHash = "b08d67dd66c8d1d5c5a266f49723b1f2419df4301208fc4913e69c06c55628a9";
         public readonly struct Observation
         {
             public readonly int FrameIndex;
@@ -31,31 +31,45 @@ namespace Sandspire.Editor
                 (Event, TargetId, Direction) = (value.Kind, value.Target, value.Direction);
             }
             internal Observation(int frame, BuiltInOracleObservations.Step step)
-            {
-                this = default;
-                (FrameIndex, Step) = (frame, step);
-            }
+            { this = default; (FrameIndex, Step) = (frame, step); }
             internal Observation(int frame, string colliderId, BuiltInOracleObservations.ContactResponse contact)
-            {
-                this = default;
-                (FrameIndex, ColliderId, Contact) = (frame, colliderId, contact);
-            }
+            { this = default; (FrameIndex, ColliderId, Contact) = (frame, colliderId, contact); }
         }
+        internal interface IReplaySink
+        {
+            void Setup(BuiltInHeroOracle hero, string id, int frames, int targets);
+            void Observe(Observation observation, int targetIndex);
+            void FrameExited(int frame, float admissionScale);
+        }
+
         public static void Preflight() => LoadValidated();
+        internal static string ReadRecipe() =>
+            ReadPinned(Path.GetDirectoryName(Application.dataPath), RecipePath, RecipeHash, true);
+
         public static void Replay(string scenarioId, Action<Observation> observe)
         {
             var recipe = LoadValidated();
             var scenario = Array.Find(recipe.cases, item => item.id == scenarioId);
             Require(scenario != null, $"cases/{scenarioId}", "Unknown scenario.");
+            ReplayCase(recipe, scenario, (observation, _) => observe?.Invoke(observation), null);
+        }
+
+        internal static void ReplayAll(IReplaySink sink)
+        {
+            var recipe = LoadValidated();
+            foreach (var scenario in recipe.cases)
+                ReplayCase(recipe, scenario, sink.Observe, sink);
+        }
+
+        private static void ReplayCase(Recipe recipe, Scenario scenario, Action<Observation, int> observe,
+            IReplaySink sink)
+        {
             var active = SceneManager.GetActiveScene();
-            try
-            {
-                BuiltInHeroOracle.RunAscent(false, hero => Drive(hero, recipe, scenario, observe));
-            }
+            try { BuiltInHeroOracle.RunAscent(false, hero => Drive(hero, recipe, scenario, (observe, sink))); }
             finally
             {
-                if (SceneManager.GetActiveScene() != active)
-                    Require(SceneManager.SetActiveScene(active), "scene setup", "Could not restore active scene.");
+                Require(SceneManager.GetActiveScene() == active || SceneManager.SetActiveScene(active),
+                    "scene setup", "Could not restore active scene.");
             }
         }
         private static Recipe LoadValidated()
@@ -64,20 +78,14 @@ namespace Sandspire.Editor
             Require(GraphicsSettings.currentRenderPipeline == null, "render pipeline", "Built-in is required.");
             string root = Path.GetDirectoryName(Application.dataPath);
             // This immutable fixture's digest seals the full schema, including evidence-only input fields.
-            var recipe = JsonUtility.FromJson<Recipe>(ReadPinned(root, RecipePath, RecipeHash, true));
+            var recipe = JsonUtility.FromJson<Recipe>(ReadRecipe());
             foreach (var pin in recipe.provenance.workspacePins)
                 ReadPinned(root, pin.path, pin.sha256, pin.path.EndsWith(".md", StringComparison.Ordinal));
             BuiltInOracleInputs.Validate(root, relocated: false);
             ValidateSettings(recipe.physics);
             var preview = EditorSceneManager.OpenPreviewScene(recipe.scenePath);
-            try
-            {
-                VerifySource(preview, recipe);
-            }
-            finally
-            {
-                EditorSceneManager.ClosePreviewScene(preview);
-            }
+            try { VerifySource(preview, recipe); }
+            finally { EditorSceneManager.ClosePreviewScene(preview); }
             return recipe;
         }
         private static string ReadPinned(string root, string path, string digest, bool canonicalText)
@@ -191,7 +199,8 @@ namespace Sandspire.Editor
             }
             return ids;
         }
-        private static void Drive(BuiltInHeroOracle hero, Recipe recipe, Scenario scenario, Action<Observation> sink)
+        private static void Drive(BuiltInHeroOracle hero, Recipe recipe, Scenario scenario,
+            (Action<Observation, int> Observe, IReplaySink Sink) callbacks)
         {
             var ids = MapColliders(hero.ReplayScene, recipe);
             for (int i = 0; i < recipe.targets.Length; i++)
@@ -201,23 +210,24 @@ namespace Sandspire.Editor
             void Event(BuiltInHeroOracle.Event kind, int target, Vector2 direction)
             {
                 string id = target < 0 ? null : recipe.targets[target].id;
-                sink?.Invoke(new Observation(frame, (kind, id, direction)));
+                callbacks.Observe(new Observation(frame, (kind, id, direction)), target);
             }
-            void Step(BuiltInOracleObservations.Step step) => sink?.Invoke(new Observation(frame, step));
+            void Step(BuiltInOracleObservations.Step step) => callbacks.Observe(new Observation(frame, step), -1);
             void Contact(BuiltInOracleObservations.ContactResponse contact)
             {
                 int index = Array.IndexOf(ids, contact.ColliderId);
                 Require(index >= 0, scenario.id, "Contact from an unknown isolated collider");
-                sink?.Invoke(new Observation(frame, recipe.boxes[index].id, contact));
+                callbacks.Observe(new Observation(frame, recipe.boxes[index].id, contact), -1);
             }
             hero.Observed += Event;
             hero.StepCompleted += Step;
             hero.ContactResolved += Contact;
             try
             {
+                callbacks.Sink?.Setup(hero, scenario.id, scenario.frames.Length, recipe.targets.Length);
                 var screen = new Vector2Int(recipe.screen.x, recipe.screen.y);
                 for (; frame < scenario.frames.Length; frame++)
-                    DriveFrame(hero, scenario.frames[frame], screen, $"{scenario.id}/frames/{frame}");
+                    DriveFrame(hero, scenario.frames[frame], screen, (scenario.id, frame, callbacks.Sink));
             }
             finally
             {
@@ -226,8 +236,10 @@ namespace Sandspire.Editor
                 hero.Observed -= Event;
             }
         }
-        private static void DriveFrame(BuiltInHeroOracle hero, FrameInput input, Vector2Int screen, string path)
+        private static void DriveFrame(BuiltInHeroOracle hero, FrameInput input, Vector2Int screen,
+            (string Id, int Index, IReplaySink Sink) frame)
         {
+            string path = $"{frame.Id}/frames/{frame.Index}";
             if (input.reset) hero.ResetHero();
             for (int i = 0; i < input.targetPoses.Length; i++)
                 hero.SetTargetPosition(i, input.targetPoses[i]);
@@ -251,6 +263,7 @@ namespace Sandspire.Editor
             hit.VerifyConsumed();
             runner.VerifyConsumed();
             realtime.VerifyConsumed();
+            frame.Sink?.FrameExited(frame.Index, input.admissionScale);
         }
         private static void Require(bool condition, string path, string detail)
         {
@@ -269,10 +282,8 @@ namespace Sandspire.Editor
             }
             internal void VerifyConsumed() => Require(_next == _values.Length, _path, $"Unused sample at {_next}.");
         }
-        // These fields are populated by Unity's serializer from the digest-validated fixture.
         #pragma warning disable CS0649 // PR-008ABB: JsonUtility assigns the input DTO fields.
-        [Serializable]
-        private sealed class Recipe
+        [Serializable] private sealed class Recipe
         {
             public string scenePath;
             public string[] rootOrder;
@@ -291,10 +302,8 @@ namespace Sandspire.Editor
         [Serializable] private struct Pin { public string path, sha256; }
         [Serializable] private struct HeroInput
         {
-            public Vector3 start, spawn;
-            public string settingsPath;
-            public float heroHeight;
-            public DashTuning tuning;
+            public Vector3 start, spawn; public string settingsPath;
+            public float heroHeight; public DashTuning tuning;
         }
         [Serializable] private struct BoxInput { public string id, name; public Vector3 position, scale; }
         [Serializable] private struct TransformInput { public Quaternion rotation; public Vector3 scale; }
@@ -303,25 +312,19 @@ namespace Sandspire.Editor
         [Serializable] private sealed class Scenario { public string id; public FrameInput[] frames; }
         [Serializable] private struct TargetInput
         {
-            public string id;
-            public Vector3 position;
-            public float radius;
-            public int layer;
+            public string id; public Vector3 position;
+            public float radius; public int layer;
             public bool alive, enabled;
         }
         [Serializable] private struct BoxDefaults
         {
-            public Quaternion rotation;
-            public Vector3 center, size;
-            public int layer;
-            public bool enabled, trigger, active;
+            public Quaternion rotation; public Vector3 center, size;
+            public int layer; public bool enabled, trigger, active;
         }
         [Serializable] private struct PhysicsInput
         {
-            public string simulationMode;
-            public string[] layerNames;
-            public bool queriesHitBackfaces, queriesHitTriggers;
-            public float defaultContactOffset;
+            public string simulationMode; public string[] layerNames;
+            public bool queriesHitBackfaces, queriesHitTriggers; public float defaultContactOffset;
         }
         [Serializable] private struct FrameInput
         {

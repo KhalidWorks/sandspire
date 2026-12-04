@@ -14,18 +14,18 @@ namespace Sandspire.Tests
     public sealed class BuiltInTraceTests
     {
         private const string EditorAssembly = ", Assembly-CSharp-Editor";
+        private const string TestCommit = "0123456789abcdef0123456789abcdef01234567";
         private const string Events = "Observed StepCompleted ContactResolved";
         private static Type EditorType(string name) => Type.GetType("Sandspire.Editor." + name + EditorAssembly, true);
         private static Type CaptureType => EditorType("BuiltInTraceCapture");
-        private static Type ScenarioType => EditorType("BuiltInTraceScenario");
-        private static Action<string> Capture => Entry(typeof(string)).CreateDelegate(typeof(Action<string>))
-            as Action<string>;
+        private static Action<string> Capture =>
+            (Action<string>)Entry(typeof(string)).CreateDelegate(typeof(Action<string>));
         private static MethodInfo Entry(params Type[] args) =>
             CaptureType.GetMethod("Capture", BindingFlags.Public | BindingFlags.Static, null, args, null);
 
         [Test]
         public void Baseline_MatchesPinnedBuiltIn() =>
-            ((Action)ScenarioType.GetMethod("Preflight").CreateDelegate(typeof(Action)))();
+            ((Action)EditorType("BuiltInTraceScenario").GetMethod("Preflight").CreateDelegate(typeof(Action)))();
 
         [Test]
         public void Capture_WritesCompleteTrace()
@@ -40,7 +40,7 @@ namespace Sandspire.Tests
                 Assert.That(trace.schemaVersion, Is.EqualTo(1));
                 Assert.That(trace.environment.sourceCommit, Is.EqualTo(pinned.provenance.sourceCommit));
                 Assert.That(trace.environment.observedTestedCommit, Is.EqualTo(pinned.provenance.observedTestedCommit));
-                Assert.That(trace.environment.testedCommit, Does.Match("^[0-9a-f]{40}$"));
+                Assert.That(trace.environment.testedCommit, Is.EqualTo(TestCommit));
                 Assert.That(trace.environment.unityVersion, Is.EqualTo(Application.unityVersion));
                 Assert.That(trace.environment.unityRevision, Does.Contain("40e81493c67d"));
                 Assert.That(trace.environment.editorPlatform, Is.EqualTo(Application.platform.ToString()));
@@ -105,7 +105,7 @@ namespace Sandspire.Tests
         private static List<string> OracleOrder(string id)
         {
             var result = new List<string>();
-            var replay = ScenarioType.GetMethod("Replay");
+            var replay = EditorType("BuiltInTraceScenario").GetMethod("Replay");
             var parameter = Expression.Parameter(replay.GetParameters()[1].ParameterType.GenericTypeArguments[0]);
             Action<object> append = item => result.Add(OracleKey(item));
             var call = Expression.Invoke(Expression.Constant(append), Expression.Convert(parameter, typeof(object)));
@@ -233,7 +233,7 @@ namespace Sandspire.Tests
                 throw failure;
             }
             var thrown = Assert.Throws<TargetInvocationException>(() =>
-                capture.Invoke(null, new object[] { path, (Action<object>)Fail }));
+                capture.Invoke(null, new object[] { path, (Action<object>)Fail, TestCommit }));
             Assert.That(thrown.InnerException, Is.SameAs(failure));
             Assert.That((room.IsValid(), roots.All(root => root == null)), Is.EqualTo((false, true)));
             foreach (string name in Events.Split(' ')) Assert.That(Subscription(oracle, name), Is.Null);
@@ -247,11 +247,8 @@ namespace Sandspire.Tests
         {
             Assert.That(CaptureType.Assembly.GetName().Name, Is.EqualTo("Assembly-CSharp-Editor"));
             Assert.That(CaptureType.FullName, Is.EqualTo("Sandspire.Editor.BuiltInTraceCapture"));
-            foreach (var method in new[] { Entry(), Entry(typeof(string)) })
-            {
-                Assert.That(method, Is.Not.Null);
-                Assert.That(method.ReturnType, Is.EqualTo(typeof(void)));
-            }
+            Assert.That(new[] { Entry(), Entry(typeof(string)) }.Select(method => method?.ReturnType),
+                Is.All.EqualTo(typeof(void)));
             Assert.Throws<ArgumentException>(() => Capture(""));
             Assert.Throws<ArgumentException>(() => Capture(Path.Combine(Application.dataPath, "..", "trace.json")));
             Assert.That(GetType().Assembly.GetReferencedAssemblies().Select(item => item.Name),
@@ -283,8 +280,17 @@ namespace Sandspire.Tests
         {
             string dir = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
             Directory.CreateDirectory(dir);
-            try { action(dir); }
-            finally { Directory.Delete(dir, true); }
+            string previous = Environment.GetEnvironmentVariable("SANDSPIRE_SHA");
+            try
+            {
+                Environment.SetEnvironmentVariable("SANDSPIRE_SHA", TestCommit);
+                action(dir);
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable("SANDSPIRE_SHA", previous);
+                Directory.Delete(dir, true);
+            }
         }
 
         private static string ReadCapture(string dir)
@@ -300,18 +306,15 @@ namespace Sandspire.Tests
             string.Join("\n", EditorSceneManager.GetSceneManagerSetup()
                 .Select(scene => $"{scene.path}|{scene.isLoaded}|{scene.isActive}")));
 
-        // JsonUtility assigns the fixture and capture fields.
         #pragma warning disable CS0649 // PR-008ABC: Deserialize the acceptance test DTOs.
-        [Serializable]
-        private sealed class Trace
+        [Serializable] private sealed class Trace
         {
             public int schemaVersion;
             public Metadata environment, provenance;
             public Scenario[] cases;
         }
 
-        [Serializable]
-        private sealed class Metadata
+        [Serializable] private sealed class Metadata
         {
             public string sourceCommit, observedTestedCommit, testedCommit, unityVersion, unityRevision;
             public string editorPlatform, scriptingBackend, graphicsApi, pipeline;
@@ -319,8 +322,7 @@ namespace Sandspire.Tests
 
         [Serializable] private sealed class Scenario { public string id; public Frame[] frames; }
 
-        [Serializable]
-        private sealed class Frame
+        [Serializable] private sealed class Frame
         {
             public int index;
             public float entryScale, admissionScale, exitScale;
@@ -329,8 +331,7 @@ namespace Sandspire.Tests
             public Sample exit;
         }
 
-        [Serializable]
-        private sealed class Sample
+        [Serializable] private sealed class Sample
         {
             public string kind, identity;
             public int step, segment, charges, maxCharges, dashCount;

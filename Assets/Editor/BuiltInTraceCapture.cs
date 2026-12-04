@@ -1,30 +1,29 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
-using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
 using UnityEditor;
 using UnityEditorInternal;
-using UnityEngine.SceneManagement;
 using UnityEngine;
 namespace Sandspire.Editor
 {
     public static class BuiltInTraceCapture
     {
-        private const string RecipePath = "Assets/Tests/EditMode/BuiltInTraceInputs.json";
-        private const BindingFlags PrivateStatic = BindingFlags.NonPublic | BindingFlags.Static;
         public static void Capture()
         {
             try
             {
                 var args = Environment.GetCommandLineArgs();
-                int index = Array.IndexOf(args, "-tracePath");
-                if (index < 0 || index + 1 == args.Length || args[index + 1].StartsWith("-", StringComparison.Ordinal))
+                string path = Argument(args, "-tracePath");
+                if (path == null)
                     throw new ArgumentException("Supply -tracePath with an output file outside the checkout.");
-                Capture(args[index + 1]);
+                string sha = Argument(args, "-traceCommit") ?? Environment.GetEnvironmentVariable("SANDSPIRE_SHA");
+                if (!Core.BuildSha.IsValid(sha))
+                    throw new ArgumentException("Supply the tested 40-character lowercase SHA in -traceCommit " +
+                        "or SANDSPIRE_SHA.");
+                CaptureTo(path, null, sha);
             }
             catch (Exception failure)
             {
@@ -33,20 +32,29 @@ namespace Sandspire.Editor
             }
         }
 
-        public static void Capture(string tracePath) => CaptureTo(tracePath, null);
+        private static string Argument(string[] args, string name)
+        {
+            int index = Array.IndexOf(args, name);
+            if (index < 0) return null;
+            if (index + 1 == args.Length || args[index + 1].StartsWith("-", StringComparison.Ordinal))
+                throw new ArgumentException($"Supply a value for {name}.");
+            return args[index + 1];
+        }
 
-        internal static void CaptureTo(string tracePath, Action<object> afterReplaySetup)
+        public static void Capture(string tracePath) =>
+            CaptureTo(tracePath, null, Environment.GetEnvironmentVariable("SANDSPIRE_SHA"));
+
+        internal static void CaptureTo(string tracePath, Action<object> afterReplaySetup, string testedCommit)
         {
             string root = Path.GetDirectoryName(Application.dataPath);
             string destination = ValidatePath(root, tracePath);
-            BuiltInTraceScenario.Preflight();
             string staging = Path.Combine(Path.GetDirectoryName(destination), Path.GetRandomFileName());
             using (var stream = new FileStream(staging, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             {
                 try
                 {
                     using (var writer = new StreamWriter(stream, new UTF8Encoding(false)))
-                        WriteTrace(writer, root, afterReplaySetup);
+                        WriteTrace(writer, testedCommit, afterReplaySetup);
                     if (ValidatePath(root, tracePath) != destination)
                         throw new IOException("Trace output directory changed during capture.");
                     File.Move(staging, destination);
@@ -98,77 +106,20 @@ namespace Sandspire.Editor
                 throw new ArgumentException("Trace output must be outside the checkout.", nameof(path));
         }
 
-        private static void WriteTrace(TextWriter writer, string root, Action<object> setup)
+        private static void WriteTrace(TextWriter writer, string testedCommit, Action<object> setup)
         {
-            var scenario = typeof(BuiltInTraceScenario);
-            // The scenario exposes only in-frame observations publicly. Reuse its pinned driver
-            // directly to sample the oracle on both sides of each frame.
-            var drive = scenario.GetMethod("DriveFrame", PrivateStatic);
-            var map = scenario.GetMethod("MapColliders", PrivateStatic);
-            string hash = (string)scenario.GetField("RecipeHash", PrivateStatic).GetRawConstantValue();
-            string recipeText = (string)scenario.GetMethod("ReadPinned", PrivateStatic)
-                .Invoke(null, new object[] { root, RecipePath, hash, true });
-            var recipe = JsonUtility.FromJson(recipeText, scenario.GetNestedType("Recipe", BindingFlags.NonPublic));
+            var capture = new ReplayCapture(setup);
+            BuiltInTraceScenario.ReplayAll(capture);
+            string recipeText = BuiltInTraceScenario.ReadRecipe();
             var provenance = JsonUtility.FromJson<RecipeProvenance>(recipeText).provenance;
             writer.Write("{\"schemaVersion\":1,\"environment\":");
-            writer.Write(JsonUtility.ToJson(new CaptureEnvironment(root, provenance)));
+            writer.Write(JsonUtility.ToJson(new CaptureEnvironment(testedCommit, provenance)));
             // Keep the ordered inputs verbatim, excluding the historical controller's host evidence.
             writer.Write(",\"recipe\":{\n");
             writer.Write(recipeText.Substring(recipeText.IndexOf("  \"units\":", StringComparison.Ordinal)).TrimEnd());
             writer.Write(",\"cases\":[");
-            var cases = (Array)Read(recipe, "cases");
-            for (int index = 0; index < cases.Length; index++)
-            {
-                if (index != 0) writer.Write(',');
-                var replay = new ReplayCase(recipe, cases.GetValue(index));
-                Replay(replay, recipe, (drive, map), setup);
-                writer.Write(JsonUtility.ToJson(replay));
-            }
+            writer.Write(string.Join(",", capture.Cases.Select(item => JsonUtility.ToJson(item))));
             writer.Write("]}\n");
-        }
-
-        private static void Replay(ReplayCase replay, object recipe, (MethodInfo Drive, MethodInfo Map) driver,
-            Action<object> setup)
-        {
-            var active = SceneManager.GetActiveScene();
-            try
-            {
-                BuiltInHeroOracle.RunAscent(false, hero =>
-                {
-                    var ids = (EntityId[])driver.Map.Invoke(null, new[] { (object)hero.ReplayScene, recipe });
-                    replay.Run(hero, ids, driver.Drive, setup);
-                });
-            }
-            finally
-            {
-                if (SceneManager.GetActiveScene() != active && !SceneManager.SetActiveScene(active))
-                    throw new InvalidOperationException("Could not restore the active scene after replay.");
-            }
-        }
-
-        private static object Read(object value, string field) => value.GetType().GetField(field).GetValue(value);
-        private static string TestedCommit(string root)
-        {
-            string metadata = Path.Combine(root, ".git");
-            if (!File.Exists(metadata) && !Directory.Exists(metadata))
-            {
-                string supplied = Environment.GetEnvironmentVariable("SANDSPIRE_SHA");
-                if (Core.BuildSha.IsValid(supplied)) return supplied;
-                throw new IOException("A Git-free project requires SANDSPIRE_SHA from the verified checkout.");
-            }
-            using var git = Process.Start(new ProcessStartInfo("git", "rev-parse --verify HEAD")
-            {
-                WorkingDirectory = root, UseShellExecute = false, RedirectStandardOutput = true, CreateNoWindow = true
-            });
-            if (!git.WaitForExit(10000))
-            {
-                git.Kill();
-                throw new IOException("Timed out resolving the tested Git commit.");
-            }
-            string sha = git.StandardOutput.ReadToEnd().Trim();
-            if (git.ExitCode != 0 || !Core.BuildSha.IsValid(sha))
-                throw new IOException("Could not resolve the tested Git commit.");
-            return sha;
         }
 
         [Serializable]
@@ -189,11 +140,11 @@ namespace Sandspire.Editor
             public string editorPlatform, architecture, scriptingBackend, graphicsApi, pipeline;
             public bool batchMode, headless;
 
-            internal CaptureEnvironment(string root, RecipeProvenance.Commits provenance)
+            internal CaptureEnvironment(string commit, RecipeProvenance.Commits provenance)
             {
                 sourceCommit = provenance.sourceCommit;
                 observedTestedCommit = provenance.observedTestedCommit;
-                testedCommit = TestedCommit(root);
+                testedCommit = Core.BuildSha.IsValid(commit) ? commit : "";
                 unityVersion = Application.unityVersion;
                 unityRevision = InternalEditorUtility.GetFullUnityVersion();
                 editorPlatform = Application.platform.ToString();
@@ -211,66 +162,55 @@ namespace Sandspire.Editor
         {
             public string id;
             public FrameTrace[] frames;
-            private readonly Array _inputs;
-            private readonly string[] _targets, _boxes;
-            private readonly Vector2Int _screen;
-            private readonly float _initialScale;
+        }
 
-            internal ReplayCase(object recipe, object scenario)
+        private sealed class ReplayCapture : BuiltInTraceScenario.IReplaySink
+        {
+            private readonly Action<object> _afterSetup;
+            private BuiltInHeroOracle _hero;
+            private FrameTrace _frame;
+            private int _targetCount;
+            internal List<ReplayCase> Cases { get; } = new();
+
+            internal ReplayCapture(Action<object> afterSetup) => _afterSetup = afterSetup;
+
+            public void Setup(BuiltInHeroOracle hero, string id, int frames, int targets)
             {
-                id = (string)Read(scenario, "id");
-                _inputs = (Array)Read(scenario, "frames");
-                frames = new FrameTrace[_inputs.Length];
-                _targets = Ids(recipe, "targets");
-                _boxes = Ids(recipe, "boxes");
-                var screen = Read(recipe, "screen");
-                _screen = new Vector2Int((int)Read(screen, "x"), (int)Read(screen, "y"));
-                _initialScale = (float)Read(Read(recipe, "initial"), "scale");
+                _hero = hero;
+                _targetCount = targets;
+                _frame = new FrameTrace { entryScale = hero.HitStop.TimeScale };
+                Cases.Add(new ReplayCase { id = id, frames = new FrameTrace[frames] });
+                _afterSetup?.Invoke(hero);
             }
 
-            private static string[] Ids(object recipe, string field) =>
-                ((Array)Read(recipe, field)).Cast<object>().Select(item => (string)Read(item, "id")).ToArray();
-
-            internal void Run(BuiltInHeroOracle hero, EntityId[] ids, MethodInfo drive, Action<object> setup)
+            public void Observe(BuiltInTraceScenario.Observation observation, int targetIndex)
             {
-                FrameTrace frame = null;
-                hero.HitStop.TimeScale = _initialScale;
-                void Event(BuiltInHeroOracle.Event kind, int target, Vector2 direction)
+                if (observation.Contact is { } hit)
                 {
-                    var sample = Snapshot(kind.ToString(), hero);
-                    sample.identity = target < 0 ? null : _targets[target];
-                    sample.vector = direction;
-                    sample.targetAlive = target >= 0 && hero.TargetAlive(target);
-                    frame.observations.Add(sample);
+                    _frame.AddContact(hit, observation.ColliderId, _hero);
+                    return;
                 }
-                void Step(BuiltInOracleObservations.Step step)
-                {
-                    var sample = Snapshot("Step", hero);
+
+                var sample = Snapshot(observation.Step.HasValue ? "Step" : observation.Event.Value.ToString(), _hero);
+                if (observation.Step is { } step)
                     (sample.step, sample.point) = (step.Order, step.PreviousPosition);
-                    frame.observations.Add(sample);
-                }
-                void Contact(BuiltInOracleObservations.ContactResponse contact) =>
-                    frame.AddContact(contact, _boxes[Array.IndexOf(ids, contact.ColliderId)], hero);
-                hero.Observed += Event;
-                hero.StepCompleted += Step;
-                hero.ContactResolved += Contact;
-                try
+                else
                 {
-                    setup?.Invoke(hero);
-                    for (int i = 0; i < frames.Length; i++)
-                    {
-                        var input = _inputs.GetValue(i);
-                        frame = frames[i] = new FrameTrace(i, input, hero);
-                        drive.Invoke(null, new[] { hero, input, _screen, $"{id}/frames/{i}" });
-                        frame.Complete(hero, _targets.Length);
-                    }
+                    sample.identity = observation.TargetId;
+                    sample.vector = observation.Direction;
+                    sample.targetAlive = targetIndex >= 0 && _hero.TargetAlive(targetIndex);
                 }
-                finally
-                {
-                    hero.ContactResolved -= Contact;
-                    hero.StepCompleted -= Step;
-                    hero.Observed -= Event;
-                }
+                _frame.observations.Add(sample);
+            }
+
+            public void FrameExited(int index, float admissionScale)
+            {
+                _frame.index = index;
+                _frame.admissionScale = admissionScale;
+                _frame.Complete(_hero, _targetCount);
+                var frames = Cases[Cases.Count - 1].frames;
+                frames[index] = _frame;
+                _frame = new FrameTrace { entryScale = _frame.exitScale };
             }
         }
 
@@ -282,13 +222,6 @@ namespace Sandspire.Editor
             public List<SampleDto> observations = new();
             public bool[] targetsAlive;
             public SampleDto exit;
-
-            internal FrameTrace(int index, object input, BuiltInHeroOracle hero)
-            {
-                this.index = index;
-                entryScale = hero.HitStop.TimeScale;
-                admissionScale = (float)Read(input, "admissionScale");
-            }
 
             internal void AddContact(BuiltInOracleObservations.ContactResponse hit, string id, BuiltInHeroOracle hero)
             {

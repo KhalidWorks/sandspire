@@ -1,6 +1,6 @@
 # PR-008ABC — Unity
 
-<!-- Controller spec SHA-256: d64196523a5b8fa0d0c0724aabca7a0511472f351ebd929101cf01e7745ad35a -->
+<!-- Controller spec SHA-256: 115aba7d972da2e3f297188cc0663c4c6f8e6f67c5991d9f5bb5044f32ddb2cd -->
 
 ## Scope
 
@@ -17,6 +17,7 @@ Foundation, `phase.contracts`, UNITY gate. Implementation writer Sol 6.2. Comple
 - Inherited pins come from the PR-008ABA observation proof, PR-008AAD historical rebuild proof and PR-008AAA input lock. The Built-in source commit is `9bc343cb2188ec8f12c741071185ba9054ded79b`.
 
 ## Allowed paths
+- `Assets/Editor/BuiltInTraceScenario.cs`
 
 - `Assets/Editor/BuiltInTraceCapture.cs`
 - `Assets/Editor/BuiltInTraceCapture.cs.meta`
