@@ -165,6 +165,8 @@ A → B تعني A تعتمد على B. لا مرجع غير مذكور هنا �
 
 Namespaces `Sandspire.<Feature>.<Area>`، أصناف/دوال/خصائص PascalCase، حقول خاصة `_camelCase`، واجهات `I...`، اختبارات `Scenario_ExpectedResult`، ملفات مولدة `*.g.cs`، ملف C# = اسم نوعه. ممنوع `Common.cs` و`Misc.cs` و`GlobalConstants.cs` وأسماء Helper/Utility العامة. file-scoped namespaces، `sealed` و`readonly` افتراضيًا، لا `catch {}` فارغ، لا `async void`، لا `#pragma warning disable` بلا سبب ورقم مهمة. صفر تحذيرات **جديدة** (Baseline محفوظ).
 
+> استثناء معتمد: قاعدة file-scoped namespaces معلّقة ما دام المشروع يترجم بـ C# 9؛ استخدم block-scoped namespaces. انظر `docs/ADR/ADR-csharp9-block-namespaces.md`.
+
 ---
 
 ## 9. CI والحوكمة
