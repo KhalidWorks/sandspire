@@ -198,6 +198,8 @@ namespace Sandspire.Editor
                 Require(hero.TargetAlive(i) == recipe.targets[i].alive, recipe.targets[i].id, "Initial logical life");
             hero.HitStop.TimeScale = recipe.initial.scale;
             int frame = 0;
+            var hooks = sink?.Target as BuiltInTraceCapture.IReplayHooks;
+            var screen = new Vector2Int(recipe.screen.x, recipe.screen.y);
             void Event(BuiltInHeroOracle.Event kind, int target, Vector2 direction)
             {
                 string id = target < 0 ? null : recipe.targets[target].id;
@@ -215,8 +217,10 @@ namespace Sandspire.Editor
             hero.ContactResolved += Contact;
             try
             {
-                var screen = new Vector2Int(recipe.screen.x, recipe.screen.y);
-                for (; frame < scenario.frames.Length; frame++)
+                hooks?.Setup(hero, scenario.id,
+                    () => DriveFrame(hero, scenario.frames[0], screen, $"{scenario.id}/frames/0"));
+                for (; frame < scenario.frames.Length;
+                    hooks?.FrameExited(frame, scenario.frames[frame].admissionScale), frame++)
                     DriveFrame(hero, scenario.frames[frame], screen, $"{scenario.id}/frames/{frame}");
             }
             finally
@@ -224,6 +228,7 @@ namespace Sandspire.Editor
                 hero.ContactResolved -= Contact;
                 hero.StepCompleted -= Step;
                 hero.Observed -= Event;
+                hooks?.Detached();
             }
         }
         private static void DriveFrame(BuiltInHeroOracle hero, FrameInput input, Vector2Int screen, string path)
