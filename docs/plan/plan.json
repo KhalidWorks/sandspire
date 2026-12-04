@@ -1090,7 +1090,7 @@
     "PLAN-INTEGRATED.md": "0968098fe5c261ec52627f2e6e6a838c68cc9dbbb5b9ebeb3b6f80e3271f6696",
     "plan-meta.json": "0af59a42ca088344e365a54350d1d336ff185a4c8c78c2a7d05b32cd98f6c6cc"
   },
-  "markdown_sha256": "1c0f94391114162bcbfaded69aa82eb6ea2f76ad86979757365c4c51aa1e8326",
+  "markdown_sha256": "c011346fa476e05db9da821eb67b1445a3a076d1fb5d2a6806d308eecd238871",
   "owner_gates": {
     "android-audit-tools": {
       "decision_stage": "pre_merge_owner",
@@ -2637,8 +2637,8 @@
     {
       "cap": 800,
       "category": "foundation",
-      "code_lines": 210,
-      "content": "عرّف في FoundationLayout (95) سياسة asmdef وDLL حسب المستهلك: Input System لـGameplay.Unity، Cinemachine لـPresentation، URP لهما، Localization لـUI وEditor، Newtonsoft لـContent وInfrastructure وEditor ضمن الحدود المعتمدة، Performance Testing للاختبارات المصرح لها، وUnity Test Runner وNUnit للاختبارات المصرح لها بما فيها مراجع EditMode القديمة الحالية فقط. احفظ استثناءات ADR-0005 وPR-006F. اجعل فاحص Python (115) يقرأ السياسة من المصدر المرشح، واستخدمها في FoundationChecks. حلّ الداخلي بالاسم وGUID وارفض الغائب والملتبس والخارجي المجهول أو غير المصرح للمستهلك في الحقلين. استبعد الخارجي المصرح من العد وDAG. خصّص 50 لتغييرات FoundationChecks و85 لاختبارات Python. اختبر في الفاحصين الرفض والقبول وعدّ الإنتاج وحواف الإنتاج إلى الاختبار بما فيها Editor وComposition والدورات وnoEngineReferences. أبقِ المخرجات الحالية مطابقة وأجّل تفعيل المولّد إلى الصف التالي. شغّل فحوص Python المرشحة وفحص Foundation. بعد PR-006EABB أعد استعمال جسر FoundationGateTests في بوابة UNITY لعينات السياسة الخارجية وفحص ثبات المخرجات؛ الكاتب يشغّل فحوص Python المرشحة، ولا يطلب منه تشغيل محرر Unity أو تقديم سجلاته.",
+      "code_lines": 250,
+      "content": "عرّف في FoundationLayout (95) سياسة asmdef وDLL حسب المستهلك: Input System لـGameplay.Unity، Cinemachine لـPresentation، URP لهما، Localization لـUI وEditor، Newtonsoft لـContent وInfrastructure وEditor ضمن الحدود المعتمدة، Performance Testing للاختبارات المصرح لها، وUnity Test Runner وNUnit للاختبارات المصرح لها بما فيها مراجع EditMode القديمة الحالية فقط. احفظ استثناءات ADR-0005 وPR-006F. اجعل فاحص Python (155) يقرأ السياسة من المصدر المرشح، واستخدمها في FoundationChecks. حلّ الداخلي بالاسم وGUID وارفض الغائب والملتبس والخارجي المجهول أو غير المصرح للمستهلك في الحقلين. استبعد الخارجي المصرح من العد وDAG. خصّص 215 سطرًا متغيّرًا من ميزانية الاختبارات لتنفيذ التحقق المشترك وعيناته في FoundationChecks مع سقف 350 سطرًا إجماليًا، و125 سطرًا متغيّرًا لاختبارات Python. اختبر في الفاحصين الرفض والقبول وعدّ الإنتاج وحواف الإنتاج إلى الاختبار بما فيها Editor وComposition والدورات وnoEngineReferences. أبقِ المخرجات الحالية مطابقة وأجّل تفعيل المولّد إلى الصف التالي. شغّل فحوص Python المرشحة وفحص Foundation. بعد PR-006EABB أعد استعمال جسر FoundationGateTests في بوابة UNITY لعينات السياسة الخارجية وفحص ثبات المخرجات؛ الكاتب يشغّل فحوص Python المرشحة، ولا يطلب منه تشغيل محرر Unity أو تقديم سجلاته.",
       "deps": [
         "PR-006EABB"
       ],
@@ -2666,7 +2666,7 @@
       "source_line": null,
       "spec_allowance": 20,
       "status": "pending",
-      "test_lines": 135,
+      "test_lines": 340,
       "visual": false,
       "writer": "Terra 6.2"
     },
