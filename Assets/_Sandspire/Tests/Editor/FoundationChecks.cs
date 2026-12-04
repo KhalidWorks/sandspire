@@ -14,45 +14,160 @@ namespace Sandspire.Tests.Editor
         {
             string root = FoundationGenerator.ProjectRoot;
             CheckProjectOutputs(root);
-            CheckGraph(ReadGraph(root), TestAssemblyReferenceAllowlist.Entries
-                .Select(entry => (entry.SourceAssembly, entry.TargetAssembly)).ToArray());
+            CheckGraph(LiveContext(root));
             FoundationGraphChecks.Run(CheckGraph);
             Generation_PreservesBytesAndGuids();
             Debug.Log("Sandspire foundation checks passed: 21 assemblies, DAG, deterministic bytes and GUIDs.");
         }
 
-        private static Dictionary<string, string[]> ReadGraph(string root)
+        internal sealed class Context
         {
-            string[] paths = Directory.GetFiles(root, "*.asmdef", SearchOption.AllDirectories);
-            Require(paths.Length == 21, $"Expected 21 assembly definitions, found {paths.Length}.");
-            foreach (string path in paths)
-                Require(Directory.EnumerateFiles(Path.GetDirectoryName(path), "*.cs", SearchOption.AllDirectories).Any(),
-                    "Assembly folder has no C# scripts: " + path);
-            var assemblies = paths.Select(path => JsonUtility.FromJson<AssemblyDefinition>(File.ReadAllText(path))).ToArray();
-            Require(assemblies.Single(assembly => assembly.name == "Sandspire.Tests.PlayMode").defineConstraints
-                .SequenceEqual(new[] { "UNITY_INCLUDE_TESTS" }), "PlayMode assembly must be restricted to test builds.");
-            return assemblies.ToDictionary(assembly => assembly.name, assembly => assembly.references, StringComparer.Ordinal);
+            public Dictionary<string, AssemblyDefinition> Graph = new Dictionary<string, AssemblyDefinition>();
+            public Dictionary<string, List<string>> Guids = new Dictionary<string, List<string>>();
+            public (string, string)[] Membership = Array.Empty<(string, string)>();
+            public (string, string)[] Baseline = Array.Empty<(string, string)>();
+            public Dictionary<string, int> Quotas = new Dictionary<string, int>();
+            public (string, string, string)[] External = Array.Empty<(string, string, string)>();
+            public HashSet<string> Pure = new HashSet<string>();
         }
 
-        internal static void CheckGraph(Dictionary<string, string[]> graph, (string, string)[] policy)
+        private static Context LiveContext(string root)
         {
-            foreach (var assembly in graph)
+            var context = new Context();
+            string assets = Path.GetDirectoryName(root);
+            foreach (string path in Directory.GetFiles(assets, "*.asmdef", SearchOption.AllDirectories))
             {
-                if (IsTest(assembly.Key))
-                {
-                    foreach (string reference in assembly.Value)
-                        Require(policy.Contains((assembly.Key, reference)),
-                            $"{assembly.Key} -> {reference}: missing policy membership");
-                    continue;
-                }
-                int direct = assembly.Value.Count(reference =>
-                    reference != "Sandspire.Foundation" && reference != "Sandspire.Contracts");
-                int limit = ProductionLimit(assembly.Key);
-                Require(direct <= limit, "Exceeded direct dependency limit: " + assembly.Key);
-                foreach (string reference in assembly.Value)
-                    Require(!IsTest(reference), $"Production assembly references tests: {assembly.Key} -> {reference}");
+                var assembly = JsonUtility.FromJson<AssemblyDefinition>(File.ReadAllText(path));
+                context.Graph.Add(assembly.name, assembly);
+                AddGuid(context, path, assembly.name);
+            }
+            string packages = Path.Combine(Directory.GetParent(assets).FullName, "Library", "PackageCache");
+            if (Directory.Exists(packages))
+                foreach (string path in Directory.GetFiles(packages, "*.asmdef", SearchOption.AllDirectories))
+                    AddGuid(context, path, JsonUtility.FromJson<AssemblyDefinition>(File.ReadAllText(path)).name);
+            foreach (string path in Directory.GetFiles(assets, "*.dll", SearchOption.AllDirectories))
+                AddGuid(context, path, Path.GetFileName(path));
+            if (Directory.Exists(packages))
+                foreach (string path in Directory.GetFiles(packages, "*.dll", SearchOption.AllDirectories))
+                    AddGuid(context, path, Path.GetFileName(path));
+            context.Membership = ProductionMembership().Concat(TestAssemblyReferenceAllowlist.Entries
+                .Select(entry => (entry.SourceAssembly, entry.TargetAssembly)))
+                .ToArray();
+            context.Baseline = new[] { ("Sandspire.Tests.EditMode", "Sandspire.Core") };
+            context.Quotas = TestAssemblyReferenceAllowlist.Entries.GroupBy(entry => entry.SourceAssembly)
+                .ToDictionary(group => group.Key, group => group.Min(entry => entry.Quota));
+            context.Quotas.Add("Sandspire.Tests.EditMode", 1);
+            context.External = FoundationLayout.ExternalReferences;
+            context.Pure = new HashSet<string>(new[] { "Foundation", "Contracts", "Movement", "Combat", "Skills",
+                "Enemies", "Bosses", "Rooms", "Economy", "Progression", "Runs", "Content" }
+                .Select(name => "Sandspire." + name));
+            return context;
+        }
+
+        private static void AddGuid(Context context, string path, string name)
+        {
+            if (!File.Exists(path + ".meta")) return;
+            string line = File.ReadAllLines(path + ".meta").FirstOrDefault(value => value.StartsWith("guid: "));
+            if (line == null) return;
+            string guid = line.Substring(6);
+            if (!context.Guids.ContainsKey(guid)) context.Guids.Add(guid, new List<string>());
+            context.Guids[guid].Add(name);
+        }
+
+        private static (string, string)[] ProductionMembership()
+        {
+            string[] modules = { "Foundation", "Contracts", "Movement", "Combat", "Skills", "Enemies", "Bosses",
+                "Rooms", "Economy", "Progression", "Runs", "Content", "Gameplay.Unity", "Presentation", "UI",
+                "Infrastructure", "Composition" };
+            string[] features = { "Movement", "Combat", "Skills", "Enemies", "Bosses", "Rooms", "Economy",
+                "Progression", "Runs" };
+            var edges = new List<(string, string)>();
+            foreach (string module in modules.Concat(new[] { "Editor", "Core" }))
+            {
+                string[] targets = ProductionTargets(module, modules, features);
+                edges.AddRange(targets.Select(target => ("Sandspire." + module, "Sandspire." + target)));
+            }
+            return edges.ToArray();
+        }
+
+        private static string[] ProductionTargets(string module, string[] modules, string[] features)
+        {
+            return module switch
+            {
+                "Foundation" or "Core" => Array.Empty<string>(),
+                "Contracts" => new[] { "Foundation" },
+                "Combat" => new[] { "Foundation", "Contracts", "Movement" },
+                "Skills" or "Enemies" or "Bosses" => new[] { "Foundation", "Contracts", "Combat" },
+                _ => OtherTargets(module, modules, features)
+            };
+        }
+
+        private static string[] OtherTargets(string module, string[] modules, string[] features)
+        {
+            return module switch
+            {
+                "Infrastructure" or "Progression" => new[] { "Foundation", "Contracts", "Economy" },
+                "Runs" => new[] { "Foundation", "Contracts" }.Concat(features.Where(x => x != "Runs")).ToArray(),
+                "Gameplay.Unity" => new[] { "Foundation", "Contracts", "Content" }.Concat(features).ToArray(),
+                "Composition" => modules.Where(x => x != "Composition").ToArray(),
+                "Editor" => modules,
+                _ => new[] { "Foundation", "Contracts" }
+            };
+        }
+
+        internal static void CheckGraph(Context context)
+        {
+            var graph = new Dictionary<string, string[]>();
+            foreach (var item in context.Graph)
+            {
+                Require(!context.Pure.Contains(item.Key) || item.Value.noEngineReferences,
+                    item.Key + ": noEngineReferences must be true");
+                var resolved = ResolveField(context, item.Key, "references", item.Value.references);
+                resolved.AddRange(ResolveField(
+                    context, item.Key, "precompiledReferences", item.Value.precompiledReferences));
+                graph.Add(item.Key, resolved.ToArray());
+                int direct = resolved.Count(reference => reference != "Sandspire.Foundation" &&
+                    reference != "Sandspire.Contracts");
+                if (context.Quotas.TryGetValue(item.Key, out int quota))
+                    Require(resolved.Count <= quota, item.Key + ": exceeded test policy quota");
+                if (!IsTest(item.Key))
+                    Require(direct <= ProductionLimit(item.Key), "Exceeded direct dependency limit: " + item.Key);
             }
             RequireAcyclic(graph);
+        }
+
+        private static List<string> ResolveField(Context context, string source, string field, string[] references)
+        {
+            var resolved = new List<string>();
+            foreach (string reference in references ?? Array.Empty<string>())
+            {
+                string target = reference;
+                string diagnostic = $"{source}: {field}: {reference}: ";
+                if (reference.StartsWith("GUID:", StringComparison.Ordinal))
+                {
+                    Require(context.Guids.TryGetValue(reference.Substring(5), out var names),
+                        diagnostic + "missing reference");
+                    Require(names.Count == 1, diagnostic + "ambiguous reference");
+                    target = names[0];
+                }
+                if (context.Graph.ContainsKey(target) && field == "references")
+                {
+                    Require(IsTest(source) || !IsTest(target),
+                        $"Production assembly references tests: {source} -> {target}");
+                    Require(context.Membership.Contains((source, target)) ||
+                        context.Baseline.Contains((source, target)),
+                        $"{source} -> {target}: missing policy membership");
+                    resolved.Add(target);
+                }
+                else
+                {
+                    bool known = context.Graph.ContainsKey(target) ||
+                        context.External.Any(entry => entry.Item3 == target);
+                    Require(known, diagnostic + "missing or unknown reference");
+                    Require(context.External.Contains((source, field, target)), diagnostic + "unauthorized reference");
+                }
+            }
+            return resolved;
         }
 
         private static int ProductionLimit(string name) => name switch
@@ -147,6 +262,17 @@ namespace Sandspire.Tests.Editor
 
         private static void CheckProjectOutputs(string root)
         {
+            string[] paths = Directory.GetFiles(root, "*.asmdef", SearchOption.AllDirectories);
+            Require(paths.Length == 21, $"Expected 21 assembly definitions, found {paths.Length}.");
+            foreach (string path in paths)
+                Require(Directory.EnumerateFiles(
+                    Path.GetDirectoryName(path), "*.cs", SearchOption.AllDirectories).Any(),
+                    "Assembly folder has no C# scripts: " + path);
+            var assemblies = paths.Select(path =>
+                JsonUtility.FromJson<AssemblyDefinition>(File.ReadAllText(path))).ToArray();
+            Require(assemblies.Single(assembly => assembly.name == "Sandspire.Tests.PlayMode").defineConstraints
+                .SequenceEqual(new[] { "UNITY_INCLUDE_TESTS" }),
+                "PlayMode assembly must be restricted to test builds.");
             foreach (var file in FoundationLayout.Files())
                 Require(Encoding.UTF8.GetString(File.ReadAllBytes(Path.Combine(root, file.Key))).Replace("\r\n", "\n") ==
                     file.Value.Replace("\r\n", "\n"),
@@ -179,10 +305,12 @@ namespace Sandspire.Tests.Editor
         }
 
         [Serializable]
-        private sealed class AssemblyDefinition
+        internal sealed class AssemblyDefinition
         {
             public string name = "";
             public string[] references = Array.Empty<string>();
+            public string[] precompiledReferences = Array.Empty<string>();
+            public bool noEngineReferences;
             public string[] defineConstraints = Array.Empty<string>();
         }
     }
