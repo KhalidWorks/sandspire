@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text;
 using Sandspire.Editor.Generators;
 using UnityEngine;
+using UnityEditor.PackageManager;
 
 namespace Sandspire.Tests.Editor
 {
@@ -41,15 +42,10 @@ namespace Sandspire.Tests.Editor
                 if (!context.Graph.ContainsKey(assembly.name)) context.Graph.Add(assembly.name, assembly);
                 AddGuid(context, path, assembly.name);
             }
-            string packages = Path.Combine(Directory.GetParent(assets).FullName, "Library", "PackageCache");
-            if (Directory.Exists(packages))
-                foreach (string path in Directory.GetFiles(packages, "*.asmdef", SearchOption.AllDirectories))
-                    AddGuid(context, path, JsonUtility.FromJson<AssemblyDefinition>(File.ReadAllText(path)).name);
             foreach (string path in Directory.GetFiles(assets, "*.dll", SearchOption.AllDirectories))
                 AddGuid(context, path, Path.GetFileName(path));
-            if (Directory.Exists(packages))
-                foreach (string path in Directory.GetFiles(packages, "*.dll", SearchOption.AllDirectories))
-                    AddGuid(context, path, Path.GetFileName(path));
+            foreach (var package in PackageInfo.GetAllRegisteredPackages())
+                AddPackage(context, package.resolvedPath);
             context.Membership = ProductionMembership().Concat(TestAssemblyReferenceAllowlist.Entries
                 .Select(entry => (entry.SourceAssembly, entry.TargetAssembly)))
                 .ToArray();
@@ -64,12 +60,21 @@ namespace Sandspire.Tests.Editor
             return context;
         }
 
-        private static void AddGuid(Context context, string path, string name)
+        private static void AddPackage(Context context, string root)
         {
-            if (!File.Exists(path + ".meta")) return;
-            string line = File.ReadAllLines(path + ".meta").FirstOrDefault(value => value.StartsWith("guid: "));
-            if (line == null) return;
-            string guid = line.Substring(6);
+            if (!Directory.Exists(root)) return;
+            foreach (string path in Directory.GetFiles(root, "*.asmdef", SearchOption.AllDirectories))
+                AddGuid(context, path, JsonUtility.FromJson<AssemblyDefinition>(File.ReadAllText(path)).name);
+            foreach (string path in Directory.GetFiles(root, "*.dll", SearchOption.AllDirectories))
+                AddGuid(context, path, Path.GetFileName(path));
+        }
+
+        internal static void AddGuid(Context context, string path, string name)
+        {
+            string meta = path + ".meta";
+            string line = File.Exists(meta)
+                ? File.ReadAllLines(meta).FirstOrDefault(value => value.StartsWith("guid: ")) : null;
+            string guid = line == null ? "missing:" + path : line.Substring(6);
             if (!context.Guids.ContainsKey(guid)) context.Guids.Add(guid, new List<string>());
             context.Guids[guid].Add(name);
         }
@@ -151,8 +156,10 @@ namespace Sandspire.Tests.Editor
                     target = names[0];
                 }
                 int matches = context.Guids.Values.SelectMany(names => names).Count(name => name == target);
-                Require(matches > 0, diagnostic + "missing or unknown reference");
+                Require(matches > 0, diagnostic + "missing reference");
                 Require(matches == 1, diagnostic + "ambiguous reference");
+                Require(!context.Guids.Any(item => item.Key.StartsWith("missing:") && item.Value.Contains(target)),
+                    diagnostic + "missing metadata");
                 if (context.Graph.ContainsKey(target) && field == "references")
                 {
                     Require(IsTest(source) || !IsTest(target),
@@ -166,7 +173,7 @@ namespace Sandspire.Tests.Editor
                 {
                     bool known = context.Graph.ContainsKey(target) ||
                         context.External.Any(entry => entry.Item3 == target);
-                    Require(known, diagnostic + "missing or unknown reference");
+                    Require(known, diagnostic + "unknown reference");
                     Require(context.External.Contains((source, field, target)), diagnostic + "unauthorized reference");
                 }
             }

@@ -18,6 +18,7 @@ namespace Sandspire.Tests.Editor
             FoundationAndContracts_RequireMembership(validate);
             Cycle_IsRejected(validate);
             MissingReference_IsRejected(validate);
+            ResolutionDiagnostics_AreEnforced(check);
             ProductionLimits_ArePreserved(validate);
             ProductionToTest_IsRejected(validate);
         }
@@ -71,6 +72,51 @@ namespace Sandspire.Tests.Editor
             var graph = Graph(new[] { ("A", "Missing") });
             graph.Remove("Missing");
             Reject(check, graph, Array.Empty<(string, string)>(), ("A", "references: Missing", "missing"));
+        }
+
+        private static void ResolutionDiagnostics_AreEnforced(Action<FoundationChecks.Context> check)
+        {
+            foreach (string field in new[] { "references", "precompiledReferences" })
+            {
+                var context = Fixture(Graph(new[] { ("A", "B") }), new[] { ("A", "B") });
+                context.Graph["A"].references = Array.Empty<string>();
+                context.External = new[] { ("A", field, "External") };
+                context.Guids.Add("external-guid", new List<string> { "External" });
+                context.Guids.Add("unknown-guid", new List<string> { "Unknown" });
+                foreach (string reference in new[] { "External", "GUID:external-guid" })
+                {
+                    SetReference(context, field, reference);
+                    check(context);
+                }
+                foreach (var sample in new[] { ("Absent", "missing"), ("GUID:absent", "missing"),
+                    ("Unknown", "unknown"), ("GUID:unknown-guid", "unknown") })
+                    RejectReference(check, context, field, sample);
+                context.External = new[] { ("Other", field, "External") };
+                foreach (string reference in new[] { "External", "GUID:external-guid" })
+                    RejectReference(check, context, field, (reference, "unauthorized"));
+                string path = Path.GetTempFileName();
+                try { FoundationChecks.AddGuid(context, path, "B"); }
+                finally { File.Delete(path); }
+                RejectReference(check, context, field, ("B", "ambiguous"));
+                RejectReference(check, context, field, ("GUID:B", "ambiguous"));
+            }
+        }
+
+        private static void SetReference(FoundationChecks.Context context, string field, string reference)
+        {
+            if (field == "references") context.Graph["A"].references = new[] { reference };
+            else context.Graph["A"].precompiledReferences = new[] { reference };
+        }
+
+        private static void RejectReference(Action<FoundationChecks.Context> check, FoundationChecks.Context context,
+            string field, (string reference, string reason) sample)
+        {
+            var (reference, reason) = sample;
+            SetReference(context, field, reference);
+            try { check(context); }
+            catch (InvalidDataException error) when (error.Message.Contains("A: " + field + ": " + reference)
+                && error.Message.Contains(reason)) { return; }
+            throw new InvalidDataException($"Expected rejection: A, {field}, {reference}, {reason}");
         }
 
         private static void ProductionLimits_ArePreserved(Validator check)
