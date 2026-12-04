@@ -112,7 +112,7 @@ namespace Sandspire.Tests.Editor
             return module switch
             {
                 "Infrastructure" or "Progression" => new[] { "Foundation", "Contracts", "Economy" },
-                "Runs" => new[] { "Foundation", "Contracts" },
+                "Runs" => new[] { "Foundation", "Contracts" }.Concat(features.Where(x => x != "Runs")).ToArray(),
                 "Gameplay.Unity" => new[] { "Foundation", "Contracts", "Content" }.Concat(features).ToArray(),
                 "Composition" => modules.Where(x => x != "Composition").ToArray(),
                 "Editor" => modules,
@@ -158,6 +158,8 @@ namespace Sandspire.Tests.Editor
                 int matches = context.Guids.Values.SelectMany(names => names).Count(name => name == target);
                 Require(matches > 0, diagnostic + "missing reference");
                 Require(matches == 1, diagnostic + "ambiguous reference");
+                Require(!context.Guids.Any(item => item.Value.Contains(target) && item.Value.Count != 1),
+                    diagnostic + "ambiguous reference");
                 Require(!context.Guids.Any(item => item.Key.StartsWith("missing:") && item.Value.Contains(target)),
                     diagnostic + "missing metadata");
                 if (context.Graph.ContainsKey(target) && field == "references")
