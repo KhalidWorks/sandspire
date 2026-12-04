@@ -97,43 +97,36 @@ The new payloads contain only readonly values. Both files compile in `Assembly-C
 
 ## Writer results
 
-The retry starts at `663ce6f2839eafa910c2d5a3fe31d63e85bc2e5c`. The new observation companion had a 33-character GUID. Removing the trailing `c` yields `88340f38e3464c6195c24ebca0b22be7`. Both new headers match Unity's 32-hex-digit format. Each GUID occurs once across Assets, ProjectSettings and Packages.
+Writer checkout HEAD was `34093ba758c3cdc88d0cfa72f638a199165a3224`. Its Git blobs and the revised worktree were replayed separately. The patch in both supplemental runs has SHA-256 `4a2d39a4f0c79a56391d523c5c852516dca2fae6f64302c6f4b0e914a9808028`. The revised fixture is fingerprinted from worktree bytes pending a controller candidate SHA.
 
-The supplemental recipe also passed against the uncorrected HEAD Git blobs in 0.34 s. Its patch SHA-256 is `9b4f9d57c11eb4efc20d2b20b75d348575a85ed2663f771097bb31de4ede9cd2`. The corrected metadata was separately replayed against worktree bytes.
+The boundary case pins both public payloads, their only public members in metadata order, exact field types and readonly instance semantics, and both event delegates. The collision case runs twice against an isolated box, once for the projected slide and once for landing. Both compare the response to the controlled sphere cast and verify delivery before the completed step.
 
 | Command or audit | Actual result |
 | --- | --- |
-| Historical recipe from PR-008AAD | Exit 0 in 0.15 s. 16 inputs matched. Both source comparisons exited 0 with empty stdout and stderr and passed byte equality. Historical patch SHA-256 `5bde108120ffb540910ddb0cc526c871d68e6170a4d9f2fad5c68a62cf14997a`. |
-| Supplemental recipe, writer worktree | Exit 0 in 0.23 s. Historical companions matched slot-base blobs. Both apply commands and all eight worktree comparisons exited 0 with empty output. All 16 locked inputs matched. Worktree patch SHA-256 `4a2d39a4f0c79a56391d523c5c852516dca2fae6f64302c6f4b0e914a9808028`. |
-| `python tools/ci/run_all.py` | Exit 0, `ALL: PASS` in 19.50 s. 12 listed checks plus analyzer self-tests, locked restore and analyzer scan. 81 tests passed across seven suites. Analyzer reported 0 violations. NU1900 reported unavailable NuGet advisory data. |
-| Offline Roslyn C# 9 compile with staged Unity managed references and NUnit | Exit 0 in 2.96 s for the selected Core, Editor and EditMode sources. The transcript records the three assembly names. |
-| `git diff --check` and asmdef, asmref and package diff audit | Exit 0 with empty output. Added C# and proof lines also passed length and trailing-whitespace checks. |
-| `wc -l Assets/Editor/BuiltInHeroOracle.cs` and `git diff --numstat 32e1dbb` | Hero 327 lines, +7/−0 from 320. Counts for new paths include full file lengths. |
+| Historical recipe from PR-008AAD | Exit 0 in 0.13 s. All 16 input hashes matched. Both reconstructed sources had byte equality and empty Git diff output. Historical patch SHA-256 `5bde108120ffb540910ddb0cc526c871d68e6170a4d9f2fad5c68a62cf14997a`. |
+| Supplemental recipe, exact checkout HEAD and revised worktree | Exit 0 in 0.30 s and 0.18 s respectively. Both apply commands and all eight reconstruction comparisons per run exited 0 with empty output. All 16 locked inputs matched in both runs. |
+| `python tools/ci/run_all.py` | Exit 0 in 11.16 s, `ALL: PASS`. Twelve listed checks plus analyzer self-tests, locked restore and scan. 87 tests passed across seven suites. Analyzer reported 0 violations. NU1900 reported unavailable NuGet advisory data. |
+| Offline Roslyn C# 9 compile and managed invocation | Exit 0 in 3.15 s. The selected Core, Editor and EditMode sources compiled with staged references. Direct invocation of `ObservationBoundary_IsEditorOnly` passed once on .NET. |
+| `git diff --check` and `git diff --exit-code 32e1dbb -- '*.asmdef' '*.asmref' 'Packages/**'` | Exit 0 and empty output. The same assembly and package audit against incoming implementation `663ce6f` also exited 0 with empty output. |
+| `wc -l Assets/Editor/BuiltInHeroOracle.cs` and scoped `git diff --numstat 32e1dbb` | Hero 327 lines, +7/−0. Observation source and companion +58/+2, test source and companion +150/+2. Proof and pinned spec are added against the slot base. All scoped deletions are zero. |
 
-| Worktree source or companion | SHA-256 |
-| --- | --- |
-| `Assets/Editor/BuiltInHeroOracle.cs` | `547ed0d060f9a38d0c6d7346e5681e010f1909a16ae25deeabc1860df91d3ba0` |
-| `Assets/Editor/BuiltInOracleObservations.cs` | `8f4e90121518c265cffa6d96b2eddede57cba08816357fe533f368d4f9baa86c` |
-| `Assets/Editor/BuiltInOracleObservations.cs.meta` | `be77dfc42dcfe3d4f490b3217c4a8af7ecae0b68f356374538fb59fb576e6ab4` |
-| `Assets/Tests/EditMode/BuiltInOracleObservationTests.cs` | `4d0388c3f3ca3d9702874a39e255bff515343f65a0d963906bd10aba3a037893` |
-| `Assets/Tests/EditMode/BuiltInOracleObservationTests.cs.meta` | `2dd9673431b58b3f1b4f5c77d0fb360bfe41b55594d934a40b36670de3cc928c` |
+The worktree fixture SHA-256 is `2b96e53499c42c703da257a56166ae98fcb23f74dab99fe885d8da698148b33e`.
+The new test companion SHA-256 is `2dd9673431b58b3f1b4f5c77d0fb360bfe41b55594d934a40b36670de3cc928c`.
+The replay transcripts include all remaining per-path SHA-256 values, the patch derivation commands and raw Git comparisons.
 
-Raw transcripts and the offline compile script are under `/tmp/PR-008ABA-metadata-evidence/`.
+Transcripts are under `/tmp/PR-008ABA-review/`.
 
 | Transcript | SHA-256 |
 | --- | --- |
-| `historical.log` | `c601d607f6b1cb3a2bc9f2f3f5bdc17bf600bb1703062164a7a2ed4657acbbeb` |
-| `supplemental.log` | `c21dbffd636c582d6fcc4b5186dbdad50690400d58e4f0a35f0417ce95eb962f` |
-| `fast.log` | `a9cfbe34b4428bba576453f1dece76d1f6a7449c4d77f76935af8960fae4fdc5` |
-| `compile.log` | `f7471b78b844d85d2fa3d642093c184c8195326c38fe5785097ed80a95bc2b57` |
-| `head.log` | `2365bd29c454fd3c76bf1af52ef1a7a8839fce7b91c546d294f9ca162015a86e` |
-| `audit.log` | `2f0eb497d8fc75287e65f16e9c3f9e817cc12844c9750d21fed936e5f546bdd8` |
-
-Writer changes comprise Hero +7, observation source and companion +58/+2, test source and companion +150/+2, and this proof (+139). All deletions are zero. The supplied pinned task spec is 76 lines.
+| `historical.log` | `429eb8531f6bb0bc1e2b00a4ea1a6e158f6a8c453a7d7f0cbc23076792604897` |
+| `clean-head.log` | `fecfb7550432a7f23b559b2e04ea06700d1f6c6c86d8bbe9703f677fa0979f40` |
+| `supplemental.log` | `36705c63dc006fe48387a82c843dc2b2615cf5580f35be0c9adef4bb46301adb` |
+| `fast.log` | `f9f1e21b28952fe3ecbe1af7775967c044e077b440281d1691a0ce2d22b7d91a` |
+| `compile.log` | `5fc7a520e3dff995371f898afc53f8f022031dc7c5c2495a3bbb27e5fcbd3f43` |
+| `audit.log` | `36d8926ad9bb450f6ed017556d45d68e48c593043c3a964d5872cb74596894df` |
 
 ## Controller evidence pending
 
-The metadata correction is in the worktree. On the clean candidate, record `git diff --numstat 32e1dbb6686fe66af63ad5f69880f637e3e437da <candidate>` and rerun the supplemental recipe with `ABA_CANDIDATE` set. Pin the exact candidate and merged SHA and attach the tested Git-blob fingerprints and raw transcript.
+Run the supplemental recipe with `ABA_CANDIDATE` set to the exact clean candidate. Record the candidate and merged SHAs, raw Git-blob fingerprints, transcript and slot-base numstat.
 
-Unity and PowerShell are absent in the writer environment. On Windows x64, run `pwsh -File tools/build/build.ps1 -Mode Tests` with Unity 6000.6.10f1 (40e81493c67d) and UTF 1.8.0. Record compile status, fresh EditMode XML, counts, durations and artifact references tied to the candidate. Four observation cases are added. Actual Unity counts and durations are pending.
-Human appearance and feel acceptance remains pending in PR-007A and PR-008B.
+Unity and PowerShell are absent here. The required Windows x64 run is `pwsh -File tools/build/build.ps1 -Mode Tests` with Unity 6000.6.10f1 (40e81493c67d) and UTF 1.8.0. Compilation evidence and fresh EditMode XML with actual counts and durations remain pending for the five observation cases and existing tests. Human appearance and feel acceptance remains pending in PR-007A and PR-008B.
