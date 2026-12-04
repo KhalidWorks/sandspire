@@ -88,7 +88,9 @@ PY
 
 ## Wiring audit
 
-`RunAscent` still validates the 16 inputs before opening either scene. `Update` publishes one-based per-frame step snapshots after model tick, movement, target processing, pose updates, accumulator debit and first-step bookkeeping. The existing cap, interpolation and reset stay in their original positions.
+`RunAscent` still validates the 16 inputs before opening either preview scene. The replay room uses `EditorSceneManager.NewPreviewScene` in EditMode, requires local 3D physics and receives copied colliders explicitly. Both scenes close in finally blocks.
+
+`Update` publishes one-based per-frame step snapshots after model tick, movement, target processing, pose updates, accumulator debit and first-step bookkeeping. The existing cap, interpolation and reset stay in their original positions.
 
 `MoveSegment` uses the original sphere cast and copies its entity ID, point and raw normal. It publishes a single pair per swept hit from the landing and slide branches. Landing velocity is copied immediately after `Land` and published after the legacy event. Slide uses the original projected remainder and velocity. Ground support and penetration queries retain their existing roles. An
 unsubscribed event skips payload construction.
@@ -97,33 +99,31 @@ The new payloads contain only readonly values. Both files compile in `Assembly-C
 
 ## Writer results
 
-Writer checkout HEAD was `34093ba758c3cdc88d0cfa72f638a199165a3224`. Its Git blobs and the revised worktree were replayed separately. The patch in both supplemental runs has SHA-256 `4a2d39a4f0c79a56391d523c5c852516dca2fae6f64302c6f4b0e914a9808028`. The revised fixture is fingerprinted from worktree bytes pending a controller candidate SHA.
-
-The boundary case pins both public payloads, their only public members in metadata order, exact field types and readonly instance semantics, and both event delegates. The collision case runs twice against an isolated box, once for the projected slide and once for landing. Both compare the response to the controlled sphere cast and verify delivery before the completed step.
+The incoming clean SHA was `4cadeca923c0c54e1e717c358243abbab8c35edd`. Its Unity gate compiled and ran 33 cases (29 passed, 4 failed, 0 skipped) at `unity-evidence/4cadeca923c0c54e1e717c358243abbab8c35edd/attempt-7b0pdyp5`. All four failures occurred at the runtime-only scene creation call. The revised fixture places its controlled collider in the preview room and retains the original assertions.
 
 | Command or audit | Actual result |
 | --- | --- |
-| Historical recipe from PR-008AAD | Exit 0 in 0.13 s. All 16 input hashes matched. Both reconstructed sources had byte equality and empty Git diff output. Historical patch SHA-256 `5bde108120ffb540910ddb0cc526c871d68e6170a4d9f2fad5c68a62cf14997a`. |
-| Supplemental recipe, exact checkout HEAD and revised worktree | Exit 0 in 0.30 s and 0.18 s respectively. Both apply commands and all eight reconstruction comparisons per run exited 0 with empty output. All 16 locked inputs matched in both runs. |
-| `python tools/ci/run_all.py` | Exit 0 in 11.16 s, `ALL: PASS`. Twelve listed checks plus analyzer self-tests, locked restore and scan. 87 tests passed across seven suites. Analyzer reported 0 violations. NU1900 reported unavailable NuGet advisory data. |
-| Offline Roslyn C# 9 compile and managed invocation | Exit 0 in 3.15 s. The selected Core, Editor and EditMode sources compiled with staged references. Direct invocation of `ObservationBoundary_IsEditorOnly` passed once on .NET. |
-| `git diff --check` and `git diff --exit-code 32e1dbb -- '*.asmdef' '*.asmref' 'Packages/**'` | Exit 0 and empty output. The same assembly and package audit against incoming implementation `663ce6f` also exited 0 with empty output. |
-| `wc -l Assets/Editor/BuiltInHeroOracle.cs` and scoped `git diff --numstat 32e1dbb` | Hero 327 lines, +7/−0. Observation source and companion +58/+2, test source and companion +150/+2. Proof and pinned spec are added against the slot base. All scoped deletions are zero. |
+| Historical recipe from PR-008AAD | Exit 0 in 0.10 s. All 16 inputs matched. Both reconstructed sources matched the historical Git blobs with empty diff output. Historical patch SHA-256 `5bde108120ffb540910ddb0cc526c871d68e6170a4d9f2fad5c68a62cf14997a`. |
+| Supplemental recipe, incoming SHA | Exit 0 in 0.27 s, exact Git blob matches. Patch SHA-256 `4a2d39a4f0c79a56391d523c5c852516dca2fae6f64302c6f4b0e914a9808028`. |
+| Supplemental recipe, revised worktree | Exit 0 in 0.17 s. Patch SHA-256 `632de8f26933839867e607dbd0c33d77d5876075d4b9be71a411532f03444b38`. Both apply commands and all eight file comparisons exited 0 with empty output. All 16 locked inputs matched. The controller must repeat this against the new clean candidate SHA. |
+| `python tools/ci/run_all.py` | Exit 0 in 10.63 s, `ALL: PASS`. Twelve listed checks and three analyzer stages (self-tests, locked restore, scan). 87 tests passed across seven suites. Analyzer reported 0 violations. NU1900 reported unavailable NuGet advisory data. |
+| Offline Roslyn C# 9 compile | Exit 0 in 3.55 s for Core, target, Editor oracle and the EditMode fixture using staged references. |
+| `git diff --check` and `git diff --exit-code 32e1dbb -- '*.asmdef' '*.asmref' 'Packages/**'` | Both exited 0 with empty output. |
+| `wc -l Assets/Editor/BuiltInHeroOracle.cs` and scoped `git diff --numstat 32e1dbb` | Hero 326 lines, +17/−11 (28 changed, +6 net). Observation source and companion +58/+2. Test source and companion +150/+2. Proof and pinned spec are additions against the slot base. |
 
-The worktree fixture SHA-256 is `2b96e53499c42c703da257a56166ae98fcb23f74dab99fe885d8da698148b33e`.
-The new test companion SHA-256 is `2dd9673431b58b3f1b4f5c77d0fb360bfe41b55594d934a40b36670de3cc928c`.
-The replay transcripts include all remaining per-path SHA-256 values, the patch derivation commands and raw Git comparisons.
+The revised test source SHA-256 is `5b8264978e16d35d86ecf505a81cf032802ce5ed8a5620fbb11c02d1978570df`.
+Its companion SHA-256 is `2dd9673431b58b3f1b4f5c77d0fb360bfe41b55594d934a40b36670de3cc928c`.
+The transcripts record per-path SHA-256 values, patch commands and raw comparisons.
 
-Transcripts are under `/tmp/PR-008ABA-review/`.
+Transcripts are under `/tmp/PR-008ABA-editmode/`.
 
 | Transcript | SHA-256 |
 | --- | --- |
-| `historical.log` | `429eb8531f6bb0bc1e2b00a4ea1a6e158f6a8c453a7d7f0cbc23076792604897` |
-| `clean-head.log` | `fecfb7550432a7f23b559b2e04ea06700d1f6c6c86d8bbe9703f677fa0979f40` |
-| `supplemental.log` | `36705c63dc006fe48387a82c843dc2b2615cf5580f35be0c9adef4bb46301adb` |
-| `fast.log` | `f9f1e21b28952fe3ecbe1af7775967c044e077b440281d1691a0ce2d22b7d91a` |
-| `compile.log` | `5fc7a520e3dff995371f898afc53f8f022031dc7c5c2495a3bbb27e5fcbd3f43` |
-| `audit.log` | `36d8926ad9bb450f6ed017556d45d68e48c593043c3a964d5872cb74596894df` |
+| `historical.log` | `bfa3781a4e4d90ef843ce065a89871f213786407ccf94d20ca3a3acfff17a7b8` |
+| `incoming.log` | `e85bbeeaa0622b5c672e505103ada6918081018a66a88f214a0296f4d4da1393` |
+| `supplemental.log` | `bd0f8cc45b6b10e5e56243c33a628b84ece4b24d8a763eae85be37c75dfb2a18` |
+| `fast.log` | `4ad1690f7c248906675b48b7b76217c6c98aa9b20bc0113b57ae19b8daa37ce9` |
+| `compile.log` | `093cc6c3fb9832ccf8197b5f939bbb668507fe31d4144de19adeff28229f7032` |
 
 ## Controller evidence pending
 

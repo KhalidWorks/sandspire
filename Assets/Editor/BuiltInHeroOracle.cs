@@ -51,6 +51,7 @@ namespace Sandspire.Editor
         public BuiltInHitStopOracle HitStop { get; } = new();
         public Vector3 Position { get; private set; }
         public bool Cleared { get; private set; }
+        internal Scene ReplayScene => _room.Scene;
         private float BodyCenter => _room.HeroHeight * 0.5f;
         private BuiltInHeroOracle(Ascent room)
         {
@@ -66,23 +67,17 @@ namespace Sandspire.Editor
             BuiltInOracleInputs.Validate(root, relocated);
             if (EditorApplication.isPlayingOrWillChangePlaymode)
                 throw new InvalidOperationException("The Built-in oracle runs in EditMode.");
-            Scene active = SceneManager.GetActiveScene();
             Scene source = EditorSceneManager.OpenPreviewScene("Assets/Scenes/Ascent.unity");
             try
             {
-                Scene room = SceneManager.CreateScene("Built-in 0.2 Oracle",
-                    new CreateSceneParameters(LocalPhysicsMode.Physics3D));
+                Scene room = EditorSceneManager.NewPreviewScene();
                 try
                 {
-                    if (!SceneManager.SetActiveScene(room))
-                        throw new InvalidOperationException("Cannot activate the oracle room.");
+                    if (room.GetPhysicsScene().Equals(Physics.defaultPhysicsScene))
+                        throw new InvalidOperationException("The oracle room requires isolated 3D physics.");
                     replay(new BuiltInHeroOracle(new Ascent(source, room)));
                 }
-                finally
-                {
-                    if (SceneManager.GetActiveScene() != active) SceneManager.SetActiveScene(active);
-                    EditorSceneManager.CloseScene(room, true);
-                }
+                finally { EditorSceneManager.ClosePreviewScene(room); }
             }
             finally { EditorSceneManager.ClosePreviewScene(source); }
         }
@@ -262,6 +257,7 @@ namespace Sandspire.Editor
         }
         private sealed class Ascent
         {
+            internal readonly Scene Scene;
             internal readonly PhysicsScene Physics;
             internal readonly Collider[] Overlap = new Collider[1];
             internal readonly List<OracleTarget> Targets = new();
@@ -270,6 +266,7 @@ namespace Sandspire.Editor
             internal float HeroHeight;
             internal Ascent(Scene source, Scene room)
             {
+                Scene = room;
                 Physics = room.GetPhysicsScene();
                 foreach (var root in source.GetRootGameObjects())
                 {
@@ -279,6 +276,7 @@ namespace Sandspire.Editor
                     foreach (var box in root.GetComponentsInChildren<BoxCollider>())
                         CopyBox(box);
                 }
+                UnityEngine.Physics.SyncTransforms();
             }
 
             private void ReadHero(GameObject root)
@@ -292,9 +290,10 @@ namespace Sandspire.Editor
                 if (Spawn == Vector3.zero) Spawn = Start;
             }
 
-            private static void CopyBox(BoxCollider box)
+            private void CopyBox(BoxCollider box)
             {
                 var copy = new GameObject(box.name) { layer = box.gameObject.layer };
+                SceneManager.MoveGameObjectToScene(copy, Scene);
                 copy.transform.SetPositionAndRotation(box.transform.position, box.transform.rotation);
                 copy.transform.localScale = box.transform.lossyScale;
                 var collider = copy.AddComponent<BoxCollider>();

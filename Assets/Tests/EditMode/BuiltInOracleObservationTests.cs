@@ -12,9 +12,9 @@ namespace Sandspire.Tests {
         private const BindingFlags PublicMembers =
             BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
         private const float Step = 1f / 120f;
-        private static Type Editor(string name) => Type.GetType($"Sandspire.Editor.{name}, Assembly-CSharp-Editor");
-        private static Type Hero => Editor("BuiltInHeroOracle");
-        private static Type Sample(string name) => Editor("BuiltInOracleObservations+" + name);
+        private static Type Hero => Type.GetType("Sandspire.Editor.BuiltInHeroOracle, Assembly-CSharp-Editor");
+        private static Type Sample(string name) =>
+            Hero.Assembly.GetType("Sandspire.Editor.BuiltInOracleObservations+" + name);
         private static T Field<T>(object o, string name) => (T)o.GetType().GetField(name).GetValue(o);
         private static T Prop<T>(object o, string name) => (T)o.GetType().GetProperty(name).GetValue(o);
         private static object Call(object o, string name, Type result, params object[] args) {
@@ -66,27 +66,28 @@ namespace Sandspire.Tests {
             var samples = new List<object>();
             Listen(hero, "ContactResolved", a => samples.Add(a[0]), Sample("ContactResponse"));
             Listen(hero, "StepCompleted", a => samples.Add(a[0]), Sample("Step"));
-            foreach (var obj in SceneManager.GetActiveScene().GetRootGameObjects()) obj.SetActive(false);
-            var center = Prop<Vector3>(hero, "Position") + Vector3.up * 0.9f;
-            var axis = landed ? Vector3.down : Vector3.right;
+            var property = Hero.GetProperty("ReplayScene", BindingFlags.Instance | BindingFlags.NonPublic);
+            var room = (Scene)property.GetValue(hero);
+            foreach (var obj in room.GetRootGameObjects()) obj.SetActive(false);
             var boxHit = new GameObject("Observation surface").AddComponent<BoxCollider>();
-            boxHit.transform.SetPositionAndRotation(center + axis * 0.57f, Quaternion.Euler(0, 15, landed ? -90 : 0));
+            SceneManager.MoveGameObjectToScene(boxHit.gameObject, room);
+            var center = Prop<Vector3>(hero, "Position") + Vector3.up * 0.9f;
+            boxHit.transform.SetPositionAndRotation(center + (landed ? Vector3.down : Vector3.right) * 0.57f,
+                Quaternion.Euler(0, 15, landed ? -90 : 0));
             boxHit.size = new Vector3(0.1f, 10, 10); Physics.SyncTransforms();
             var dir = new Vector3(1, landed ? -1 : 1, 0).normalized;
-            var physics = boxHit.gameObject.scene.GetPhysicsScene();
-            Assert.That(physics.SphereCast(center, 0.45f, dir, out var hit, 26f * Step + 0.02f));
+            Assert.That(room.GetPhysicsScene().SphereCast(center, 0.45f, dir, out var hit, 26f * Step + 0.02f));
             Update(hero, Step, null, (Vector2)dir * 100f);
             Assert.That(samples.Select(s => s.GetType()),
                 Is.EqualTo(new[] { Sample("ContactResponse"), Sample("Step") }));
-            var c = samples[0];
-            Assert.That(Field<EntityId>(c, "ColliderId"), Is.EqualTo(boxHit.GetEntityId()));
-            Assert.That(Field<bool>(c, "Landed"), Is.EqualTo(landed));
-            Assert.That(Vector3.Distance(Field<Vector3>(c, "HitPoint"), hit.point), Is.LessThan(1e-4f));
-            Assert.That(Vector3.Distance(Field<Vector3>(c, "RawNormal"), hit.normal), Is.LessThan(1e-4f));
+            Assert.That(Field<EntityId>(samples[0], "ColliderId"), Is.EqualTo(boxHit.GetEntityId()));
+            Assert.That(Field<bool>(samples[0], "Landed"), Is.EqualTo(landed));
+            Assert.That(Vector3.Distance(Field<Vector3>(samples[0], "HitPoint"), hit.point), Is.LessThan(1e-4f));
+            Assert.That(Vector3.Distance(Field<Vector3>(samples[0], "RawNormal"), hit.normal), Is.LessThan(1e-4f));
             var remainder = Vector3.up * (landed ? 0 : dir.y * (26f * Step - hit.distance + 0.02f));
-            Assert.That(Vector3.Distance(Field<Vector3>(c, "Remainder"), remainder), Is.LessThan(1e-4f));
+            Assert.That(Vector3.Distance(Field<Vector3>(samples[0], "Remainder"), remainder), Is.LessThan(1e-4f));
             var velocity = Vector2.up * (landed ? 0 : 26 * dir.y);
-            Assert.That(Vector2.Distance(Field<Vector2>(c, "Velocity"), velocity), Is.LessThan(1e-4f));
+            Assert.That(Vector2.Distance(Field<Vector2>(samples[0], "Velocity"), velocity), Is.LessThan(1e-4f));
         });
         [Test]
         public void Observations_PreserveOracleBehavior() {
@@ -125,9 +126,8 @@ namespace Sandspire.Tests {
         }
         [Test]
         public void ObservationBoundary_IsEditorOnly() {
-            var assembly = typeof(BuiltInOracleObservationTests).Assembly;
-            Assert.That(assembly.GetName().Name, Is.EqualTo("Sandspire.Tests.EditMode"));
-            Assert.That(assembly.GetReferencedAssemblies().All(a => a.Name != "Assembly-CSharp-Editor"));
+            Assert.That(GetType().Assembly.GetName().Name, Is.EqualTo("Sandspire.Tests.EditMode"));
+            Assert.That(GetType().Assembly.GetReferencedAssemblies().All(a => a.Name != "Assembly-CSharp-Editor"));
             Assert.That(Sample("Step").DeclaringType.GetMembers(PublicMembers).Select(m => m.Name),
                 Is.EquivalentTo(new[] { "Step", "ContactResponse" }));
             Snapshot("Step", "StepCompleted", "Order PreviousPosition Position Velocity State Charges MaxCharges " +
