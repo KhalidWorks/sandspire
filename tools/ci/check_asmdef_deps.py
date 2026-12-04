@@ -120,7 +120,9 @@ for name, entries in sorted(definitions.items()):
                         errors.append(f"{f}: {field} {original}: unresolved or ambiguous reference")
                         continue
                     ref = targets[0]
-                if ref.startswith("Sandspire."):
+                if field == "precompiledReferences" and ref.startswith("Sandspire."):
+                    errors.append(f"{f}: {field} {original}: internal assembly is not a DLL")
+                elif ref.startswith("Sandspire."):
                     if len(definitions.get(ref, [])) != 1:
                         errors.append(f"{f}: {field} {original}: missing or ambiguous internal reference")
                         continue
