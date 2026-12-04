@@ -1090,7 +1090,7 @@
     "PLAN-INTEGRATED.md": "0968098fe5c261ec52627f2e6e6a838c68cc9dbbb5b9ebeb3b6f80e3271f6696",
     "plan-meta.json": "0af59a42ca088344e365a54350d1d336ff185a4c8c78c2a7d05b32cd98f6c6cc"
   },
-  "markdown_sha256": "c011346fa476e05db9da821eb67b1445a3a076d1fb5d2a6806d308eecd238871",
+  "markdown_sha256": "fd362db008d297c01703be7ea13eac6a19eb7f75bc8631bc99462519fe39e07c",
   "owner_gates": {
     "android-audit-tools": {
       "decision_stage": "pre_merge_owner",
@@ -2637,8 +2637,8 @@
     {
       "cap": 800,
       "category": "foundation",
-      "code_lines": 250,
-      "content": "عرّف في FoundationLayout (95) سياسة asmdef وDLL حسب المستهلك: Input System لـGameplay.Unity، Cinemachine لـPresentation، URP لهما، Localization لـUI وEditor، Newtonsoft لـContent وInfrastructure وEditor ضمن الحدود المعتمدة، Performance Testing للاختبارات المصرح لها، وUnity Test Runner وNUnit للاختبارات المصرح لها بما فيها مراجع EditMode القديمة الحالية فقط. احفظ استثناءات ADR-0005 وPR-006F. اجعل فاحص Python (155) يقرأ السياسة من المصدر المرشح، واستخدمها في FoundationChecks. حلّ الداخلي بالاسم وGUID وارفض الغائب والملتبس والخارجي المجهول أو غير المصرح للمستهلك في الحقلين. استبعد الخارجي المصرح من العد وDAG. خصّص 215 سطرًا متغيّرًا من ميزانية الاختبارات لتنفيذ التحقق المشترك وعيناته في FoundationChecks مع سقف 350 سطرًا إجماليًا، و125 سطرًا متغيّرًا لاختبارات Python. اختبر في الفاحصين الرفض والقبول وعدّ الإنتاج وحواف الإنتاج إلى الاختبار بما فيها Editor وComposition والدورات وnoEngineReferences. أبقِ المخرجات الحالية مطابقة وأجّل تفعيل المولّد إلى الصف التالي. شغّل فحوص Python المرشحة وفحص Foundation. بعد PR-006EABB أعد استعمال جسر FoundationGateTests في بوابة UNITY لعينات السياسة الخارجية وفحص ثبات المخرجات؛ الكاتب يشغّل فحوص Python المرشحة، ولا يطلب منه تشغيل محرر Unity أو تقديم سجلاته.",
+      "code_lines": 285,
+      "content": "عرّف في FoundationLayout (95 سطرًا متغيّرًا، 350 إجمالًا) سياسة الخارجيات الدقيقة حسب تجميعة المستهلك والحقل والهدف، بصيغة تصريحية واحدة يستهلكها الفاحصان. غطِّ Input System لـGameplay.Unity وCinemachine لـPresentation وURP لهما وLocalization لـUI وEditor وNewtonsoft لـContent وInfrastructure وEditor ضمن الحدود المعتمدة. احفظ ADR-0005 وPR-006F، بما فيها glTFast للمحرر فقط وUnity.ResourceManager لاستدعاءات Localization المعتمدة التي تعيد AsyncOperationHandle في UI وEditor والاستثناء المتعدي المقفل لـAddressables مع منع الاستخدام المباشر قبل P3. احصر Performance Testing وUnity Test Runner وNUnit في تجميعات الاختبار المصرح لها حسب المنصة، واحصر خارجيات Sandspire.Tests.EditMode في مرجعي UnityEngine.TestRunner وUnityEditor.TestRunner وملف nunit.framework.dll في حقولها الحالية، مع حفظ حافة Sandspire.Core الداخلية المباشرة. اجعل فاحص Python (190 سطرًا متغيّرًا) يقرأ السياسة من جذر المرشح بالمكتبة القياسية ويرفض غيابها وتعذر قراءتها وسوء صيغتها. حلّ الأسماء الدقيقة وGUID الفريد عبر ملفات meta، واحفظ اكتشاف EditMode. ارفض المفقود والملتبس والهدف الخارجي المجهول أو غير المصرح به في references وprecompiledReferences، واذكر المصدر والحقل والمرجع والسبب. استبعد الخارجيات المعتمدة من العد وDAG، واحفظ عضوية الحواف الداخلية وقوائم الإنتاج وسقوفها ومنع حواف الإنتاج إلى الاختبارات بما فيها Editor وComposition وفحص الدورات وnoEngineReferences. احفظ الاختبارات الحالية وأضف الحالات السبع المحددة هنا لاختبارات Python (175 سطرًا متغيّرًا)، بسياسة مرشحة وبيانات مستقلة وتشخيص محدد. شغّل فاحص التبعيات واختباراته وcheck_generated.py وrun_all.py من المرشح. اترك مولّد الأصول دون تفعيل، وحافظ على البايتات وGUIDs والبصمات والجرد دون أي تعديل مولّد أو حواف حية جديدة أو تعديل مشغّل الفحوص. Run every named case without skips or environment gates. Use complete self-contained graphs and fixture policies, including explicit empty policies where applicable. Python fixtures write the expected C# policy format inside each temporary candidate root. test_external_policy must exercise approved consumers and exceptions, a known target used by another consumer, an unknown target, and wrong-field references. Cover both fields and verify diagnostics. Include rejection of extra legacy externals and direct Addressables use under the P0 exception. test_external_policy_uses_candidate_source must change only the fixture policy and observe the verdict change. Exercise absent, unreadable and malformed policy, including ambiguous declarations. Check nonzero status and diagnostics. test_reference_resolution must exercise unique names and GUIDs, absent names and GUIDs, and duplicate names and GUIDs. Confirm a resolved GUID applies the same consumer rules as a name. test_external_refs_excluded_from_counts must exercise 4, 6 and 10 counted internal edges and one over each ceiling, preserving Foundation and Contracts exemptions. Assert count diagnostics independently where production membership also rejects an overflow graph. Add authorized externals where applicable and exercise count-exempt Editor and Composition. test_production_to_test_references must reject ordinary production, Editor and Composition edges to test assemblies including legacy EditMode. Assert source, target and reason with the graph acyclic and counts otherwise valid. test_external_refs_excluded_from_dag must verify the internal DAG contains only resolved internal edges, accepts an acyclic graph with approved external references and rejects an internal cycle with other checks satisfied. test_no_engine_references must assert rejection for false and absent values and passage for true, with other checks satisfied. Include pure Content with an approved Newtonsoft reference. بعد PR-006EABB",
       "deps": [
         "PR-006EABB"
       ],
@@ -2647,7 +2647,7 @@
         "phase.contracts",
         "test-assembly-adr"
       ],
-      "id": "PR-006EB",
+      "id": "PR-006EBA",
       "libraries": [
         "UE",
         "UTF",
@@ -2658,7 +2658,6 @@
       "module": "Foundation",
       "paths": [
         "Assets/_Sandspire/Editor/Generators/FoundationLayout.cs",
-        "Assets/_Sandspire/Tests/Editor/FoundationChecks.cs",
         "tools/ci/check_asmdef_deps.py",
         "tools/ci/test_asmdef_deps.py"
       ],
@@ -2666,7 +2665,41 @@
       "source_line": null,
       "spec_allowance": 20,
       "status": "pending",
-      "test_lines": 340,
+      "test_lines": 175,
+      "visual": false,
+      "writer": "Terra 6.2"
+    },
+    {
+      "cap": 800,
+      "category": "foundation",
+      "code_lines": 0,
+      "content": "طبّق في FoundationChecks سياسة FoundationLayout المشتركة على رسم المرشح الحي وعينات مستقلة عبر مسار التحقق نفسه؛ احتفظ بـRun() العامة بلا معاملات وبجسر FoundationGateTests ومسار عينات السلف. خصّص لـFoundationChecks حتى 160 سطرًا متغيّرًا للمحلل المشترك وربط الفحص الحي، بحد نمو صافٍ 161 سطرًا من أساس 189 وسقف 350 إجمالًا. خصّص لملف FoundationGraphChecks الموجود حتى 190 سطرًا متغيّرًا للعينات من أساس 131 وسقف 350 إجمالًا. احسب الأسطر المتغيّرة بجمع الإضافات والحذف، وأبقِ بيانات العينات وإنشاءها في FoundationGraphChecks. حافظ على فحص مخرجات التجميعات الـ21 منفصلًا عن اكتشاف مراجع EditMode الحية. حلّ الأسماء الدقيقة وGUID عبر meta، بما في ذلك GUID الخارجي المصرح به بحل فريد، وارفض المرجع المفقود أو الملتبس أو المجهول أو غير المصرح به في أي من الحقلين مع تشخيص المصدر والحقل والمرجع والسبب. احفظ العضوية الداخلية وقوائم الإنتاج والحدود 4 و6 و10 وإعفاءات عدّ Foundation وContracts وEditor وComposition، وامنع حواف الإنتاج إلى الاختبارات بما فيها Editor وComposition وEditMode، وافحص DAG الداخلي وnoEngineReferences. احفظ كل عينات السلف. نفّذ ExternalPolicy_IsConsumerAndFieldSpecific وReferenceResolution_RejectsMissingAndAmbiguous وExternalReferences_DoNotCount وProductionToTest_IsRejected وExternalReferences_StayOutsideDag وPureAssemblies_RequireNoEngineReferences وفحص ثبات المخرجات عبر الجسر، مع تغطية حالات القبول والرفض والتشخيص المحددة هنا. حافظ على الجرد والبايتات وGUIDs والبصمات، دون أصول أو حواف حية جديدة، وأجّل تفعيل المولّد إلى PR-006EC. يشغّل الكاتب فحوص Python الأربعة المرشحة. تشغّل بوابة UNITY فحص FoundationChecks_RunPasses وعيناته وفحص التوليد الحتمي واختبارات DashModel الثمانية من EditMode القديم وتنتج XML وسجل المحرر. Run every named case without skips or environment gates. Use complete self-contained graphs and fixture policies, including explicit empty policies where applicable. Unity samples inject their own policy into the live validation path. Preserve CheckProjectOutputs and Generation_PreservesBytesAndGuids. Run the legacy EditMode baseline in UNITY: EachDashCostsOneCharge, SecondSwipeAcceptedDuringSlash, SecondSwipeAcceptedMidDash, HitRefundsChargeCappedAtMax, LandingRestoresCharges, GravityPullsDownAfterDash, UnlimitedModeNeverRunsOut and ZeroSwipeIsRejected. ExternalPolicy_IsConsumerAndFieldSpecific must exercise approved consumers and exceptions, a known target used by another consumer, an unknown target, and wrong-field references. Cover both fields and verify diagnostics. Include rejection of extra legacy externals and direct Addressables use under the P0 exception. ReferenceResolution_RejectsMissingAndAmbiguous must exercise unique names and GUIDs, absent names and GUIDs, and duplicate names and GUIDs. Confirm a resolved GUID applies the same consumer rules as a name. ExternalReferences_DoNotCount must exercise 4, 6 and 10 counted internal edges and one over each ceiling, preserving Foundation and Contracts exemptions. Assert count diagnostics independently where production membership also rejects an overflow graph. Add authorized externals where applicable and exercise count-exempt Editor and Composition. ProductionToTest_IsRejected must reject ordinary production, Editor and Composition edges to test assemblies including legacy EditMode. Assert source, target and reason with the graph acyclic and counts otherwise valid. ExternalReferences_StayOutsideDag must verify the internal DAG contains only resolved internal edges, accepts an acyclic graph with approved external references and rejects an internal cycle with other checks satisfied. PureAssemblies_RequireNoEngineReferences must assert rejection for false and absent values and passage for true, with other checks satisfied. Include pure Content with an approved Newtonsoft reference. بعد PR-006EBA",
+      "deps": [
+        "PR-006EBA"
+      ],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts",
+        "test-assembly-adr"
+      ],
+      "id": "PR-006EBB",
+      "libraries": [
+        "UE",
+        "UTF",
+        "PY",
+        "NET"
+      ],
+      "merge_gate_keys": [],
+      "module": "Foundation",
+      "paths": [
+        "Assets/_Sandspire/Tests/Editor/FoundationChecks.cs",
+        "Assets/_Sandspire/Tests/Editor/FoundationGraphChecks.cs"
+      ],
+      "phase": "foundation",
+      "source_line": null,
+      "spec_allowance": 20,
+      "status": "pending",
+      "test_lines": 350,
       "visual": false,
       "writer": "Terra 6.2"
     },
@@ -2674,9 +2707,9 @@
       "cap": 800,
       "category": "foundation",
       "code_lines": 125,
-      "content": "اربط FoundationLayout (50) بمصدر الحواف وسياسة الخارجيات، وفعّل المرجع عند دخول المستهلك المصرح له مع الحزمة المعتمدة المتاحة. فعّل UTF من القفل الحالي: Core وEditor للمحرر فقط وPlayMode لبناء الاختبارات فقط. أبقِ الحواف الأولية؛ أي حافة ضرورية إضافية تسجّل ضمن 5 أسطر تعديل محجوزة هنا مع إبقاء جدول المصدر ضمن حصته الأصلية 30 مع المستهلك والهدف والصف وحصته وتجدّد في التغيير نفسه. جدّد asmdefs الثلاثة (15 لكل ملف) والبصمات (25) ذريًا، مع ثلاث تعديلات مولّدة وصفر إضافات وحذف وحفظ GUIDs وملفات meta. اختبر إعدادات UTF في FoundationChecks (20). شغّل Unity المقفل للتوليد مرتين وقارن البايتات وGUIDs، وشغّل check_generated.py وFoundationChecks.Run لتجميعات Foundation الـ21 وEditMode وPlayMode بمخرجات منفصلة، مع دليل الاكتشاف والترجمة للتجميعات بلا حالات. شغّل فاحصي Python المرشحين وrun_all.py وسجّل الجرد والنتائج والأعداد والمدد. حافظ على نطاق Foundation وحدود المعمارية بلا تغيير للحزم أو المشاهد أو المشغّل. بعد PR-006EB وقبل أي توسيع لاحق لمراجع الاختبار",
+      "content": "اربط FoundationLayout (50) بمصدر الحواف وسياسة الخارجيات، وفعّل المرجع عند دخول المستهلك المصرح له مع الحزمة المعتمدة المتاحة. فعّل UTF من القفل الحالي: Core وEditor للمحرر فقط وPlayMode لبناء الاختبارات فقط. أبقِ الحواف الأولية؛ أي حافة ضرورية إضافية تسجّل ضمن 5 أسطر تعديل محجوزة هنا مع إبقاء جدول المصدر ضمن حصته الأصلية 30 مع المستهلك والهدف والصف وحصته وتجدّد في التغيير نفسه. جدّد asmdefs الثلاثة (15 لكل ملف) والبصمات (25) ذريًا، مع ثلاث تعديلات مولّدة وصفر إضافات وحذف وحفظ GUIDs وملفات meta. اختبر إعدادات UTF في FoundationChecks (20). شغّل Unity المقفل للتوليد مرتين وقارن البايتات وGUIDs، وشغّل check_generated.py وFoundationChecks.Run لتجميعات Foundation الـ21 وEditMode وPlayMode بمخرجات منفصلة، مع دليل الاكتشاف والترجمة للتجميعات بلا حالات. شغّل فاحصي Python المرشحين وrun_all.py وسجّل الجرد والنتائج والأعداد والمدد. حافظ على نطاق Foundation وحدود المعمارية بلا تغيير للحزم أو المشاهد أو المشغّل. بعد PR-006EBB وقبل أي توسيع لاحق لمراجع الاختبار",
       "deps": [
-        "PR-006EB"
+        "PR-006EBB"
       ],
       "evidence_for": [],
       "gate_keys": [
@@ -24782,6 +24815,47 @@
         "spec_allowance": 20,
         "status": "pending",
         "test_lines": 250,
+        "visual": false,
+        "writer": "Terra 6.2"
+      }
+    },
+    {
+      "completion_alias": "PR-006EBB",
+      "evidence_remap": {},
+      "id": "PR-006EB",
+      "row": {
+        "cap": 800,
+        "category": "foundation",
+        "code_lines": 250,
+        "content": "عرّف في FoundationLayout (95) سياسة asmdef وDLL حسب المستهلك: Input System لـGameplay.Unity، Cinemachine لـPresentation، URP لهما، Localization لـUI وEditor، Newtonsoft لـContent وInfrastructure وEditor ضمن الحدود المعتمدة، Performance Testing للاختبارات المصرح لها، وUnity Test Runner وNUnit للاختبارات المصرح لها بما فيها مراجع EditMode القديمة الحالية فقط. احفظ استثناءات ADR-0005 وPR-006F. اجعل فاحص Python (155) يقرأ السياسة من المصدر المرشح، واستخدمها في FoundationChecks. حلّ الداخلي بالاسم وGUID وارفض الغائب والملتبس والخارجي المجهول أو غير المصرح للمستهلك في الحقلين. استبعد الخارجي المصرح من العد وDAG. خصّص 215 سطرًا متغيّرًا من ميزانية الاختبارات لتنفيذ التحقق المشترك وعيناته في FoundationChecks مع سقف 350 سطرًا إجماليًا، و125 سطرًا متغيّرًا لاختبارات Python. اختبر في الفاحصين الرفض والقبول وعدّ الإنتاج وحواف الإنتاج إلى الاختبار بما فيها Editor وComposition والدورات وnoEngineReferences. أبقِ المخرجات الحالية مطابقة وأجّل تفعيل المولّد إلى الصف التالي. شغّل فحوص Python المرشحة وفحص Foundation. بعد PR-006EABB أعد استعمال جسر FoundationGateTests في بوابة UNITY لعينات السياسة الخارجية وفحص ثبات المخرجات؛ الكاتب يشغّل فحوص Python المرشحة، ولا يطلب منه تشغيل محرر Unity أو تقديم سجلاته.",
+        "deps": [
+          "PR-006EABB"
+        ],
+        "evidence_for": [],
+        "gate_keys": [
+          "phase.contracts",
+          "test-assembly-adr"
+        ],
+        "id": "PR-006EB",
+        "libraries": [
+          "UE",
+          "UTF",
+          "PY",
+          "NET"
+        ],
+        "merge_gate_keys": [],
+        "module": "Foundation",
+        "paths": [
+          "Assets/_Sandspire/Editor/Generators/FoundationLayout.cs",
+          "Assets/_Sandspire/Tests/Editor/FoundationChecks.cs",
+          "tools/ci/check_asmdef_deps.py",
+          "tools/ci/test_asmdef_deps.py"
+        ],
+        "phase": "foundation",
+        "source_line": null,
+        "spec_allowance": 20,
+        "status": "pending",
+        "test_lines": 340,
         "visual": false,
         "writer": "Terra 6.2"
       }
