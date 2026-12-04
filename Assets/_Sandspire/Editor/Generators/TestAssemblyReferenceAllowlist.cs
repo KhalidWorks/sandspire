@@ -1,0 +1,15 @@
+namespace Sandspire.Editor.Generators
+{
+    public static class TestAssemblyReferenceAllowlist
+    {
+        public static readonly (string SourceAssembly, string TargetAssembly, string ConsumingRow, int Quota,
+            string BaselineRow)[] Entries =
+        {
+            ("Sandspire.Tests.Core", "Sandspire.Foundation", "PR-006EAAA", 35, "PR-006EAA"),
+            ("Sandspire.Tests.PlayMode", "Sandspire.Foundation", "PR-006EAAA", 35, "PR-006EAA"),
+            ("Sandspire.Tests.PlayMode", "Sandspire.Gameplay.Unity", "PR-006EAAA", 35, "PR-006EAA"),
+            ("Sandspire.Tests.Editor", "Sandspire.Foundation", "PR-006EAAA", 35, "PR-006EAA"),
+            ("Sandspire.Tests.Editor", "Sandspire.Editor", "PR-006EAAA", 35, "PR-006EAA"),
+        };
+    }
+}
