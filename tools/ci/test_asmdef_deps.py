@@ -15,10 +15,19 @@ class AssemblyChecks(unittest.TestCase):
         self.root = pathlib.Path(self.temp.name)
         (self.root / "Assets").mkdir()
         self.addCleanup(self.temp.cleanup)
+        self.external_policy([("Sandspire.Foundation", "references", "External")])
         self.policy([(f"Sandspire.Tests.{source}", f"Sandspire.{target}") for source, target in (
             ("Core", "Foundation"), ("Core", "Movement"), ("Core", "Combat"),
             ("PlayMode", "Foundation"), ("PlayMode", "Gameplay.Unity"),
             ("Editor", "Foundation"), ("Editor", "Editor"))])
+
+    def external_policy(self, entries):
+        path = self.root / "Assets/_Sandspire/Editor/Generators/FoundationLayout.cs"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        rows = "".join(f'("{c}", "{f}", "{t}"),\n' for c, f, t in entries)
+        path.write_text("public static readonly (string Consumer, string Field, string Target)[] "
+                        "ExternalReferences = {" + rows + "};", encoding="utf-8")
+        return path
 
     def policy(self, entries):
         path = self.root / "Assets/_Sandspire/Editor/Generators/TestAssemblyReferenceAllowlist.cs"
@@ -189,6 +198,172 @@ class AssemblyChecks(unittest.TestCase):
         self.assembly("Sandspire.Contracts", guid="abc")
         self.assembly("Sandspire.Content", ["GUID:abc"])
         self.assertIn("ambiguous", self.run_check().stdout)
+
+    def test_external_policy(self):
+        grants = [("Sandspire." + c, f, t) for c, f, targets in (
+            ("Gameplay.Unity", "references", "Unity.InputSystem Unity.RenderPipelines.Universal.Runtime"),
+            ("Presentation", "references", "Unity.Cinemachine Unity.RenderPipelines.Universal.Runtime"),
+            ("UI", "references", "Unity.Localization Unity.ResourceManager"),
+            ("Editor", "references", "Unity.Localization Unity.ResourceManager glTFast"),
+            ("Content", "precompiledReferences", "Newtonsoft.Json.dll"),
+            ("Infrastructure", "precompiledReferences", "Newtonsoft.Json.dll"),
+            ("Editor", "precompiledReferences", "Newtonsoft.Json.dll"),
+            ("Tests.Core", "references", "UnityEngine.TestRunner UnityEditor.TestRunner Unity.PerformanceTesting"),
+            ("Tests.Editor", "references", "UnityEngine.TestRunner UnityEditor.TestRunner Unity.PerformanceTesting"),
+            ("Tests.PlayMode", "references", "UnityEngine.TestRunner Unity.PerformanceTesting"),
+            ("Tests.EditMode", "references", "UnityEngine.TestRunner UnityEditor.TestRunner"),
+            ("Tests.Core", "precompiledReferences", "nunit.framework.dll"),
+            ("Tests.Editor", "precompiledReferences", "nunit.framework.dll"),
+            ("Tests.PlayMode", "precompiledReferences", "nunit.framework.dll"),
+            ("Tests.EditMode", "precompiledReferences", "nunit.framework.dll"),
+        ) for t in targets.split()]
+        self.external_policy(grants)
+        for consumer, field, target in grants:
+            with self.subTest(consumer=consumer, field=field, target=target):
+                self.assembly(consumer)
+                path = self.root / "Assets" / (consumer + ".asmdef")
+                data = json.loads(path.read_text())
+                data[field] = [target]
+                path.write_text(json.dumps(data))
+                self.assertEqual(self.run_check().returncode, 0)
+                other = "references" if field == "precompiledReferences" else "precompiledReferences"
+                data[field], data[other] = [], [target]
+                path.write_text(json.dumps(data))
+                output = self.run_check().stdout
+                for part in (consumer, other, target, "unauthorized"):
+                    self.assertIn(part, output)
+                path.unlink()
+        for consumer, target, reason in (("Presentation", "Unity.Localization", "unauthorized"),
+                                         ("Tests.PlayMode", "UnityEditor.TestRunner", "unauthorized"),
+                                         ("Tests.EditMode", "Unity.PerformanceTesting", "unauthorized"),
+                                         ("UI", "Unity.Addressables", "unknown external"),
+                                         ("UI", "Unknown", "unknown external")):
+            self.assembly("Sandspire." + consumer, [target])
+            output = self.run_check().stdout
+            for part in (consumer, "references", target, reason):
+                self.assertIn(part, output)
+            (self.root / "Assets" / ("Sandspire." + consumer + ".asmdef")).unlink()
+
+    def test_external_policy_uses_candidate_source(self):
+        self.assembly("Sandspire.UI", ["Unity.Localization"])
+        path = self.external_policy([("Sandspire.UI", "references", "Unity.Localization")])
+        self.assertEqual(self.run_check().returncode, 0)
+        self.external_policy([])
+        result = self.run_check()
+        self.assertNotEqual(result.returncode, 0)
+        for part in ("Sandspire.UI", "references", "Unity.Localization", "unknown external"):
+            self.assertIn(part, result.stdout)
+        for reason in ("missing", "unreadable", "malformed", "ambiguous"):
+            path = self.external_policy([])
+            if reason == "missing":
+                path.unlink()
+            elif reason == "unreadable":
+                path.unlink()
+                path.mkdir()
+            elif reason == "malformed":
+                path.write_text("invalid")
+            else:
+                path.write_text(path.read_text() * 2)
+            result = self.run_check()
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(str(path), result.stdout)
+            self.assertIn(reason, result.stdout)
+            if path.is_dir():
+                path.rmdir()
+
+    def test_reference_resolution(self):
+        self.external_policy([("Sandspire.Content", "precompiledReferences", "Newtonsoft.Json.dll")])
+        self.assembly("Newtonsoft.Json.dll", guid="abc")
+        for ref in ("Newtonsoft.Json.dll", "GUID:abc"):
+            for consumer, allowed in (("Content", True), ("UI", False)):
+                self.assembly("Sandspire." + consumer)
+                path = self.root / "Assets" / ("Sandspire." + consumer + ".asmdef")
+                data = json.loads(path.read_text())
+                data["precompiledReferences"] = [ref]
+                path.write_text(json.dumps(data))
+                result = self.run_check()
+                self.assertEqual(result.returncode == 0, allowed)
+                if not allowed:
+                    for part in (consumer, "precompiledReferences", ref, "unauthorized"):
+                        self.assertIn(part, result.stdout)
+                path.unlink()
+        self.assembly("Sandspire.UI", ["GUID:missing", "Missing"])
+        output = self.run_check().stdout
+        for part in ("GUID:missing", "unresolved or ambiguous", "Missing", "missing or unknown"):
+            self.assertIn(part, output)
+        self.assembly("Other", guid="abc")
+        self.assembly("Sandspire.UI", ["GUID:abc"])
+        self.assertIn("ambiguous", self.run_check().stdout)
+        (self.root / "Assets/Other.asmdef").write_text(json.dumps({"name": "Newtonsoft.Json.dll"}))
+        self.assembly("Sandspire.UI", ["Newtonsoft.Json.dll"])
+        self.assertIn("ambiguous reference", self.run_check().stdout)
+        self.assembly("Sandspire.Foundation")
+        path = self.root / "Assets/Sandspire.UI.asmdef"
+        data = json.loads(path.read_text())
+        data["references"], data["precompiledReferences"] = [], ["Sandspire.Foundation"]
+        path.write_text(json.dumps(data))
+        self.assertIn("internal assembly is not a DLL", self.run_check().stdout)
+
+    def test_external_refs_excluded_from_counts(self):
+        names = ["Movement", "Combat", "Skills", "Enemies", "Bosses", "Rooms", "Economy", "Progression",
+                 "Runs", "Content", "Presentation"]
+        for name in names + ["Foundation", "Contracts"]:
+            self.assembly("Sandspire." + name)
+        sources = (("Content", 4), ("Runs", 6), ("Gameplay.Unity", 10))
+        self.external_policy([("Sandspire." + source, "references", "External") for source, _ in sources])
+        for source, limit in sources:
+            for count in (limit, limit + 1):
+                targets = ["Sandspire." + n for n in names if n != source][:count]
+                refs = targets + ["Sandspire.Foundation", "Sandspire.Contracts", "External"]
+                self.assembly("Sandspire." + source, refs)
+                output = self.run_check().stdout
+                self.assertEqual(f"{count} internal refs (max {limit})" in output, count > limit)
+                if count > limit and source == "Content":
+                    self.assertIn("forbidden refs", output)
+            self.assembly("Sandspire." + source)
+        for source in ("Editor", "Composition"):
+            self.assembly("Sandspire." + source, ["Sandspire." + n for n in names])
+            self.assertNotIn("internal refs (max", self.run_check().stdout)
+            self.assembly("Sandspire." + source)
+
+    def test_production_to_test_references(self):
+        self.assembly("Sandspire.Tests.EditMode")
+        for source in ("Sandspire.Foundation", "Sandspire.Editor", "Sandspire.Composition"):
+            self.assembly(source, ["Sandspire.Tests.EditMode"])
+            output = self.run_check().stdout
+            for part in (source, "Sandspire.Tests.EditMode", "production-to-test"):
+                self.assertIn(part, output)
+            self.assembly(source)
+
+    def test_external_refs_excluded_from_dag(self):
+        self.external_policy([("Sandspire.Presentation", "references", "External")])
+        self.assembly("Sandspire.Foundation")
+        self.assembly("Sandspire.Presentation", ["Sandspire.Foundation", "External"])
+        self.assertEqual(self.run_check().returncode, 0)
+        script = "import runpy,sys; sys.argv=[sys.argv[1],sys.argv[2]]; sys.exit=lambda _:None; "
+        script += "print(runpy.run_path(sys.argv[0])['graph'])"
+        result = subprocess.run([sys.executable, "-c", script, str(CHECK), str(self.root)],
+                                capture_output=True, text=True)
+        self.assertIn("'Sandspire.Presentation': {'Sandspire.Foundation'}", result.stdout)
+        self.assembly("Sandspire.Foundation", ["Sandspire.Presentation"])
+        self.assertIn("dependency cycle", self.run_check().stdout)
+
+    def test_no_engine_references(self):
+        self.external_policy([("Sandspire.Content", "precompiledReferences", "Newtonsoft.Json.dll")])
+        self.assembly("Sandspire.Content")
+        path = self.root / "Assets/Sandspire.Content.asmdef"
+        data = json.loads(path.read_text())
+        data["precompiledReferences"] = ["Newtonsoft.Json.dll"]
+        path.write_text(json.dumps(data))
+        self.assertEqual(self.run_check().returncode, 0)
+        data["noEngineReferences"] = False
+        path.write_text(json.dumps(data))
+        self.assertIn("noEngineReferences", self.run_check().stdout)
+        path = self.root / "Assets/Sandspire.Content.asmdef"
+        data = json.loads(path.read_text())
+        del data["noEngineReferences"]
+        path.write_text(json.dumps(data))
+        self.assertIn("noEngineReferences", self.run_check().stdout)
 
 
 if __name__ == "__main__":
