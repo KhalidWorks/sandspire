@@ -15,7 +15,7 @@ namespace Sandspire.Editor
     public static class BuiltInTraceScenario
     {
         private const string RecipePath = "Assets/Tests/EditMode/BuiltInTraceInputs.json";
-        internal const string RecipeHash = "b08d67dd66c8d1d5c5a266f49723b1f2419df4301208fc4913e69c06c55628a9";
+        private const string RecipeHash = "b08d67dd66c8d1d5c5a266f49723b1f2419df4301208fc4913e69c06c55628a9";
         public readonly struct Observation
         {
             public readonly int FrameIndex;
@@ -40,12 +40,11 @@ namespace Sandspire.Editor
             void Setup(BuiltInHeroOracle hero, string id, int frames, int targets);
             void Observe(Observation observation, int targetIndex);
             void FrameExited(int frame, float admissionScale);
+            void Detached(Action replay);
         }
-
         public static void Preflight() => LoadValidated();
         internal static string ReadRecipe() =>
             ReadPinned(Path.GetDirectoryName(Application.dataPath), RecipePath, RecipeHash, true);
-
         public static void Replay(string scenarioId, Action<Observation> observe)
         {
             var recipe = LoadValidated();
@@ -53,14 +52,12 @@ namespace Sandspire.Editor
             Require(scenario != null, $"cases/{scenarioId}", "Unknown scenario.");
             ReplayCase(recipe, scenario, (observation, _) => observe?.Invoke(observation), null);
         }
-
         internal static void ReplayAll(IReplaySink sink)
         {
             var recipe = LoadValidated();
             foreach (var scenario in recipe.cases)
                 ReplayCase(recipe, scenario, sink.Observe, sink);
         }
-
         private static void ReplayCase(Recipe recipe, Scenario scenario, Action<Observation, int> observe,
             IReplaySink sink)
         {
@@ -68,8 +65,8 @@ namespace Sandspire.Editor
             try { BuiltInHeroOracle.RunAscent(false, hero => Drive(hero, recipe, scenario, (observe, sink))); }
             finally
             {
-                Require(SceneManager.GetActiveScene() == active || SceneManager.SetActiveScene(active),
-                    "scene setup", "Could not restore active scene.");
+                if (SceneManager.GetActiveScene() != active)
+                    Require(SceneManager.SetActiveScene(active), "scene setup", "Could not restore active scene.");
             }
         }
         private static Recipe LoadValidated()
@@ -206,7 +203,7 @@ namespace Sandspire.Editor
             for (int i = 0; i < recipe.targets.Length; i++)
                 Require(hero.TargetAlive(i) == recipe.targets[i].alive, recipe.targets[i].id, "Initial logical life");
             hero.HitStop.TimeScale = recipe.initial.scale;
-            int frame = 0;
+            int frame = -1;
             void Event(BuiltInHeroOracle.Event kind, int target, Vector2 direction)
             {
                 string id = target < 0 ? null : recipe.targets[target].id;
@@ -219,21 +216,24 @@ namespace Sandspire.Editor
                 Require(index >= 0, scenario.id, "Contact from an unknown isolated collider");
                 callbacks.Observe(new Observation(frame, recipe.boxes[index].id, contact), -1);
             }
+            var screen = new Vector2Int(recipe.screen.x, recipe.screen.y);
+            void ReplayFrames(IReplaySink sink)
+            {
+                for (frame = 0; frame < scenario.frames.Length; frame++)
+                    DriveFrame(hero, scenario.frames[frame], screen, (scenario.id, frame, sink));
+            }
             hero.Observed += Event;
             hero.StepCompleted += Step;
             hero.ContactResolved += Contact;
-            try
-            {
+            try {
                 callbacks.Sink?.Setup(hero, scenario.id, scenario.frames.Length, recipe.targets.Length);
-                var screen = new Vector2Int(recipe.screen.x, recipe.screen.y);
-                for (; frame < scenario.frames.Length; frame++)
-                    DriveFrame(hero, scenario.frames[frame], screen, (scenario.id, frame, callbacks.Sink));
+                ReplayFrames(callbacks.Sink);
             }
-            finally
-            {
+            finally {
                 hero.ContactResolved -= Contact;
                 hero.StepCompleted -= Step;
                 hero.Observed -= Event;
+                if (frame < 0) callbacks.Sink?.Detached(() => ReplayFrames(null));
             }
         }
         private static void DriveFrame(BuiltInHeroOracle hero, FrameInput input, Vector2Int screen,

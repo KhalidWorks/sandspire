@@ -3,10 +3,10 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
-using System.Text;
 using UnityEditor;
 using UnityEditorInternal;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 namespace Sandspire.Editor
 {
     public static class BuiltInTraceCapture
@@ -20,10 +20,7 @@ namespace Sandspire.Editor
                 if (path == null)
                     throw new ArgumentException("Supply -tracePath with an output file outside the checkout.");
                 string sha = Argument(args, "-traceCommit") ?? Environment.GetEnvironmentVariable("SANDSPIRE_SHA");
-                if (!Core.BuildSha.IsValid(sha))
-                    throw new ArgumentException("Supply the tested 40-character lowercase SHA in -traceCommit " +
-                        "or SANDSPIRE_SHA.");
-                CaptureTo(path, null, sha);
+                CaptureTo(path, sha);
             }
             catch (Exception failure)
             {
@@ -31,7 +28,6 @@ namespace Sandspire.Editor
                 EditorApplication.Exit(1);
             }
         }
-
         private static string Argument(string[] args, string name)
         {
             int index = Array.IndexOf(args, name);
@@ -40,34 +36,37 @@ namespace Sandspire.Editor
                 throw new ArgumentException($"Supply a value for {name}.");
             return args[index + 1];
         }
-
         public static void Capture(string tracePath) =>
-            CaptureTo(tracePath, null, Environment.GetEnvironmentVariable("SANDSPIRE_SHA"));
-
-        internal static void CaptureTo(string tracePath, Action<object> afterReplaySetup, string testedCommit)
+            CaptureTo(tracePath, Environment.GetEnvironmentVariable("SANDSPIRE_SHA"));
+        /// <summary>Runs capture with scoped callbacks for replay setup and failed-setup cleanup.</summary>
+        public static void CaptureWithReplayHooks(string tracePath, Action<string, Scene> afterSetup,
+            Action<Func<int>> afterDetach) =>
+            CaptureTo(tracePath, Environment.GetEnvironmentVariable("SANDSPIRE_SHA"),
+                new ReplayCapture(afterSetup, afterDetach));
+        private static void CaptureTo(string tracePath, string testedCommit, ReplayCapture capture = null)
         {
             string root = Path.GetDirectoryName(Application.dataPath);
             string destination = ValidatePath(root, tracePath);
+            if (!Core.BuildSha.IsValid(testedCommit))
+                throw new ArgumentException("Supply the tested 40-character lowercase SHA in -traceCommit " +
+                    "or SANDSPIRE_SHA.");
             string staging = Path.Combine(Path.GetDirectoryName(destination), Path.GetRandomFileName());
-            using (var stream = new FileStream(staging, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            using var stream = new FileStream(staging, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+            try
             {
-                try
-                {
-                    using (var writer = new StreamWriter(stream, new UTF8Encoding(false)))
-                        WriteTrace(writer, testedCommit, afterReplaySetup);
-                    if (ValidatePath(root, tracePath) != destination)
-                        throw new IOException("Trace output directory changed during capture.");
-                    File.Move(staging, destination);
-                }
-                catch
-                {
-                    stream.Dispose();
-                    File.Delete(staging);
-                    throw;
-                }
+                using (var writer = new StreamWriter(stream))
+                    WriteTrace(writer, testedCommit, capture ?? new ReplayCapture());
+                if (ValidatePath(root, tracePath) != destination)
+                    throw new IOException("Trace output directory changed during capture.");
+                File.Move(staging, destination);
+            }
+            catch
+            {
+                stream.Dispose();
+                File.Delete(staging);
+                throw;
             }
         }
-
         private static string ValidatePath(string root, string path)
         {
             if (string.IsNullOrWhiteSpace(path))
@@ -88,7 +87,6 @@ namespace Sandspire.Editor
                 throw new IOException("Trace output must be a fresh file path.");
             return resolved;
         }
-
         private static string Resolve(string directory) =>
             Path.GetFullPath(Unsupported.ResolveSymlinks(directory));
         private static void RejectUnresolvedLinks(string directory)
@@ -97,7 +95,6 @@ namespace Sandspire.Editor
                 if ((parent.Attributes & FileAttributes.ReparsePoint) != 0)
                     throw new IOException("Could not resolve a link in the trace output directory.");
         }
-
         private static void EnsureOutside(string root, string path)
         {
             string prefix = root.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
@@ -105,23 +102,20 @@ namespace Sandspire.Editor
                 path.Equals(root, StringComparison.OrdinalIgnoreCase))
                 throw new ArgumentException("Trace output must be outside the checkout.", nameof(path));
         }
-
-        private static void WriteTrace(TextWriter writer, string testedCommit, Action<object> setup)
+        private static void WriteTrace(TextWriter writer, string testedCommit, ReplayCapture capture)
         {
-            var capture = new ReplayCapture(setup);
             BuiltInTraceScenario.ReplayAll(capture);
             string recipeText = BuiltInTraceScenario.ReadRecipe();
             var provenance = JsonUtility.FromJson<RecipeProvenance>(recipeText).provenance;
             writer.Write("{\"schemaVersion\":1,\"environment\":");
             writer.Write(JsonUtility.ToJson(new CaptureEnvironment(testedCommit, provenance)));
             // Keep the ordered inputs verbatim, excluding the historical controller's host evidence.
-            writer.Write(",\"recipe\":{\n");
-            writer.Write(recipeText.Substring(recipeText.IndexOf("  \"units\":", StringComparison.Ordinal)).TrimEnd());
+            int inputs = recipeText.IndexOf("  \"units\":", StringComparison.Ordinal);
+            writer.Write(",\"recipe\":{\n" + recipeText.Substring(inputs).TrimEnd());
             writer.Write(",\"cases\":[");
             writer.Write(string.Join(",", capture.Cases.Select(item => JsonUtility.ToJson(item))));
             writer.Write("]}\n");
         }
-
         [Serializable]
         private sealed class RecipeProvenance
         {
@@ -132,7 +126,6 @@ namespace Sandspire.Editor
                 public string sourceCommit = "", observedTestedCommit = "";
             }
         }
-
         [Serializable]
         private sealed class CaptureEnvironment
         {
@@ -144,7 +137,7 @@ namespace Sandspire.Editor
             {
                 sourceCommit = provenance.sourceCommit;
                 observedTestedCommit = provenance.observedTestedCommit;
-                testedCommit = Core.BuildSha.IsValid(commit) ? commit : "";
+                testedCommit = commit;
                 unityVersion = Application.unityVersion;
                 unityRevision = InternalEditorUtility.GetFullUnityVersion();
                 editorPlatform = Application.platform.ToString();
@@ -156,23 +149,23 @@ namespace Sandspire.Editor
                 headless = SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null;
             }
         }
-
         [Serializable]
         private sealed class ReplayCase
         {
             public string id;
             public FrameTrace[] frames;
         }
-
         private sealed class ReplayCapture : BuiltInTraceScenario.IReplaySink
         {
-            private readonly Action<object> _afterSetup;
+            private readonly Action<string, Scene> _afterSetup;
+            private readonly Action<Func<int>> _afterDetach;
             private BuiltInHeroOracle _hero;
             private FrameTrace _frame;
             private int _targetCount;
             internal List<ReplayCase> Cases { get; } = new();
 
-            internal ReplayCapture(Action<object> afterSetup) => _afterSetup = afterSetup;
+            internal ReplayCapture(Action<string, Scene> afterSetup = null, Action<Func<int>> afterDetach = null) =>
+                (_afterSetup, _afterDetach) = (afterSetup, afterDetach);
 
             public void Setup(BuiltInHeroOracle hero, string id, int frames, int targets)
             {
@@ -180,7 +173,7 @@ namespace Sandspire.Editor
                 _targetCount = targets;
                 _frame = new FrameTrace { entryScale = hero.HitStop.TimeScale };
                 Cases.Add(new ReplayCase { id = id, frames = new FrameTrace[frames] });
-                _afterSetup?.Invoke(hero);
+                _afterSetup?.Invoke(id, hero.ReplayScene);
             }
 
             public void Observe(BuiltInTraceScenario.Observation observation, int targetIndex)
@@ -203,6 +196,16 @@ namespace Sandspire.Editor
                 _frame.observations.Add(sample);
             }
 
+            public void Detached(Action replay)
+            {
+                _afterDetach?.Invoke(() =>
+                {
+                    int before = _frame.observations.Count;
+                    replay();
+                    return _frame.observations.Count - before;
+                });
+            }
+
             public void FrameExited(int index, float admissionScale)
             {
                 _frame.index = index;
@@ -213,7 +216,6 @@ namespace Sandspire.Editor
                 _frame = new FrameTrace { entryScale = _frame.exitScale };
             }
         }
-
         [Serializable]
         private sealed class FrameTrace
         {
@@ -242,7 +244,6 @@ namespace Sandspire.Editor
                 exit = Snapshot("FrameExit", hero);
             }
         }
-
         [Serializable]
         private sealed class SampleDto
         {
@@ -253,7 +254,6 @@ namespace Sandspire.Editor
             public float scale, dashTimeLeft, slashTimeLeft;
             public bool landed, targetAlive;
         }
-
         private static SampleDto Snapshot(string kind, BuiltInHeroOracle hero)
         {
             var model = hero.Model;

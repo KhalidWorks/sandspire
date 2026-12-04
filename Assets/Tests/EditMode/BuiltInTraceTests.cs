@@ -15,7 +15,6 @@ namespace Sandspire.Tests
     {
         private const string EditorAssembly = ", Assembly-CSharp-Editor";
         private const string TestCommit = "0123456789abcdef0123456789abcdef01234567";
-        private const string Events = "Observed StepCompleted ContactResolved";
         private static Type EditorType(string name) => Type.GetType("Sandspire.Editor." + name + EditorAssembly, true);
         private static Type CaptureType => EditorType("BuiltInTraceCapture");
         private static Action<string> Capture =>
@@ -28,41 +27,36 @@ namespace Sandspire.Tests
             ((Action)EditorType("BuiltInTraceScenario").GetMethod("Preflight").CreateDelegate(typeof(Action)))();
 
         [Test]
-        public void Capture_WritesCompleteTrace()
+        public void Capture_WritesCompleteTrace() => WithDirectory(dir =>
         {
-            WithDirectory(dir =>
-            {
-                string json = ReadCapture(dir);
-                var trace = JsonUtility.FromJson<Trace>(json);
-                var recipePath = Path.Combine(Application.dataPath, "Tests/EditMode/BuiltInTraceInputs.json");
-                string pinnedJson = File.ReadAllText(recipePath).Replace("\r\n", "\n");
-                var pinned = JsonUtility.FromJson<Trace>(pinnedJson);
-                Assert.That(trace.schemaVersion, Is.EqualTo(1));
-                Assert.That(trace.environment.sourceCommit, Is.EqualTo(pinned.provenance.sourceCommit));
-                Assert.That(trace.environment.observedTestedCommit, Is.EqualTo(pinned.provenance.observedTestedCommit));
-                Assert.That(trace.environment.testedCommit, Is.EqualTo(TestCommit));
-                Assert.That(trace.environment.unityVersion, Is.EqualTo(Application.unityVersion));
-                Assert.That(trace.environment.unityRevision, Does.Contain("40e81493c67d"));
-                Assert.That(trace.environment.editorPlatform, Is.EqualTo(Application.platform.ToString()));
-                Assert.That(trace.environment.graphicsApi, Is.EqualTo(SystemInfo.graphicsDeviceType.ToString()));
-                Assert.That(trace.environment.scriptingBackend, Is.EqualTo("Mono"));
-                Assert.That(trace.environment.pipeline, Is.EqualTo("Built-in"));
-                string inputs = pinnedJson.Substring(pinnedJson.IndexOf("  \"units\":", StringComparison.Ordinal));
-                Assert.That(json, Does.Contain("\"recipe\":{\n" + inputs.TrimEnd()));
-                Assert.That(json, Does.Not.Contain(dir));
-                foreach (string required in RequiredFields.Split(' '))
-                    Assert.That(json, Does.Contain("\"" + required + "\""), required);
-                Assert.That(trace.cases.Select(item => item.id), Is.EqualTo(pinned.cases.Select(item => item.id)));
-                for (int i = 0; i < trace.cases.Length; i++)
-                    CheckOrder(trace.cases[i], pinned.cases[i]);
-            });
-        }
-
+            string json = ReadCapture(dir);
+            var trace = JsonUtility.FromJson<Trace>(json);
+            string recipePath = Path.Combine(Application.dataPath, "Tests/EditMode/BuiltInTraceInputs.json");
+            string pinnedJson = File.ReadAllText(recipePath).Replace("\r\n", "\n");
+            var pinned = JsonUtility.FromJson<Trace>(pinnedJson);
+            Assert.That(trace.schemaVersion, Is.EqualTo(1));
+            Assert.That(trace.environment.sourceCommit, Is.EqualTo(pinned.provenance.sourceCommit));
+            Assert.That(trace.environment.observedTestedCommit, Is.EqualTo(pinned.provenance.observedTestedCommit));
+            Assert.That((trace.environment.testedCommit, trace.environment.unityVersion),
+                Is.EqualTo((TestCommit, Application.unityVersion)));
+            Assert.That(trace.environment.unityRevision, Does.Contain("40e81493c67d"));
+            Assert.That(trace.environment.editorPlatform, Is.EqualTo(Application.platform.ToString()));
+            Assert.That(trace.environment.graphicsApi, Is.EqualTo(SystemInfo.graphicsDeviceType.ToString()));
+            Assert.That((trace.environment.scriptingBackend, trace.environment.pipeline),
+                Is.EqualTo(("Mono", "Built-in")));
+            string inputs = pinnedJson.Substring(pinnedJson.IndexOf("  \"units\":", StringComparison.Ordinal));
+            Assert.That(json, Does.Contain("\"recipe\":{\n" + inputs.TrimEnd()));
+            Assert.That(json, Does.Not.Contain(dir));
+            foreach (string required in RequiredFields.Split(' '))
+                Assert.That(json, Does.Contain("\"" + required + "\""), required);
+            Assert.That(trace.cases.Select(item => item.id), Is.EqualTo(pinned.cases.Select(item => item.id)));
+            for (int i = 0; i < trace.cases.Length; i++)
+                CheckOrder(trace.cases[i], pinned.cases[i]);
+        });
         private const string RequiredFields =
             "headless batchMode architecture physics screen initial targetPoses touches scaledDelta admissionScale " +
             "entryScale exitScale exit targetsAlive position velocity state charges maxCharges " +
             "dashCount dashTimeLeft slashTimeLeft identity point normal segment vector landed targetAlive";
-
         private static void CheckOrder(Scenario actual, Scenario pinned)
         {
             Assert.That(actual.frames.Select(frame => frame.index),
@@ -73,7 +67,7 @@ namespace Sandspire.Tests
                 Assert.That(frame.admissionScale, Is.EqualTo(pinned.frames[i].admissionScale));
                 Assert.That(frame.targetsAlive.Length, Is.EqualTo(3));
                 Assert.That(frame.exit.kind, Is.EqualTo("FrameExit"));
-                var steps = frame.observations.Where(item => item.kind == "Step").ToArray();
+                var steps = Steps(frame);
                 Assert.That(steps.Length, Is.LessThanOrEqualTo(12));
                 Assert.That(steps.Select(item => item.step), Is.EqualTo(Enumerable.Range(1, steps.Length)));
                 CheckContacts(frame.observations);
@@ -82,11 +76,8 @@ namespace Sandspire.Tests
                 .Where(item => item.kind != "Response").Select(item => Key(frame.index, item))).ToArray();
             Assert.That(ordered, Is.EqualTo(OracleOrder(actual.id)));
         }
-
         private static void CheckContacts(Sample[] observations)
         {
-            var kinds = observations.Where(sample => sample.kind == "Contact" || sample.kind == "Response")
-                .Select(sample => sample.kind);
             for (int i = 0; i < observations.Length; i++)
             {
                 var contact = observations[i];
@@ -96,12 +87,11 @@ namespace Sandspire.Tests
                 Assert.That(Key(0, response), Is.EqualTo(
                     $"0/Response/{contact.identity}/{contact.step}/{contact.segment}"));
             }
-            Assert.That(kinds.Count(kind => kind == "Response"), Is.EqualTo(kinds.Count(kind => kind == "Contact")));
+            Assert.That(observations.Count(item => item.kind == "Response"),
+                Is.EqualTo(observations.Count(item => item.kind == "Contact")));
         }
-
         private static string Key(int frame, Sample sample) =>
             $"{frame}/{sample.kind}/{sample.identity ?? ""}/{sample.step}/{sample.segment}";
-
         private static List<string> OracleOrder(string id)
         {
             var result = new List<string>();
@@ -112,7 +102,6 @@ namespace Sandspire.Tests
             replay.Invoke(null, new object[] { id, Expression.Lambda(call, parameter).Compile() });
             return result;
         }
-
         private static string OracleKey(object item)
         {
             int frame = (int)Field(item, "FrameIndex");
@@ -144,6 +133,7 @@ namespace Sandspire.Tests
         public void Contact_ChangesMotion()
         {
             var samples = ReplayCase("swept-contact-response").frames.SelectMany(frame => frame.observations).ToArray();
+            Assert.That(samples.Select(item => item.kind), Does.Contain("Swipe"));
             int index = Array.FindIndex(samples, item => item.kind == "Contact" && item.identity == "Room/WallR");
             Assert.That(index, Is.GreaterThan(0));
             var contact = samples[index];
@@ -185,8 +175,7 @@ namespace Sandspire.Tests
         public void StoppedSwipe_PreservesLegacyOrder()
         {
             var frames = ReplayCase("swipe-during-hit-stop").frames;
-            Assert.That(frames[0].entryScale, Is.EqualTo(1));
-            Assert.That(frames[0].exitScale, Is.EqualTo(0.05f));
+            Assert.That((frames[0].entryScale, frames[0].exitScale), Is.EqualTo((1f, 0.05f)));
             var stopped = frames[1];
             Assert.That(stopped.observations.Select(item => item.kind), Is.EqualTo(new[] { "Swipe", "Dash" }));
             Assert.That(stopped.observations[1].scale, Is.EqualTo(stopped.entryScale));
@@ -215,28 +204,28 @@ namespace Sandspire.Tests
             var setup = SceneSnapshot();
             var state = GlobalState();
             string path = Path.Combine(dir, "failed.json");
-            var capture = CaptureType.GetMethod("CaptureTo", BindingFlags.Static | BindingFlags.NonPublic);
-            object oracle = null;
+            var capture = (Action<string, Action<string, Scene>, Action<Func<int>>>)CaptureType
+                .GetMethod("CaptureWithReplayHooks").CreateDelegate(
+                    typeof(Action<string, Action<string, Scene>, Action<Func<int>>>));
             Scene room = default;
             GameObject[] roots = null;
+            int? forwarded = null;
             var failure = new IOException("Induced failure after isolated replay setup");
-            void Fail(object hero)
+            void Fail(string id, Scene scene)
             {
-                oracle = hero;
-                room = (Scene)hero.GetType().GetProperty("ReplayScene", BindingFlags.NonPublic |
-                    BindingFlags.Instance).GetValue(hero);
+                if (id != "swept-contact-response") return;
+                room = scene;
                 roots = room.GetRootGameObjects();
                 Assert.That(roots, Is.Not.Empty);
                 Assert.That(room.GetPhysicsScene(), Is.Not.EqualTo(Physics.defaultPhysicsScene));
-                foreach (string name in Events.Split(' ')) Assert.That(Subscription(hero, name), Is.Not.Null);
                 Assert.That(Directory.GetFiles(dir).Length, Is.EqualTo(1));
                 throw failure;
             }
-            var thrown = Assert.Throws<TargetInvocationException>(() =>
-                capture.Invoke(null, new object[] { path, (Action<object>)Fail, TestCommit }));
-            Assert.That(thrown.InnerException, Is.SameAs(failure));
+            // This pinned case emits regular events, completed steps and swept contacts.
+            var thrown = Assert.Throws<IOException>(() => capture(path, Fail, replay => forwarded = replay()));
+            Assert.That(thrown, Is.SameAs(failure));
+            Assert.That(forwarded, Is.Zero);
             Assert.That((room.IsValid(), roots.All(root => root == null)), Is.EqualTo((false, true)));
-            foreach (string name in Events.Split(' ')) Assert.That(Subscription(oracle, name), Is.Null);
             Assert.That(SceneSnapshot(), Is.EqualTo(setup));
             Assert.That(GlobalState(), Is.EqualTo(state));
             Assert.That(Directory.GetFileSystemEntries(dir), Is.Empty);
@@ -245,8 +234,8 @@ namespace Sandspire.Tests
         [Test]
         public void Capture_UsesExactEditorEntryPoint()
         {
-            Assert.That(CaptureType.Assembly.GetName().Name, Is.EqualTo("Assembly-CSharp-Editor"));
-            Assert.That(CaptureType.FullName, Is.EqualTo("Sandspire.Editor.BuiltInTraceCapture"));
+            Assert.That(CaptureType.AssemblyQualifiedName.Split(',').Take(2).Select(part => part.Trim()),
+                Is.EqualTo(new[] { "Sandspire.Editor.BuiltInTraceCapture", "Assembly-CSharp-Editor" }));
             Assert.That(new[] { Entry(), Entry(typeof(string)) }.Select(method => method?.ReturnType),
                 Is.All.EqualTo(typeof(void)));
             Assert.Throws<ArgumentException>(() => Capture(""));
@@ -254,29 +243,19 @@ namespace Sandspire.Tests
             Assert.That(GetType().Assembly.GetReferencedAssemblies().Select(item => item.Name),
                 Does.Not.Contain("Assembly-CSharp-Editor"));
         }
-
         private static object Field(object instance, string name) =>
             instance.GetType().GetField(name).GetValue(instance);
-
-        private static object Subscription(object hero, string name) =>
-            hero.GetType().GetField(name, BindingFlags.NonPublic | BindingFlags.Instance).GetValue(hero);
-
         private static object GlobalState() => (
             Time.timeScale, Time.fixedDeltaTime, Time.maximumDeltaTime, Time.maximumParticleDeltaTime,
             JsonUtility.ToJson(UnityEngine.Random.state), Physics.simulationMode, Physics.gravity,
             Physics.defaultContactOffset, Physics.queriesHitBackfaces, Physics.queriesHitTriggers,
             typeof(Physics).GetProperty("autoSyncTransforms").GetValue(null));
-
-        private static Scenario ReplayCase(string id)
-        {
-            Scenario result = null;
-            WithDirectory(dir => result = JsonUtility.FromJson<Trace>(ReadCapture(dir)).cases.Single(c => c.id == id));
-            return result;
-        }
-
+        private static Scenario ReplayCase(string id) => WithDirectory<Scenario>(dir =>
+            JsonUtility.FromJson<Trace>(ReadCapture(dir)).cases.Single(item => item.id == id));
         private static Sample[] Steps(Frame frame) => frame.observations.Where(item => item.kind == "Step").ToArray();
-
-        private static void WithDirectory(Action<string> action)
+        private static void WithDirectory(Action<string> action) =>
+            WithDirectory(dir => { action(dir); return true; });
+        private static T WithDirectory<T>(Func<string, T> action)
         {
             string dir = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
             Directory.CreateDirectory(dir);
@@ -284,7 +263,7 @@ namespace Sandspire.Tests
             try
             {
                 Environment.SetEnvironmentVariable("SANDSPIRE_SHA", TestCommit);
-                action(dir);
+                return action(dir);
             }
             finally
             {
@@ -292,7 +271,6 @@ namespace Sandspire.Tests
                 Directory.Delete(dir, true);
             }
         }
-
         private static string ReadCapture(string dir)
         {
             string path = Path.Combine(dir, "trace.json");
@@ -300,7 +278,6 @@ namespace Sandspire.Tests
             Assert.That(Directory.GetFiles(dir), Is.EqualTo(new[] { path }));
             return File.ReadAllText(path);
         }
-
         private static object SceneSnapshot() => (
             SceneManager.GetActiveScene().handle, EditorSceneManager.previewSceneCount,
             string.Join("\n", EditorSceneManager.GetSceneManagerSetup()
@@ -313,15 +290,12 @@ namespace Sandspire.Tests
             public Metadata environment, provenance;
             public Scenario[] cases;
         }
-
         [Serializable] private sealed class Metadata
         {
             public string sourceCommit, observedTestedCommit, testedCommit, unityVersion, unityRevision;
             public string editorPlatform, scriptingBackend, graphicsApi, pipeline;
         }
-
         [Serializable] private sealed class Scenario { public string id; public Frame[] frames; }
-
         [Serializable] private sealed class Frame
         {
             public int index;
@@ -330,7 +304,6 @@ namespace Sandspire.Tests
             public bool[] targetsAlive;
             public Sample exit;
         }
-
         [Serializable] private sealed class Sample
         {
             public string kind, identity;
