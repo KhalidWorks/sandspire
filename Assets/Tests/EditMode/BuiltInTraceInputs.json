@@ -1,0 +1,184 @@
+{
+  "schemaVersion": 1,
+  "provenance": {
+    "sourceCommit": "9bc343cb2188ec8f12c741071185ba9054ded79b", "lockCommit": "c682f949a8235439e639979126bf7169b575d480",
+    "historicalProofCommit": "42352fe1077081c62d6efd5a1bb740157c0f339a", "historicalOracleCommit": "ae89b07a10788d59454ecded8a4070501287006d",
+    "historicalOraclePins": [
+      {"path": "Assets/Editor/BuiltInHeroOracle.cs", "sha256": "219ef917d3f4a010949b84b88f04ba2e121e16ec0d17200faeec732b640f8ffa"},
+      {"path": "Assets/Editor/BuiltInHeroOracle.cs.meta", "sha256": "e80fa3aadd29e7f76202d53f71e5522174f45aad853d8fa0901118334d118372"},
+      {"path": "Assets/Editor/BuiltInHitStopOracle.cs", "sha256": "1a4d0ce644d8de8e0400808ed134ccfa26a650938b013884fb354905797423b9"},
+      {"path": "Assets/Editor/BuiltInHitStopOracle.cs.meta", "sha256": "ac4c92c5dbdc5a6f4ea359e1ac675a38b24fbd33441eb87006bdbf231f929553"},
+      {"path": "Assets/Editor/BuiltInOracleInputs.cs", "sha256": "f5f1c9dd16e6b8fb0e5cfeb9a9ed0820d4ad0403dd952c0a0a0dc31c8c164972"},
+      {"path": "Assets/Editor/BuiltInOracleInputs.cs.meta", "sha256": "4d1b7c95ee09fd0c6739466ff486edfe3c14241d353cf1dbf83b214074403f94"}
+    ],
+    "observedTestedCommit": "7388c00eeec464b4cdd30455bf5f8df9c0d37190", "observedBaseCommit": "5e3bf4a4e23e22fcc58ab1b8a3d361bbbc354cd1",
+    "observedMergedCommit": "0509a9c7775a46c108af24e5906155d3ecf81c65", "observedTree": "ed31eda43386f0dc9abe7fd845854a0bac2c277f",
+    "controllerAttempt": "3f5e47bd09da7d7d1be1d5ef", "controllerLane": "local-windows", "controllerUnity": "6000.6.10f1",
+    "controllerFinishedUtc": "2026-12-04T17:57:46Z", "controllerStage": "unity", "controllerStageResult": "PASS",
+    "controllerEditMode": {"total": 34, "passed": 34, "failed": 0, "skipped": 0}, "planReceipt": "verified",
+    "sourceInputPins": [
+      {"path": "Assets/Scripts/HeroController.cs", "sha256": "048fbc060509a0923d880eea486d5a943f70fbc1a41a33bd11f750938476e49a"},
+      {"path": "Assets/Scripts/HeroController.cs.meta", "sha256": "d3476a6bbd5d038ecdc5ed107be64bca13197c1c3a9b24bf05396367ca5be82c"},
+      {"path": "Assets/Scripts/Core/DashModel.cs", "sha256": "8613cd9800e7d76b4307047187683c92941d51a1507d82e3f37adaca0ae94d0e"},
+      {"path": "Assets/Scripts/Core/DashModel.cs.meta", "sha256": "ac3f3c6c75c7ec104134a5d92e4afe597ac15fb6d42940bb94340c08503d11a1"},
+      {"path": "Assets/Scripts/Target.cs", "sha256": "f8958da6be54b00de036ae16a5026ab8cfa42bada57cad4674d94fcc93e2a0b0"},
+      {"path": "Assets/Scripts/Target.cs.meta", "sha256": "990c470baaa66218ea3c2959d08dbc8a36d680d90b7f0c2720ecea9fba34bd8e"},
+      {"path": "Assets/Scripts/DashSettings.cs", "sha256": "ddabc5e9cea36c8e8c2817ee9ada4e309e0373ccd364fcd40df010191a1ff6fe"},
+      {"path": "Assets/Scripts/DashSettings.cs.meta", "sha256": "ab485841825f16d7f0b334dd0686b7549fe849adc39697da45bf44cd926ac358"},
+      {"path": "Assets/Scenes/Ascent.unity", "sha256": "752beeb260d14e8eb34b19dae9b6d1f2845b7937d7bfcc2cffbe5f9ac69dc3bc"},
+      {"path": "Assets/Scenes/Ascent.unity.meta", "sha256": "19549af40dfd7c8426f79ab8e7d043211a39563e734b6a5e489fdc1f0d18c850"},
+      {"path": "Assets/Settings/DashSettings.asset", "sha256": "cc8c94eb60f0abbfb76ea0f410bc114dcbd40d3180a9a8bfd2ef729d62052619"},
+      {"path": "Assets/Settings/DashSettings.asset.meta", "sha256": "d5fb1111a4be7a13937f120d568586523eaf7fc2d1da7b3cb6294b0692862d84"},
+      {"path": "ProjectSettings/DynamicsManager.asset", "sha256": "785919ec02924b9125bd572087d9e3ceb1844b1cceb3ff6144c1c1f56cd79047"},
+      {"path": "ProjectSettings/TimeManager.asset", "sha256": "3396f52fdc16d445024e01d7a2d99db6f0a37569d1d73c0302e9ffb857d90287"},
+      {"path": "ProjectSettings/TagManager.asset", "sha256": "996628fdc904025b83606bbfbda4fe08c0bbe916475146110e77cdc2f22c2013"},
+      {"path": "ProjectSettings/ProjectVersion.txt", "sha256": "506de9a75cce597f4b897deace2de3e4a1958bc71b788bec3630d82620d996c3"}
+    ],
+    "workspacePins": [
+      {"path": "docs/tasks/PR-008AAA-input-lock.md", "sha256": "8739cda58b93dec724c42f8adb1b2a8d70205d99c7c35e16520e4525423f2a84"},
+      {"path": "docs/tasks/PR-008AAB-oracle-replay.md", "sha256": "91df6c455cef748c04abbec27f2450ce4b75faca2033162160b7f99dcfcaedda"},
+      {"path": "docs/tasks/PR-008ABA-oracle-observation-proof.md", "sha256": "19700713cb247a909c8a1687984732960221d48abe546d13244407fae1ac2b45"},
+      {"path": "Assets/Editor/BuiltInHeroOracle.cs", "sha256": "94937204be4250f1f8b71e80861245a3e4aa53a5c5c3283e55c57a2365332714"},
+      {"path": "Assets/Editor/BuiltInHeroOracle.cs.meta", "sha256": "e80fa3aadd29e7f76202d53f71e5522174f45aad853d8fa0901118334d118372"},
+      {"path": "Assets/Editor/BuiltInHitStopOracle.cs", "sha256": "1a4d0ce644d8de8e0400808ed134ccfa26a650938b013884fb354905797423b9"},
+      {"path": "Assets/Editor/BuiltInHitStopOracle.cs.meta", "sha256": "ac4c92c5dbdc5a6f4ea359e1ac675a38b24fbd33441eb87006bdbf231f929553"},
+      {"path": "Assets/Editor/BuiltInOracleObservations.cs", "sha256": "69f83702d2be3819053e3575b15294ac3bce9433ba6ff52082dca6665093baf4"},
+      {"path": "Assets/Editor/BuiltInOracleObservations.cs.meta", "sha256": "be77dfc42dcfe3d4f490b3217c4a8af7ecae0b68f356374538fb59fb576e6ab4"},
+      {"path": "Assets/Editor/BuiltInOracleInputs.cs", "sha256": "f5f1c9dd16e6b8fb0e5cfeb9a9ed0820d4ad0403dd952c0a0a0dc31c8c164972"},
+      {"path": "Assets/Editor/BuiltInOracleInputs.cs.meta", "sha256": "4d1b7c95ee09fd0c6739466ff486edfe3c14241d353cf1dbf83b214074403f94"}
+    ]
+  },
+  "units": {"position": "Unity units", "swipe": "pixels from bottom-left", "time": "seconds", "rotation": "quaternion"},
+  "scenePath": "Assets/Scenes/Ascent.unity", "pipeline": "Built-in",
+  "rootOrder": ["Sun", "Rim", "Room", "Hero", "Target1", "Target2", "Target3", "Main Camera", "CM Hero", "CamTarget", "HUD"],
+  "boxes": [
+    {"id": "Room/Floor", "name": "Floor", "position": {"x": 0, "y": -6, "z": 0}, "scale": {"x": 12, "y": 12, "z": 4}},
+    {"id": "Room/WallL", "name": "WallL", "position": {"x": -4.5, "y": 18, "z": 0}, "scale": {"x": 1, "y": 50, "z": 4}},
+    {"id": "Room/WallR", "name": "WallR", "position": {"x": 4.5, "y": 18, "z": 0}, "scale": {"x": 1, "y": 50, "z": 4}},
+    {"id": "Room/LedgeTop", "name": "LedgeTop", "position": {"x": -2.2, "y": 10.5, "z": 0}, "scale": {"x": 3.6, "y": 0.6, "z": 4}},
+    {"id": "Room/Ceiling", "name": "Ceiling", "position": {"x": 0, "y": 38.5, "z": 0}, "scale": {"x": 12, "y": 1, "z": 4}}
+  ],
+  "boxDefaults": {
+    "rotation": {"x": 0, "y": 0, "z": 0, "w": 1}, "size": {"x": 1, "y": 1, "z": 1}, "center": {"x": 0, "y": 0, "z": 0}, "layer": 0,
+    "trigger": false, "enabled": true, "active": true
+  },
+  "targetTransformDefaults": {"rotation": {"x": 0, "y": 0, "z": 0, "w": 1}, "scale": {"x": 1, "y": 1, "z": 1}},
+  "targets": [
+    {"id": "Target1", "position": {"x": 1.5, "y": 4, "z": 0}, "radius": 0.6, "layer": 0, "enabled": true, "alive": true},
+    {"id": "Target2", "position": {"x": 3.1, "y": 7, "z": 0}, "radius": 0.6, "layer": 0, "enabled": true, "alive": true},
+    {"id": "Target3", "position": {"x": -2.3, "y": 11.9, "z": 0}, "radius": 0.6, "layer": 0, "enabled": true, "alive": true}
+  ],
+  "targetProcessingOrder": ["Target3", "Target2", "Target1"],
+  "hero": {
+    "settingsPath": "Assets/Settings/DashSettings.asset",
+    "start": {"x": 0, "y": 0, "z": 0}, "spawn": {"x": 0, "y": 0, "z": 0}, "heroHeight": 1.8,
+    "tuning": {
+      "dashSpeed": 26, "dashDuration": 0.2, "carryAfterDash": 0.25, "gravity": 35, "maxFall": 20, "maxCharges": 2, "unlimited": false,
+      "refundOnHit": 1, "slashTime": 0.22, "minSwipe": 0.04, "hitStop": 0.07, "hitStopScale": 0.05, "heroRadius": 0.45, "hitReach": 0.35
+    }
+  },
+  "initial": {
+    "state": "Grounded", "charges": 2, "dashCount": 0, "velocity": {"x": 0, "y": 0}, "dashTimeLeft": 0, "slashTimeLeft": 0, "accumulator": 0,
+    "cleared": false, "scale": 1, "runnerPresent": false, "mousePresent": false, "mouseDown": false, "pendingRelease": -1, "pendingSimMs": -1,
+    "awaitingStep": false, "measureThisFrame": false, "renderSamples": []
+  },
+  "physics": {
+    "queriesHitBackfaces": false, "queriesHitTriggers": true, "autoSyncTransforms": false, "simulationMode": "FixedUpdate",
+    "defaultContactOffset": 0.01, "defaultLayer": "Default", "layerCount": 32,
+    "layerNames": ["Default", "TransparentFX", "Ignore Raycast", "", "Water", "UI", "", "", "", "", "", "", "", "", "", "",
+      "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", ""],
+    "ignoreLayerPairs": []
+  },
+  "time": {"fixedTimestepCount": 2822399, "fixedTimestepRate": 141120000, "maximumDelta": 0.33333334, "maximumParticleDelta": 0.03, "scale": 1},
+  "legacy": {
+    "stepHz": 120, "maxSteps": 12, "discardAtCap": true, "maxSegments": 3, "skin": 0.02, "queryMask": -1, "triggerInteraction": "Ignore",
+    "groundRadiusFactor": 0.95, "groundDistanceExtra": 0.12, "overlapRadiusFactor": 0.8, "overlapCapacity": 1, "landNormalMinY": 0.6,
+    "landMaxVelocityY": 0.01, "movementEpsilonSquared": 1e-08, "targetDirectionMinSpeedSquared": 0.01, "fallResetY": -8,
+    "frameOrder": ["reset-if-requested", "target-poses", "screen", "touch-releases", "scaled-delta", "hero-steps", "hit-stop-runner", "end-of-frame"],
+    "realtimeOrder": ["accepted-release", "first-simulated-frame-end"], "resetBoundary": "fresh-oracle-per-case",
+    "explicitReset": "ResetHero restores spawn, model timers, charges, accumulator and targets before frame poses",
+    "resetPersists": ["dash count", "hit-stop runner", "input latency state"]
+  },
+  "screen": {"x": 1080, "y": 1920},
+  "cases": [
+    {
+      "id": "charge-spend",
+      "frames": [
+        {
+          "targetPoses": [{"x": 1.5, "y": 4, "z": 0}, {"x": 3.1, "y": 7, "z": 0}, {"x": -2.3, "y": 11.9, "z": 0}], "reset": false,
+          "touches": [{"start": {"x": 500, "y": 700}, "end": {"x": 500, "y": 820}, "ended": true, "releaseTime": 0.999}],
+          "scaledDelta": 0.12708333, "admissionScale": 1, "hitUnscaledTimes": [], "runnerUnscaledTimes": [], "realtime": [1.001, 1.005]
+        },
+        {
+          "targetPoses": [{"x": 1.5, "y": 4, "z": 0}, {"x": 3.1, "y": 7, "z": 0}, {"x": -2.3, "y": 11.9, "z": 0}], "reset": false, "touches": [],
+          "scaledDelta": 0.00625, "admissionScale": 1, "hitUnscaledTimes": [], "runnerUnscaledTimes": [], "realtime": []
+        }
+      ]
+    },
+    {
+      "id": "swept-contact-response",
+      "frames": [
+        {
+          "targetPoses": [{"x": 1.5, "y": 4, "z": 0}, {"x": 3.1, "y": 7, "z": 0}, {"x": -2.3, "y": 11.9, "z": 0}], "reset": false,
+          "touches": [{"start": {"x": 500, "y": 700}, "end": {"x": 620, "y": 700}, "ended": true, "releaseTime": 1.999}], "scaledDelta": 0.101,
+          "admissionScale": 1, "hitUnscaledTimes": [], "runnerUnscaledTimes": [], "realtime": [2.001, 2.005]
+        },
+        {
+          "targetPoses": [{"x": 1.5, "y": 4, "z": 0}, {"x": 3.1, "y": 7, "z": 0}, {"x": -2.3, "y": 11.9, "z": 0}], "reset": false, "touches": [],
+          "scaledDelta": 0.06, "admissionScale": 1, "hitUnscaledTimes": [], "runnerUnscaledTimes": [], "realtime": []
+        }
+      ]
+    },
+    {
+      "id": "kill",
+      "frames": [
+        {
+          "targetPoses": [{"x": 0, "y": 1.1, "z": 0}, {"x": 3.1, "y": 7, "z": 0}, {"x": -2.3, "y": 11.9, "z": 0}], "reset": false,
+          "touches": [{"start": {"x": 500, "y": 700}, "end": {"x": 500, "y": 820}, "ended": true, "releaseTime": 2.999}], "scaledDelta": 0.009,
+          "admissionScale": 1, "hitUnscaledTimes": [3], "runnerUnscaledTimes": [3], "realtime": [3.001, 3.005]
+        }
+      ]
+    },
+    {
+      "id": "refund-at-cap",
+      "frames": [
+        {
+          "targetPoses": [{"x": 0, "y": 1, "z": 0}, {"x": 0.2, "y": 1.1, "z": 0}, {"x": -0.2, "y": 1.2, "z": 0}], "reset": false,
+          "touches": [{"start": {"x": 500, "y": 700}, "end": {"x": 500, "y": 820}, "ended": true, "releaseTime": 3.999}], "scaledDelta": 0.009,
+          "admissionScale": 1, "hitUnscaledTimes": [4, 4, 4], "runnerUnscaledTimes": [4], "realtime": [4.001, 4.005]
+        },
+        {
+          "targetPoses": [{"x": 1.5, "y": 4, "z": 0}, {"x": 3.1, "y": 7, "z": 0}, {"x": -2.3, "y": 11.9, "z": 0}], "reset": false, "touches": [],
+          "scaledDelta": 0.004, "admissionScale": 0.05, "hitUnscaledTimes": [], "runnerUnscaledTimes": [4.08], "realtime": []
+        },
+        {
+          "targetPoses": [{"x": 1.5, "y": 4, "z": 0}, {"x": 3.1, "y": 7, "z": 0}, {"x": -2.3, "y": 11.9, "z": 0}], "reset": true, "touches": [],
+          "scaledDelta": 0, "admissionScale": 1, "hitUnscaledTimes": [], "runnerUnscaledTimes": [], "realtime": []
+        }
+      ]
+    },
+    {
+      "id": "swipe-during-hit-stop",
+      "frames": [
+        {
+          "targetPoses": [{"x": 0, "y": 1.1, "z": 0}, {"x": 3.1, "y": 7, "z": 0}, {"x": -2.3, "y": 11.9, "z": 0}], "reset": false,
+          "touches": [{"start": {"x": 500, "y": 700}, "end": {"x": 500, "y": 820}, "ended": true, "releaseTime": 4.999}], "scaledDelta": 0.009,
+          "admissionScale": 1, "hitUnscaledTimes": [5], "runnerUnscaledTimes": [5], "realtime": [5.001, 5.005]
+        },
+        {
+          "targetPoses": [{"x": 0, "y": 1.1, "z": 0}, {"x": 3.1, "y": 7, "z": 0}, {"x": -2.3, "y": 11.9, "z": 0}], "reset": false,
+          "touches": [{"start": {"x": 500, "y": 700}, "end": {"x": 620, "y": 700}, "ended": true, "releaseTime": 5.019}], "scaledDelta": 0.001,
+          "admissionScale": 0.05, "hitUnscaledTimes": [], "runnerUnscaledTimes": [5.02], "realtime": [5.021]
+        },
+        {
+          "targetPoses": [{"x": 0, "y": 1.1, "z": 0}, {"x": 3.1, "y": 7, "z": 0}, {"x": -2.3, "y": 11.9, "z": 0}], "reset": false, "touches": [],
+          "scaledDelta": 0.003, "admissionScale": 0.05, "hitUnscaledTimes": [], "runnerUnscaledTimes": [5.08], "realtime": []
+        },
+        {
+          "targetPoses": [{"x": 0, "y": 1.1, "z": 0}, {"x": 3.1, "y": 7, "z": 0}, {"x": -2.3, "y": 11.9, "z": 0}], "reset": false, "touches": [],
+          "scaledDelta": 0.017, "admissionScale": 1, "hitUnscaledTimes": [], "runnerUnscaledTimes": [], "realtime": [5.099]
+        }
+      ]
+    }
+  ]
+}
