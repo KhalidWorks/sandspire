@@ -104,11 +104,13 @@ namespace Sandspire.Editor
         }
         private static void WriteTrace(TextWriter writer, string testedCommit, ReplayCapture capture)
         {
-            BuiltInTraceScenario.ReplayAll(capture);
-            string recipeText = BuiltInTraceScenario.ReadRecipe();
-            var provenance = JsonUtility.FromJson<RecipeProvenance>(recipeText).provenance;
+            BuiltInTraceScenario.Preflight();
+            string recipeText = File.ReadAllText(Path.Combine(Application.dataPath,
+                "Tests/EditMode/BuiltInTraceInputs.json")).Replace("\r\n", "\n");
+            var recipe = JsonUtility.FromJson<CaptureRecipe>(recipeText);
+            capture.Replay(recipe);
             writer.Write("{\"schemaVersion\":1,\"environment\":");
-            writer.Write(JsonUtility.ToJson(new CaptureEnvironment(testedCommit, provenance)));
+            writer.Write(JsonUtility.ToJson(new CaptureEnvironment(testedCommit, recipe.provenance)));
             // Keep the ordered inputs verbatim, excluding the historical controller's host evidence.
             int inputs = recipeText.IndexOf("  \"units\":", StringComparison.Ordinal);
             writer.Write(",\"recipe\":{\n" + recipeText.Substring(inputs).TrimEnd());
@@ -117,9 +119,17 @@ namespace Sandspire.Editor
             writer.Write("]}\n");
         }
         [Serializable]
-        private sealed class RecipeProvenance
+        private sealed class CaptureRecipe
         {
             public Commits provenance = new();
+            public Identity[] cases = Array.Empty<Identity>(), targets = Array.Empty<Identity>();
+
+            [Serializable]
+            public sealed class Identity
+            {
+                public string id = "";
+            }
+
             [Serializable]
             public sealed class Commits
             {
@@ -133,7 +143,7 @@ namespace Sandspire.Editor
             public string editorPlatform, architecture, scriptingBackend, graphicsApi, pipeline;
             public bool batchMode, headless;
 
-            internal CaptureEnvironment(string commit, RecipeProvenance.Commits provenance)
+            internal CaptureEnvironment(string commit, CaptureRecipe.Commits provenance)
             {
                 sourceCommit = provenance.sourceCommit;
                 observedTestedCommit = provenance.observedTestedCommit;
@@ -153,30 +163,56 @@ namespace Sandspire.Editor
         private sealed class ReplayCase
         {
             public string id;
-            public FrameTrace[] frames;
+            public List<FrameTrace> frames = new();
         }
-        private sealed class ReplayCapture : BuiltInTraceScenario.IReplaySink
+
+        // The observer's target optionally implements these replay lifecycle callbacks.
+        internal interface IReplayHooks
+        {
+            void Setup(BuiltInHeroOracle hero, string id, Action replayDetached);
+            void FrameExited(int index, float admissionScale);
+            void Detached();
+        }
+
+        private sealed class ReplayCapture : IReplayHooks
         {
             private readonly Action<string, Scene> _afterSetup;
             private readonly Action<Func<int>> _afterDetach;
             private BuiltInHeroOracle _hero;
             private FrameTrace _frame;
-            private int _targetCount;
+            private string[] _targetIds;
+            private Action _replayDetached;
+            private Exception _setupFailure;
             internal List<ReplayCase> Cases { get; } = new();
 
             internal ReplayCapture(Action<string, Scene> afterSetup = null, Action<Func<int>> afterDetach = null) =>
                 (_afterSetup, _afterDetach) = (afterSetup, afterDetach);
 
-            public void Setup(BuiltInHeroOracle hero, string id, int frames, int targets)
+            internal void Replay(CaptureRecipe recipe)
             {
-                _hero = hero;
-                _targetCount = targets;
-                _frame = new FrameTrace { entryScale = hero.HitStop.TimeScale };
-                Cases.Add(new ReplayCase { id = id, frames = new FrameTrace[frames] });
-                _afterSetup?.Invoke(id, hero.ReplayScene);
+                _targetIds = recipe.targets.Select(target => target.id).ToArray();
+                foreach (var item in recipe.cases)
+                    BuiltInTraceScenario.Replay(item.id, Observe);
             }
 
-            public void Observe(BuiltInTraceScenario.Observation observation, int targetIndex)
+            public void Setup(BuiltInHeroOracle hero, string id, Action replayDetached)
+            {
+                _hero = hero;
+                _frame = new FrameTrace { entryScale = hero.HitStop.TimeScale };
+                Cases.Add(new ReplayCase { id = id });
+                try
+                {
+                    _afterSetup?.Invoke(id, hero.ReplayScene);
+                }
+                catch (Exception failure)
+                {
+                    _replayDetached = replayDetached;
+                    _setupFailure = failure;
+                    throw;
+                }
+            }
+
+            private void Observe(BuiltInTraceScenario.Observation observation)
             {
                 if (observation.Contact is { } hit)
                 {
@@ -191,24 +227,31 @@ namespace Sandspire.Editor
                 {
                     sample.identity = observation.TargetId;
                     sample.vector = observation.Direction;
+                    int targetIndex = Array.IndexOf(_targetIds, observation.TargetId);
                     sample.targetAlive = targetIndex >= 0 && _hero.TargetAlive(targetIndex);
                 }
                 _frame.observations.Add(sample);
             }
 
-            public void Detached(Action replay, Exception replayFailure)
+            public void Detached()
             {
+                if (_replayDetached == null) return;
                 try
                 {
                     _afterDetach?.Invoke(() =>
                     {
-                        replay();
+                        _replayDetached();
                         return _frame.observations.Count;
                     });
                 }
-                catch (Exception cleanupFailure) when (replayFailure != null)
+                catch (Exception cleanupFailure)
                 {
-                    replayFailure.Data["ReplayCleanupFailure"] = cleanupFailure;
+                    _setupFailure.Data["ReplayCleanupFailure"] = cleanupFailure;
+                }
+                finally
+                {
+                    _replayDetached = null;
+                    _setupFailure = null;
                 }
             }
 
@@ -216,9 +259,8 @@ namespace Sandspire.Editor
             {
                 _frame.index = index;
                 _frame.admissionScale = admissionScale;
-                _frame.Complete(_hero, _targetCount);
-                var frames = Cases[Cases.Count - 1].frames;
-                frames[index] = _frame;
+                _frame.Complete(_hero, _targetIds.Length);
+                Cases[Cases.Count - 1].frames.Add(_frame);
                 _frame = new FrameTrace { entryScale = _frame.exitScale };
             }
         }
