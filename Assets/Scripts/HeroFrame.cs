@@ -31,7 +31,7 @@ internal sealed class HeroFrame
     internal void Hit(int index, Vector2 dir, DashModel model)
     {
         Note(TraceKind.Hit, index, dir);
-        if (Stop.Start(model.T.hitStop, model.T.hitStopScale)) Note(TraceKind.StopStarted);
+        if (Stop.TryStart(model.T.hitStop, model.T.hitStopScale)) Note(TraceKind.StopStarted);
         foreach (var target in Targets) if (target.Alive) return;
         Cleared = true; Note(TraceKind.Clear);
     }

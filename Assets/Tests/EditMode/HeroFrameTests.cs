@@ -46,12 +46,12 @@ public sealed class HeroFrameTests
     }
     [Test] public void HitStop_PreservesStoppedSwipeAndExpiryOrder()
     {
-        using var f = new Fixture(true); f.Hit();
+        using var f = new Fixture(true); f.Scale = .5f; f.Expire(); f.Hit();
         f.Expire(); f.Now = 1f; f.Run((Vector2.up, 0, 1), (Vector2.left, 0, 2)); f.Expire(); f.Run();
-        Assert.That(f.Order, Is.EqualTo(("Swipe Dash realtime SimulationLatency delta Kill Hit now write StopStarted " +
-            "Clear Step Interpolated RenderScheduled Exit scale now Swipe Dash realtime SimulationLatency Swipe Dash " +
-            "realtime SimulationLatency delta Interpolated Exit scale now write StopExpired " +
-            "delta Step Interpolated RenderScheduled Exit").Split(' ')));
+        Assert.That(f.Order, Is.EqualTo(("scale now write StopExpired Swipe Dash realtime SimulationLatency delta " +
+            "Kill Hit now write StopStarted Clear Step Interpolated RenderScheduled Exit scale now Swipe Dash " +
+            "realtime SimulationLatency Swipe Dash realtime SimulationLatency delta Interpolated Exit scale now " +
+            "write StopExpired delta Step Interpolated RenderScheduled Exit").Split(' ')));
         Assert.That(f.Scale, Is.EqualTo(1f));
     }
     [Test] public void RepeatedFrames_ProduceDeterministicExitAndReset() => Assert.That(Replay(), Is.EqualTo(Replay()));

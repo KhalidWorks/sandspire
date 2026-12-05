@@ -24,7 +24,6 @@ internal sealed class HitStopClock
     readonly Func<float> now, readScale;
     readonly Action<float> writeScale;
     float until;
-    bool started;
 
     internal HitStopClock(Func<float> now, Func<float> readScale, Action<float> writeScale)
     {
@@ -33,17 +32,17 @@ internal sealed class HitStopClock
         this.writeScale = writeScale;
     }
 
-    internal bool Start(float secs, float scale)
+    internal void Start(float secs, float scale)
     {
-        if (secs <= 0) return false;
         until = now() + secs;
         writeScale(scale);
-        started = true; return true;
     }
+    internal bool TryStart(float secs, float scale)
+    { if (secs <= 0) return false; Start(secs, scale); return true; }
 
     internal bool Expire()
     {
-        if (!started || !(readScale() < 1f && now() >= until)) return false;
+        if (!(readScale() < 1f && now() >= until)) return false;
         writeScale(1f);
         return true;
     }
