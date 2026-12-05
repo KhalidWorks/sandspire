@@ -13,7 +13,7 @@ internal sealed class HeroFrame
     internal event Action<LegacyMovementTrace> Observed;
     readonly Collider[] overlap = new Collider[1];
     internal static Metrics LiveMetrics(HeroFrame frame) => frame == null ? Metrics.I : null;
-    internal void Latency(double release) => Emit(new LegacyMovementTrace((Realtime() - release) * 1000.0));
+    internal double Latency(double release) => (Realtime() - release) * 1000.0;
     internal void Emit(LegacyMovementTrace trace) => Observed?.Invoke(trace);
     internal void Note(TraceKind kind, int index = -1, Vector3 vector = default) => Emit(new(kind, index, vector));
     internal void Snapshot(TraceKind kind, int step, (Vector3, Vector3, Vector3, float) positions, DashModel model) =>
@@ -23,7 +23,7 @@ internal sealed class HeroFrame
         if (frame != null) frame.Note(TraceKind.Landing, wasAir ? 1 : 0, velocity);
         else if (wasAir) { visual?.Play(HeroVisual.Pose.Land); Metrics.I?.OnLand(); }
     }
-    internal void CheckPenetration(Vector3 center, float radius)
+    internal void Penetration(Vector3 center, float radius)
     {
         if (Physics.OverlapSphere(center, radius, overlap, ~0, QueryTriggerInteraction.Ignore) > 0)
             Note(TraceKind.Penetration);

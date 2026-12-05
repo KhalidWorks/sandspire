@@ -3,7 +3,7 @@ using UnityEngine;
 internal enum TraceKind
 {
     Swipe, TooShort, Dash, Rejected, SimulationLatency, Contact, Landing, Slide, Penetration,
-    Kill, Hit, StopStarted, Clear, Step, Interpolated, Reset, Exit, StopExpired
+    Kill, Hit, StopStarted, Clear, Step, Interpolated, Reset, Exit, StopExpired, RenderScheduled
 }
 internal readonly struct LegacyMovementTrace
 {
@@ -11,15 +11,15 @@ internal readonly struct LegacyMovementTrace
     internal readonly int Index;
     internal readonly Vector3 Vector, Velocity;
     internal readonly (Vector3 Normal, Vector3 Point, float Distance) Contact;
-    internal readonly double SimulationMs;
+    internal readonly double SimulationMs, ReleaseTime;
     internal readonly (Vector3 Prev, Vector3 Cur, Vector3 Position, float Accumulator) Positions;
     internal readonly (HeroState State, int Charges, int Dashes, float DashLeft, float SlashLeft) Model;
-
     internal LegacyMovementTrace(TraceKind kind, int index = -1, Vector3 vector = default, Vector3 velocity = default)
     { this = default; Kind = kind; Index = index; Vector = vector; Velocity = velocity; }
     internal LegacyMovementTrace(RaycastHit hit) : this(TraceKind.Contact)
     { Contact = (hit.normal, hit.point, hit.distance); }
-    internal LegacyMovementTrace(double ms) : this(TraceKind.SimulationLatency) { SimulationMs = ms; }
+    internal LegacyMovementTrace(double ms, TraceKind kind = TraceKind.SimulationLatency, double release = -1)
+        : this(kind) { SimulationMs = ms; ReleaseTime = release; }
     internal LegacyMovementTrace(TraceKind kind, int step, (Vector3, Vector3, Vector3, float) pos, DashModel model)
         : this(kind, step, velocity: model.Velocity)
     { Positions = pos; Model = (model.State, model.Charges, model.DashCount, model.DashTimeLeft, model.SlashTimeLeft); }

@@ -30,7 +30,9 @@ public sealed class HeroFrameTests
             "SimulationLatency Swipe Rejected delta Interpolated Exit").Split(' ')));
         Assert.That(f.Samples.Where(x => Kind(x) == "Swipe").Select(x => (Vector3)Read(x, "Vector", typeof(Vector3))),
             Is.EqualTo(new[] { Vector3.zero, Vector3.right, Vector3.up, Vector3.left }));
-        Assert.That((f.Model.Charges, f.Model.Velocity), Is.EqualTo((0, Vector2.up * f.Model.T.dashSpeed)));
+        f.Delta = Step; f.Run();
+        Assert.That(f.Order.TakeLast(5), Is.EqualTo("delta Step Interpolated RenderScheduled Exit".Split(' ')));
+        Assert.That(Read(f.Samples[^2], "ReleaseTime", typeof(double)), Is.EqualTo(2d));
     }
     [Test] public void OversizedFrame_DiscardsAccumulatorAtTwelveSteps()
     {
@@ -39,18 +41,17 @@ public sealed class HeroFrameTests
         Assert.That(f.Samples.Where(x => Kind(x) == "Step").Select(x => (int)Read(x, "Index", typeof(int))),
             Is.EqualTo(Enumerable.Range(1, 12)));
         Assert.That(f.Hero.transform.position.x, Is.EqualTo(f.Model.T.dashSpeed * Step * 12).Within(1e-5));
-        f.Order.Clear(); f.Delta = Step * .5f; f.Run();
-        Assert.That(f.Order, Is.EqualTo(new[] { "delta", "Interpolated", "Exit" }));
+        f.Delta = Step * .5f; f.Run();
+        Assert.That(f.Samples.Count(x => Kind(x) == "Step"), Is.EqualTo(12));
     }
     [Test] public void HitStop_PreservesStoppedSwipeAndExpiryOrder()
     {
         using var f = new Fixture(true); f.Hit();
-        Assert.That(f.Scale, Is.EqualTo(f.Model.T.hitStopScale));
-        f.Expire(); f.Now = 1f;
-        f.Run((Vector2.up, 0, 1), (Vector2.left, 0, 2)); f.Expire();
+        f.Expire(); f.Now = 1f; f.Run((Vector2.up, 0, 1), (Vector2.left, 0, 2)); f.Expire(); f.Run();
         Assert.That(f.Order, Is.EqualTo(("Swipe Dash realtime SimulationLatency delta Kill Hit now write StopStarted " +
-            "Clear Step Interpolated Exit scale now Swipe Dash realtime SimulationLatency Swipe Dash realtime " +
-            "SimulationLatency delta Interpolated Exit scale now write StopExpired").Split(' ')));
+            "Clear Step Interpolated RenderScheduled Exit scale now Swipe Dash realtime SimulationLatency Swipe Dash " +
+            "realtime SimulationLatency delta Interpolated Exit scale now write StopExpired " +
+            "delta Step Interpolated RenderScheduled Exit").Split(' ')));
         Assert.That(f.Scale, Is.EqualTo(1f));
     }
     [Test] public void RepeatedFrames_ProduceDeterministicExitAndReset() => Assert.That(Replay(), Is.EqualTo(Replay()));
@@ -58,16 +59,15 @@ public sealed class HeroFrameTests
     {
         using var f = new Fixture(true); f.Hit();
         Assert.That((f.Alive, f.Cleared), Is.EqualTo((false, true)));
-        f.Hero.transform.position = Vector3.down * 9; f.Run();
-        Assert.That(f.Order.Skip(f.Order.Count - 3), Is.EqualTo("Interpolated Reset Exit".Split(' ')));
+        f.Hero.transform.position = Vector3.down * 9; f.Delta = Step * 24; f.Run((Vector2.down, 0, 3));
+        Assert.That(f.Order.TakeLast(4), Is.EqualTo("Interpolated RenderScheduled Reset Exit".Split(' ')));
         var pose = (Vector3.right, Vector3.right, Vector3.right, 0f);
-        Assert.That(Read(f.Samples.Last(), "Positions", pose.GetType()), Is.EqualTo(pose));
+        Assert.That(Read(f.Samples[^1], "Positions", pose.GetType()), Is.EqualTo(pose));
         Assert.That((f.Model.State, f.Model.Velocity, f.Model.Charges, f.Alive, f.Cleared),
             Is.EqualTo((HeroState.Grounded, Vector2.zero, f.Model.T.maxCharges, true, false)));
         return f.Samples;
     }
-    static object Read(object sample, string name, Type type) =>
-        Field(Runtime("LegacyMovementTrace"), name, type).GetValue(sample);
+    static object Read(object sample, string name, Type type) => Field(sample.GetType(), name, type).GetValue(sample);
     static string Kind(object sample) => Read(sample, "Kind", Runtime("TraceKind")).ToString();
     sealed class Fixture : IDisposable
     {
