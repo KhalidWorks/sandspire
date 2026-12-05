@@ -33,7 +33,6 @@ namespace Sandspire.Tests.Editor
             public (string, string, string)[] External = Array.Empty<(string, string, string)>();
             public HashSet<string> Pure = new HashSet<string>();
         }
-
         private static Context LiveContext(string root)
         {
             var context = new Context();
@@ -53,16 +52,21 @@ namespace Sandspire.Tests.Editor
                 .Select(entry => (entry.SourceAssembly, entry.TargetAssembly)))
                 .ToArray();
             context.Baseline = new[] { ("Sandspire.Tests.EditMode", "Sandspire.Core") };
-            context.Quotas = TestAssemblyReferenceAllowlist.Entries.GroupBy(entry => entry.SourceAssembly)
-                .ToDictionary(group => group.Key, group => group.Min(entry => entry.Quota));
-            context.Quotas["Sandspire.Tests.EditMode"] = 1;
+            foreach (var group in TestAssemblyReferenceAllowlist.Entries.GroupBy(entry => entry.SourceAssembly))
+            {
+                Require(group.Select(entry => entry.Quota).Distinct().Count() == 1,
+                    group.Key + ": conflicting shared policy quotas");
+                context.Quotas.Add(group.Key, group.First().Quota);
+            }
+            Require(!context.Quotas.ContainsKey("Sandspire.Tests.EditMode"),
+                "Sandspire.Tests.EditMode: shared and legacy quota collision");
+            context.Quotas.Add("Sandspire.Tests.EditMode", 1);
             context.External = FoundationLayout.ExternalReferences;
             context.Pure = new HashSet<string>(new[] { "Foundation", "Contracts", "Movement", "Combat", "Skills",
                 "Enemies", "Bosses", "Rooms", "Economy", "Progression", "Runs", "Content" }
                 .Select(name => "Sandspire." + name));
             return context;
         }
-
         private static void AddPackage(Context context, string root)
         {
             if (!Directory.Exists(root)) return;
@@ -71,7 +75,6 @@ namespace Sandspire.Tests.Editor
             foreach (string path in Directory.GetFiles(root, "*.dll", SearchOption.AllDirectories))
                 AddGuid(context, path, Path.GetFileName(path));
         }
-
         internal static void AddGuid(Context context, string path, string name)
         {
             string meta = path + ".meta";
@@ -81,7 +84,6 @@ namespace Sandspire.Tests.Editor
             if (!context.Guids.ContainsKey(guid)) context.Guids.Add(guid, new List<string>());
             context.Guids[guid].Add(name);
         }
-
         private static (string, string)[] ProductionMembership()
         {
             // Architecture section 3, rows 17–18: Composition uses runtime modules; Editor uses production modules.
@@ -114,7 +116,6 @@ namespace Sandspire.Tests.Editor
             return targets.SelectMany(row => row.Value.Select(target =>
                 ("Sandspire." + row.Key, "Sandspire." + target))).ToArray();
         }
-
         private static void ProductionMembership_RejectsUnlistedRunsFeature()
         {
             var context = new Context();
@@ -133,7 +134,6 @@ namespace Sandspire.Tests.Editor
             { return; }
             throw new InvalidDataException("Expected Runs to Combat membership rejection within ceiling 6.");
         }
-
         internal static void CheckGraph(Context context)
         {
             var graph = new Dictionary<string, string[]>();
@@ -161,7 +161,6 @@ namespace Sandspire.Tests.Editor
                     .Select(group => group.Key + " (" + string.Join(", ", group.Select(item => item.path)) + ")")));
             RequireAcyclic(graph);
         }
-
         private static List<string> ResolveField(Context context, string source, string field, string[] references)
         {
             var resolved = new List<string>();
@@ -202,7 +201,6 @@ namespace Sandspire.Tests.Editor
             }
             return resolved;
         }
-
         private static int ProductionLimit(string name) => name switch
         {
             "Sandspire.Editor" or "Sandspire.Composition" => int.MaxValue,
@@ -210,9 +208,7 @@ namespace Sandspire.Tests.Editor
             "Sandspire.Runs" or "Sandspire.Infrastructure" or "Sandspire.Presentation" or "Sandspire.UI" => 6,
             _ => 4
         };
-
         private static bool IsTest(string name) => name.StartsWith("Sandspire.Tests.", StringComparison.Ordinal);
-
         private static void RequireAcyclic(Dictionary<string, string[]> graph)
         {
             var open = new HashSet<string>(StringComparer.Ordinal);
@@ -220,7 +216,6 @@ namespace Sandspire.Tests.Editor
             foreach (string name in graph.Keys.OrderBy(name => name, StringComparer.Ordinal))
                 Visit(name, graph, open, done);
         }
-
         private static void Visit(string name, Dictionary<string, string[]> graph, HashSet<string> open, HashSet<string> done)
         {
             if (done.Contains(name))
@@ -232,7 +227,6 @@ namespace Sandspire.Tests.Editor
             open.Remove(name);
             done.Add(name);
         }
-
         private static void Generation_PreservesBytesAndGuids()
         {
             string reservation = Path.GetTempFileName();
@@ -258,7 +252,6 @@ namespace Sandspire.Tests.Editor
                     Directory.Delete(scratch, true);
             }
         }
-
         private static void SeedOutputs(string source, string target)
         {
             Directory.CreateDirectory(target);
@@ -280,11 +273,9 @@ namespace Sandspire.Tests.Editor
                     File.Copy(Path.Combine(source, relative) + ".meta", path + ".meta");
             }
         }
-
         private static Dictionary<string, byte[]> Snapshot(string folder) =>
             Directory.GetFiles(folder, "*", SearchOption.AllDirectories)
                 .ToDictionary(path => Path.GetRelativePath(folder, path), File.ReadAllBytes, StringComparer.Ordinal);
-
         private static void CompareSnapshots(Dictionary<string, byte[]> before, Dictionary<string, byte[]> after)
         {
             Require(before.Count == after.Count, "Regeneration changed the output paths.");
@@ -292,7 +283,6 @@ namespace Sandspire.Tests.Editor
                 Require(after.TryGetValue(file.Key, out var bytes) && bytes.SequenceEqual(file.Value),
                     "Regeneration changed bytes or a GUID: " + file.Key);
         }
-
         private static void CheckProjectOutputs(string root)
         {
             string[] paths = Directory.GetFiles(root, "*.asmdef", SearchOption.AllDirectories);
@@ -326,11 +316,9 @@ namespace Sandspire.Tests.Editor
                 Require(ValidGuid(lines, guids), "Invalid or duplicate GUID: " + meta);
             }
         }
-
         private static bool ValidGuid(string[] lines, HashSet<Guid> guids) =>
             lines.Length == 1 && lines[0].StartsWith("guid: ", StringComparison.Ordinal) &&
             Guid.TryParseExact(lines[0].Substring(6), "N", out var guid) && guid != Guid.Empty && guids.Add(guid);
-
         private static void Require(bool condition, string error)
         {
             if (!condition)
