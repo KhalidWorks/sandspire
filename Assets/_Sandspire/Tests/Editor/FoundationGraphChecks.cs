@@ -21,6 +21,11 @@ namespace Sandspire.Tests.Editor
             ResolutionDiagnostics_AreEnforced(check);
             ProductionLimits_ArePreserved(validate);
             ProductionToTest_IsRejected(validate);
+            ExternalPolicy_IsConsumerAndFieldSpecific(check);
+            ReferenceResolution_RejectsMissingAndAmbiguous(check);
+            ExternalReferences_DoNotCount(check);
+            ExternalReferences_StayOutsideDag(check);
+            PureAssemblies_RequireNoEngineReferences(check);
         }
 
         private static void BaselineEdges_MatchPythonMembership(Validator check)
@@ -31,6 +36,7 @@ namespace Sandspire.Tests.Editor
             var graph = Graph(Full(new[] { ("Tests.Core", "Foundation"), ("Tests.PlayMode", "Foundation"),
                 ("Tests.PlayMode", "Gameplay.Unity"), ("Tests.Editor", "Foundation"), ("Tests.Editor", "Editor") }));
             check(graph, policy);
+            UnityEngine.Debug.Log("BaselineEdges_MatchPythonMembership: full accepted");
             foreach (var edge in policy)
                 Reject(check, graph, policy.Where(item => item != edge).ToArray(),
                     (edge.Item1, edge.Item2, "missing policy membership"));
@@ -46,6 +52,7 @@ namespace Sandspire.Tests.Editor
                 ("Tests.Editor", "Foundation"), ("Tests.Editor", "Editor") }));
             graph[Prefix + "Content"] = Array.Empty<string>();
             check(graph, policy);
+            UnityEngine.Debug.Log("SameCountDag_RequiresListedEdges: listed accepted");
             graph[Prefix + "Tests.Core"][2] = Prefix + "Content";
             Reject(check, graph, policy, (Prefix + "Tests.Core", Prefix + "Content", "missing policy membership"));
         }
@@ -55,6 +62,7 @@ namespace Sandspire.Tests.Editor
             var policy = Full(new[] { ("Tests.Core", "Foundation"), ("Tests.Core", "Contracts") });
             var graph = Graph(Full(new[] { ("Tests.Core", "Foundation"), ("Tests.Core", "Contracts") }));
             check(graph, policy);
+            UnityEngine.Debug.Log("FoundationAndContracts_RequireMembership: full accepted");
             foreach (var edge in policy)
                 Reject(check, graph, policy.Where(item => item != edge).ToArray(),
                     (edge.Item1, edge.Item2, "missing policy membership"));
@@ -100,6 +108,150 @@ namespace Sandspire.Tests.Editor
                 RejectReference(check, context, field, ("B", "ambiguous"));
                 RejectReference(check, context, field, ("GUID:B", "ambiguous"));
             }
+        }
+
+        private static void ExternalPolicy_IsConsumerAndFieldSpecific(Action<FoundationChecks.Context> check)
+        {
+            var grants = new[] {
+                ("Gameplay.Unity", "references", "Unity.InputSystem Unity.RenderPipelines.Universal.Runtime"),
+                ("Presentation", "references", "Unity.Cinemachine Unity.RenderPipelines.Universal.Runtime"),
+                ("UI", "references", "Unity.Localization Unity.ResourceManager"),
+                ("Editor", "references", "Unity.Localization Unity.ResourceManager glTFast"),
+                ("Content Infrastructure Editor", "precompiledReferences", "Newtonsoft.Json.dll"),
+                ("Tests.Core Tests.Editor", "references",
+                    "Unity.PerformanceTesting UnityEngine.TestRunner UnityEditor.TestRunner"),
+                ("Tests.PlayMode", "references", "Unity.PerformanceTesting UnityEngine.TestRunner"),
+                ("Tests.EditMode", "references", "UnityEngine.TestRunner UnityEditor.TestRunner"),
+                ("Tests.Core Tests.Editor Tests.PlayMode Tests.EditMode", "precompiledReferences",
+                    "nunit.framework.dll")
+            }.SelectMany(row => row.Item1.Split(' ').SelectMany(source => row.Item3.Split(' ')
+                .Select(target => (Prefix + source, row.Item2, target)))).ToArray();
+            foreach (var grant in grants)
+            {
+                var context = Fixture(Graph(new[] { (grant.Item1, "Internal") }), new[] { (grant.Item1, "Internal") });
+                context.Graph[grant.Item1].references = Array.Empty<string>();
+                context.External = grants;
+                context.Guids.Add("external", new List<string> { grant.Item3 });
+                SetExternal(context, grant.Item1, grant.Item2, grant.Item3);
+                check(context);
+                SetExternal(context, grant.Item1, grant.Item2, null);
+                string other = grant.Item2 == "references" ? "precompiledReferences" : "references";
+                RejectExternal(check, context, grant.Item1, (other, grant.Item3, "unauthorized"));
+            }
+            foreach (var sample in new[] { ("Presentation", "Unity.Localization"),
+                ("Tests.PlayMode", "UnityEditor.TestRunner"), ("Tests.EditMode", "Unity.PerformanceTesting"),
+                ("Tests.EditMode", "Unity.InputSystem"), ("UI", "Unity.Addressables"), ("UI", "Unknown") })
+            foreach (string field in new[] { "references", "precompiledReferences" })
+            {
+                string source = Prefix + sample.Item1;
+                var context = Fixture(Graph(new[] { (source, "Internal") }), new[] { (source, "Internal") });
+                context.Graph[source].references = Array.Empty<string>();
+                context.External = grants; context.Guids.Add("external", new List<string> { sample.Item2 });
+                string reason = grants.Any(item => item.Item3 == sample.Item2) ? "unauthorized" : "unknown";
+                RejectExternal(check, context, source, (field, sample.Item2, reason));
+            }
+        }
+
+        private static void SetExternal(FoundationChecks.Context context, string source, string field, string value)
+        {
+            var refs = value == null ? Array.Empty<string>() : new[] { value };
+            if (field == "references") context.Graph[source].references = refs;
+            else context.Graph[source].precompiledReferences = refs;
+        }
+
+        private static void RejectExternal(Action<FoundationChecks.Context> check, FoundationChecks.Context context,
+            string source, (string field, string reference, string reason) sample)
+        {
+            var (field, reference, reason) = sample;
+            SetExternal(context, source, field, reference);
+            try { check(context); }
+            catch (InvalidDataException error) when (error.Message.Contains(source + ": " + field + ": " + reference)
+                && error.Message.Contains(reason)) { return; }
+            throw new InvalidDataException($"Expected rejection: {source}, {field}, {reference}, {reason}");
+        }
+
+        private static void ReferenceResolution_RejectsMissingAndAmbiguous(Action<FoundationChecks.Context> check)
+        {
+            ResolutionDiagnostics_AreEnforced(check);
+            foreach (string field in new[] { "references", "precompiledReferences" })
+            {
+                var context = Fixture(Graph(new[] { ("A", "B") }), new[] { ("A", "B") });
+                context.Graph["A"].references = Array.Empty<string>();
+                context.External = new[] { ("A", field, "External") };
+                context.Guids.Add("external", new List<string> { "External" });
+                foreach (string reference in new[] { "External", "GUID:external" })
+                {
+                    SetReference(context, field, reference);
+                    check(context);
+                    context.External = new[] { ("Other", field, "External") };
+                    RejectReference(check, context, field, (reference, "unauthorized"));
+                    context.External = new[] { ("A", field, "External") };
+                }
+            }
+            var internalContext = Fixture(Graph(new[] { ("A", "B") }), new[] { ("A", "B") });
+            internalContext.Graph["A"].references = new[] { "GUID:B" };
+            check(internalContext);
+        }
+
+        private static void ExternalReferences_DoNotCount(Action<FoundationChecks.Context> check)
+        {
+            foreach (var item in new[] { ("Movement", 4), ("Runs", 6), ("Gameplay.Unity", 10),
+                ("Editor", 11), ("Composition", 11) })
+            {
+                string source = Prefix + item.Item1;
+                var graph = ProductionGraph(item.Item1, item.Item2);
+                var context = Fixture(graph, ProductionPolicy(item.Item1, item.Item2 + 1));
+                context.External = new[] { (source, "references", "External") };
+                context.Guids.Add("external", new List<string> { "External" });
+                context.Graph[source].references = context.Graph[source].references.Append("External").ToArray();
+                check(context);
+                if (item.Item2 == 11) continue;
+                context.Graph.Add("Extra", new FoundationChecks.AssemblyDefinition {
+                    name = "Extra", references = Array.Empty<string>(), precompiledReferences = Array.Empty<string>(),
+                    noEngineReferences = true });
+                context.Guids.Add("Extra", new List<string> { "Extra" });
+                context.Graph[source].references = context.Graph[source].references.Append("Extra").ToArray();
+                context.Membership = ProductionPolicy(item.Item1, item.Item2).Where(e => e.Item2 != "Extra").ToArray();
+                RejectContext(check, context, source, "missing policy membership");
+                context.Membership = ProductionPolicy(item.Item1, item.Item2 + 1);
+                RejectContext(check, context, source, "Exceeded direct dependency limit");
+            }
+        }
+
+        private static void RejectContext(Action<FoundationChecks.Context> check, FoundationChecks.Context context,
+            string source, string reason)
+        {
+            try { check(context); }
+            catch (InvalidDataException error) when (error.Message.Contains(source) && error.Message.Contains(reason))
+            { return; }
+            throw new InvalidDataException($"Expected rejection: {source}, {reason}");
+        }
+
+        private static void ExternalReferences_StayOutsideDag(Action<FoundationChecks.Context> check)
+        {
+            var context = Fixture(Graph(new[] { ("A", "B") }), new[] { ("A", "B"), ("B", "A") });
+            context.External = new[] { ("A", "references", "External") };
+            context.Guids.Add("external", new List<string> { "External" });
+            context.Graph["A"].references = new[] { "B", "External" };
+            check(context);
+            context.Graph["B"].references = new[] { "A" };
+            RejectContext(check, context, "A", "Assembly cycle");
+        }
+
+        private static void PureAssemblies_RequireNoEngineReferences(Action<FoundationChecks.Context> check)
+        {
+            var context = Fixture(Graph(new[] { ("Sandspire.Content", "Internal") }),
+                new[] { ("Sandspire.Content", "Internal") });
+            context.External = new[] { ("Sandspire.Content", "precompiledReferences", "Newtonsoft.Json.dll") };
+            context.Guids.Add("json", new List<string> { "Newtonsoft.Json.dll" });
+            context.Graph["Sandspire.Content"].precompiledReferences = new[] { "Newtonsoft.Json.dll" };
+            check(context);
+            context.Graph["Sandspire.Content"].noEngineReferences = false;
+            RejectContext(check, context, "Sandspire.Content", "noEngineReferences");
+            context.Graph["Sandspire.Content"] = new FoundationChecks.AssemblyDefinition {
+                name = "Sandspire.Content", references = new[] { "Internal" },
+                precompiledReferences = new[] { "Newtonsoft.Json.dll" } };
+            RejectContext(check, context, "Sandspire.Content", "noEngineReferences");
         }
 
         private static void SetReference(FoundationChecks.Context context, string field, string reference)
@@ -202,7 +354,8 @@ namespace Sandspire.Tests.Editor
             try { check(graph, policy); }
             catch (InvalidDataException error) when (error.Message.Contains(expected.source)
                 && error.Message.Contains(expected.target)
-                && error.Message.Contains(expected.reason)) { return; }
+                && error.Message.Contains(expected.reason))
+            { UnityEngine.Debug.Log("Membership or graph rejection: " + error.Message); return; }
             throw new InvalidDataException(
                 $"Expected rejection: {expected.source}, {expected.target}, {expected.reason}");
         }
