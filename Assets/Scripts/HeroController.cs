@@ -42,42 +42,57 @@ public class HeroController : MonoBehaviour
 
     void OnEnable() { EnhancedTouchSupport.Enable(); }
 
-    public void ResetHero()
+    public void ResetHero() => ResetHero(null);
+
+    void ResetHero(HeroFrame frame)
     {
         transform.position = spawnPoint;
         simPrev = simCur = spawnPoint;
         accumulator = 0;
         Model.ResetTo();
+        if (frame != null) { frame.Reset(); return; }
         Metrics.I?.OnReset();
         foreach (var t in Target.All) t.Revive();
         visual?.Play(HeroVisual.Pose.Idle);
         RoomState.Cleared = false;
     }
 
-    void Update()
+    void Update() => RunFrame(null);
+
+    internal void RunFrame(HeroFrame frame)
     {
-        ReadInput();
+        if (frame == null) ReadInput();
+        else foreach (var release in frame.Releases) Swipe(release.Delta, release.Min, release.Time, frame);
         // Fixed 120 Hz simulation: same result on 60, 90 or 120 Hz phones; slow frames can't skip targets.
-        accumulator += Time.deltaTime;
+        accumulator += frame == null ? Time.deltaTime : frame.ScaledDelta();
         int n = 0;
         while (accumulator >= Step && n < MaxStepsPerFrame)
         {
             simPrev = transform.position;
             Model.Tick(Step);
-            Move(Step);
-            CheckTargets(simPrev);
+            Move(Step, frame);
+            CheckTargets(simPrev, frame);
             simCur = transform.position;
             accumulator -= Step;
             n++;
             if (awaitingStep) { awaitingStep = false; measureThisFrame = true; }
+            frame?.Snapshot(TraceKind.Step, n, (simPrev, simCur, transform.position, accumulator), Model);
         }
         if (n == MaxStepsPerFrame) accumulator = 0f;
         // draw the body between the last two sim states
+        var rendered = Vector3.Lerp(simPrev, simCur, Mathf.Clamp01(accumulator / Step));
+        if (frame == null) PresentFrame(rendered);
+        else frame.Note(TraceKind.Interpolated, vector: rendered);
+        if (transform.position.y < -8f) ResetHero(frame);
+        frame?.Snapshot(TraceKind.Exit, n, (simPrev, simCur, transform.position, accumulator), Model);
+    }
+
+    void PresentFrame(Vector3 rendered)
+    {
         if (visual != null)
-            visual.transform.position = Vector3.Lerp(simPrev, simCur, Mathf.Clamp01(accumulator / Step));
+            visual.transform.position = rendered;
         UpdateVisual();
         if (measureThisFrame) { measureThisFrame = false; StartCoroutine(MeasureRender()); }
-        if (transform.position.y < -8f) ResetHero();
     }
 
     // ---------------- input ----------------
@@ -104,13 +119,16 @@ public class HeroController : MonoBehaviour
         }
     }
 
-    void Swipe(Vector2 delta, float minSwipe, double releaseTime)
+    void Swipe(Vector2 delta, float minSwipe, double releaseTime, HeroFrame frame = null)
     {
-        var mt = Metrics.I;
+        var mt = HeroFrame.LiveMetrics(frame);
+        frame?.Note(TraceKind.Swipe, vector: delta);
         if (mt) mt.swipes++;
-        if (delta.magnitude < minSwipe) { if (mt) mt.tooShort++; return; }
+        if (delta.magnitude < minSwipe) { if (mt) mt.tooShort++; frame?.Note(TraceKind.TooShort); return; }
         if (Model.TryDash(delta))
         {
+            if (frame != null)
+            { frame.Note(TraceKind.Dash, Model.Charges, delta); frame.Latency(releaseTime); return; }
             if (Mathf.Abs(delta.x) > 0.01f) facing = delta.x > 0 ? 1 : -1;
             visual?.Play(HeroVisual.Pose.Dash);
             SwordTrail.I?.Emit(Model.T.dashDuration + 0.05f);
@@ -121,6 +139,7 @@ public class HeroController : MonoBehaviour
             awaitingStep = true;
         }
         else if (mt) mt.rejectedNoCharge++;
+        else frame?.Note(TraceKind.Rejected);
     }
 
     IEnumerator MeasureRender()
@@ -133,19 +152,21 @@ public class HeroController : MonoBehaviour
     }
 
     // ---------------- movement ----------------
-    void Move(float dt)
+    void Move(float dt, HeroFrame frame)
     {
         var m = Model;
         float r = m.T.heroRadius;
         Vector3 delta = (Vector3)(m.Velocity * dt);
 
+        var physics = frame == null ? Physics.defaultPhysicsScene : frame.Physics;
         for (int i = 0; i < 3 && delta.sqrMagnitude > 1e-8f; i++)
         {
             Vector3 center = transform.position + Vector3.up * BodyCenter;
             float dist = delta.magnitude;
             Vector3 dir = delta / dist;
-            if (Physics.SphereCast(center, r, dir, out var hit, dist + Skin, ~0, QueryTriggerInteraction.Ignore))
+            if (physics.SphereCast(center, r, dir, out var hit, dist + Skin, ~0, QueryTriggerInteraction.Ignore))
             {
+                frame?.Emit(new LegacyMovementTrace(hit));
                 float move = Mathf.Max(0f, hit.distance - Skin);
                 transform.position += dir * move;
                 Vector3 n = hit.normal; n.z = 0; n.Normalize();
@@ -153,8 +174,7 @@ public class HeroController : MonoBehaviour
                 {
                     bool wasAir = m.State != HeroState.Grounded;
                     m.Land();
-                    if (wasAir) { visual?.Play(HeroVisual.Pose.Land); Metrics.I?.OnLand(); }
-                    delta = Vector3.zero;
+                    HeroFrame.Land(frame, visual, wasAir, m.Velocity);
                     break;
                 }
                 // slide along wall / ceiling
@@ -164,42 +184,47 @@ public class HeroController : MonoBehaviour
                 float vn = Vector2.Dot(v, n);
                 if (vn < 0) m.Velocity = v - vn * (Vector2)n;
                 delta = rest;
+                frame?.Emit(new LegacyMovementTrace(TraceKind.Slide, vector: rest, velocity: m.Velocity));
             }
-            else
-            {
-                transform.position += delta;
-                delta = Vector3.zero;
-            }
+            else { transform.position += delta; break; }
         }
 
+        FinishMove(frame, physics, r, m);
+    }
+
+    void FinishMove(HeroFrame frame, PhysicsScene physics, float r, DashModel m)
+    {
         // ground check
         if (m.State == HeroState.Grounded)
         {
             Vector3 c = transform.position + Vector3.up * BodyCenter;
-            if (!Physics.SphereCast(c, r * 0.95f, Vector3.down, out _, BodyCenter - r + 0.12f, ~0, QueryTriggerInteraction.Ignore))
+            if (!physics.SphereCast(c, r * 0.95f, Vector3.down, out _, BodyCenter - r + 0.12f, ~0,
+                    QueryTriggerInteraction.Ignore))
                 m.LeaveGround();
         }
         var p = transform.position; p.z = 0; transform.position = p;
         // count any frame where the body ended up inside level geometry
-        if (Physics.CheckSphere(p + Vector3.up * BodyCenter, r * 0.8f, ~0, QueryTriggerInteraction.Ignore))
+        if (frame != null) frame.CheckPenetration(p + Vector3.up * BodyCenter, r * 0.8f);
+        else if (Physics.CheckSphere(p + Vector3.up * BodyCenter, r * 0.8f, ~0, QueryTriggerInteraction.Ignore))
             if (Metrics.I) Metrics.I.penetrations++;
     }
 
-    void CheckTargets(Vector3 before)
+    void CheckTargets(Vector3 before, HeroFrame frame)
     {
         if (Model.State == HeroState.Grounded) return;
         Vector3 up = Vector3.up * BodyCenter;
         Vector3 a = before + up, b = transform.position + up;
-        for (int k = Target.All.Count - 1; k >= 0; k--)
+        for (int k = LegacyTarget.Count(frame) - 1; k >= 0; k--)
         {
-            var t = Target.All[k];
+            var t = new LegacyTarget(frame, k);
             if (!t.Alive) continue;
             float reach = Model.T.heroRadius + t.radius + Model.T.hitReach;
-            if (DistToSegmentSq(t.transform.position, a, b) <= reach * reach)
+            if (DistToSegmentSq(t.Position, a, b) <= reach * reach)
             {
                 Vector2 dir = Model.Velocity.sqrMagnitude > 0.01f ? Model.Velocity.normalized : Vector2.up;
                 t.Kill(dir);
                 Model.OnTargetHit();
+                if (frame != null) { frame.Hit(k, dir, Model); continue; }
                 visual?.Slash();
                 SwordTrail.I?.Emit(0.2f);
                 Haptics.Pulse(30, 200);
@@ -237,29 +262,4 @@ public class HeroController : MonoBehaviour
     }
 }
 
-public static class RoomState { public static bool Cleared; }
-
-public static class HitStop
-{
-    static HitStopRunner runner;
-    public static void Do(float realSeconds, float scale)
-    {
-        if (realSeconds <= 0) return;
-        if (runner == null) runner = new GameObject("HitStop").AddComponent<HitStopRunner>();
-        runner.Run(realSeconds, scale);
-    }
-}
-
-public class HitStopRunner : MonoBehaviour
-{
-    float until;
-    public void Run(float secs, float scale)
-    {
-        until = Time.unscaledTime + secs;
-        Time.timeScale = scale;
-    }
-    void Update()
-    {
-        if (Time.timeScale < 1f && Time.unscaledTime >= until) Time.timeScale = 1f;
-    }
-}
+internal static class RoomState { public static bool Cleared; }
