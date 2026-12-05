@@ -1090,7 +1090,7 @@
     "PLAN-INTEGRATED.md": "0968098fe5c261ec52627f2e6e6a838c68cc9dbbb5b9ebeb3b6f80e3271f6696",
     "plan-meta.json": "0af59a42ca088344e365a54350d1d336ff185a4c8c78c2a7d05b32cd98f6c6cc"
   },
-  "markdown_sha256": "c85f88777da1fb02567cc1c82e91601392d83baa52a670edfda6b3184bb975d8",
+  "markdown_sha256": "ddf2c97e8ba3a978e7b0b0b07660c071a57177f1db29cfda2404ddecb4baaca6",
   "owner_gates": {
     "android-audit-tools": {
       "decision_stage": "pre_merge_owner",
@@ -2740,10 +2740,42 @@
     {
       "cap": 800,
       "category": "foundation",
-      "code_lines": 125,
-      "content": "اربط FoundationLayout (50) بمصدر الحواف وسياسة الخارجيات، وفعّل المرجع عند دخول المستهلك المصرح له مع الحزمة المعتمدة المتاحة. فعّل UTF من القفل الحالي: Core وEditor للمحرر فقط وPlayMode لبناء الاختبارات فقط. أبقِ الحواف الأولية؛ أي حافة ضرورية إضافية تسجّل ضمن 5 أسطر تعديل محجوزة هنا مع إبقاء جدول المصدر ضمن حصته الأصلية 30 مع المستهلك والهدف والصف وحصته وتجدّد في التغيير نفسه. جدّد asmdefs الثلاثة (15 لكل ملف) والبصمات (25) ذريًا، مع ثلاث تعديلات مولّدة وصفر إضافات وحذف وحفظ GUIDs وملفات meta. اختبر إعدادات UTF في FoundationChecks (20). شغّل Unity المقفل للتوليد مرتين وقارن البايتات وGUIDs، وشغّل check_generated.py وFoundationChecks.Run لتجميعات Foundation الـ21 وEditMode وPlayMode بمخرجات منفصلة، مع دليل الاكتشاف والترجمة للتجميعات بلا حالات. شغّل فاحصي Python المرشحين وrun_all.py وسجّل الجرد والنتائج والأعداد والمدد. حافظ على نطاق Foundation وحدود المعمارية بلا تغيير للحزم أو المشاهد أو المشغّل. بعد PR-006EBBB وقبل أي توسيع لاحق لمراجع الاختبار",
+      "code_lines": 230,
+      "content": "Add a reviewed Python standard-library renderer and its unit test only. After PR-006EBBB. Implement the controller CLI: from the candidate project root, take an output directory followed by --base-manifest PATH. Independently render the Core, Editor and PlayMode test asmdefs from explicit test reference policy and locked package inputs. Parse the relevant candidate C# policy declarations as strictly validated data; execute only the pinned Python renderer and standard library. Preserve initial internal edges and validate any authorized extra edge by consumer, target, row and quota. Resolve only approved and available UTF references against the package manifest and lock, with Core and Editor editor-only and PlayMode constrained to test builds. Match Unity field order, reference order, encoding and final LF exactly. Read the controller-supplied pinned base manifest and replace only the three asmdef SHA-256 values using the repository LF digest convention. Preserve all other entries, provenance and serialization. Candidate asmdefs and the candidate baseline must never supply input bytes or digests. Reject malformed or ambiguous policy, inconsistent required package inputs and malformed manifests or missing digest slots. Write exactly those four repository-relative files beneath the supplied scratch output directory. Leave live outputs, companion bytes and GUIDs, fingerprints, packages and policies untouched. Test exact bytes with independent expectations, stable repeated output, consumer and field restrictions, invalid policy and package inputs, preservation of unrelated manifest data and independence from jointly tampered candidate outputs and baseline. Run python tools/ci/regenerate_test_asmdefs_test.py, python tools/ci/check_generated.py, python tools/ci/run_all.py and git diff --check. Report per-file additions plus deletions, exact scratch inventory, checks and zero live generated changes. Limit the renderer to 230 changed lines and the unit test to 170 changed lines within the 800-line total PR cap including the task spec.",
       "deps": [
         "PR-006EBBB"
+      ],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts",
+        "test-assembly-adr"
+      ],
+      "id": "PR-006EBC",
+      "libraries": [
+        "PY"
+      ],
+      "merge_gate_keys": [],
+      "module": "Foundation / CI tooling",
+      "paths": [
+        "tools/ci/regenerate_test_asmdefs.py",
+        "tools/ci/regenerate_test_asmdefs_test.py"
+      ],
+      "phase": "foundation",
+      "source_line": null,
+      "spec_allowance": 20,
+      "status": "pending",
+      "test_lines": 170,
+      "visual": false,
+      "writer": "Terra 6.2"
+    },
+    {
+      "cap": 800,
+      "category": "foundation",
+      "code_lines": 125,
+      "content": "اربط FoundationLayout (50) بمصدر الحواف وسياسة الخارجيات، وفعّل المرجع عند دخول المستهلك المصرح له مع الحزمة المعتمدة المتاحة. فعّل UTF من القفل الحالي: Core وEditor للمحرر فقط وPlayMode لبناء الاختبارات فقط. أبقِ الحواف الأولية؛ أي حافة ضرورية إضافية تسجّل ضمن 5 أسطر تعديل محجوزة هنا مع إبقاء جدول المصدر ضمن حصته الأصلية 30 مع المستهلك والهدف والصف وحصته وتجدّد في التغيير نفسه. جدّد asmdefs الثلاثة (15 لكل ملف) والبصمات (25) ذريًا، مع ثلاث تعديلات مولّدة وصفر إضافات وحذف وحفظ GUIDs وملفات meta. اختبر إعدادات UTF في FoundationChecks (20). Prove generation using the controller foundation-test-asmdefs contract and the supervisor-supplied state/plan/generators/PR-006EC.json bound to the configured owner, re-pinned base, task, and SHA-256 of the reviewed tools/ci/regenerate_test_asmdefs.py. The pinned renderer independently reproduces the three asmdefs and generated_baseline.json from candidate policy data and the locked package inputs using the pinned base manifest. Require exact candidate-byte matches at all four endpoints before pinned fast checks. Retain repeatability evidence from two fresh scratch renders with identical bytes, verify the three companion files and GUIDs against the pinned base, and keep Generation_PreservesBytesAndGuids and both inherited Unity scratch passes through FoundationChecks.Run. The controller proof replaces the standalone Unity generator invocation as the generated-output gate. وشغّل check_generated.py وFoundationChecks.Run لتجميعات Foundation الـ21 وEditMode وPlayMode بمخرجات منفصلة، مع دليل الاكتشاف والترجمة للتجميعات بلا حالات. شغّل فاحصي Python المرشحين وrun_all.py وسجّل الجرد والنتائج والأعداد والمدد. حافظ على نطاق Foundation وحدود المعمارية بلا تغيير للحزم أو المشاهد أو المشغّل. بعد PR-006EBBB وPR-006EBC وقبل أي توسيع لاحق لمراجع الاختبار",
+      "deps": [
+        "PR-006EBBB",
+        "PR-006EBC"
       ],
       "evidence_for": [],
       "gate_keys": [
