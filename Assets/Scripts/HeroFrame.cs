@@ -6,7 +6,7 @@ internal sealed class HeroFrame
     internal Func<float> ScaledDelta = default;
     internal Func<double> Realtime = default;
     internal PhysicsScene Physics = default;
-    internal ReplayTarget[] Targets = Array.Empty<ReplayTarget>();
+    internal LegacyTarget.ReplayTarget[] Targets = Array.Empty<LegacyTarget.ReplayTarget>();
     internal (Vector2 Delta, float Min, double Time)[] Releases = Array.Empty<(Vector2, float, double)>();
     internal HitStopClock Stop = default;
     internal bool Cleared { get; private set; }

@@ -24,15 +24,6 @@ internal readonly struct LegacyMovementTrace
         : this(kind, step, velocity: model.Velocity)
     { Positions = pos; Model = (model.State, model.Charges, model.DashCount, model.DashTimeLeft, model.SlashTimeLeft); }
 }
-internal sealed class ReplayTarget
-{
-    readonly Vector3 spawn;
-    internal readonly float Radius;
-    internal Vector3 Position;
-    internal bool Alive { get; set; } = true;
-    internal ReplayTarget(Vector3 position, float radius) { spawn = Position = position; Radius = radius; }
-    internal void Revive() { Alive = true; Position = spawn; }
-}
 internal readonly struct LegacyTarget
 {
     readonly HeroFrame frame;
@@ -46,5 +37,14 @@ internal readonly struct LegacyTarget
     {
         if (frame == null) Target.All[index].Kill(dir);
         else { frame.Targets[index].Alive = false; frame.Note(TraceKind.Kill, index, dir); }
+    }
+    internal sealed class ReplayTarget
+    {
+        readonly Vector3 spawn;
+        internal readonly float Radius;
+        internal Vector3 Position;
+        internal bool Alive { get; set; } = true;
+        internal ReplayTarget(Vector3 position, float radius) { spawn = Position = position; Radius = radius; }
+        internal void Revive() { Alive = true; Position = spawn; }
     }
 }

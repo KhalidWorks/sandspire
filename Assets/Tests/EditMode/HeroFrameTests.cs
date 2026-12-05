@@ -93,7 +93,7 @@ public sealed class HeroFrameTests
                 Field(Hero.GetType(), "spawnPoint", typeof(Vector3)).SetValue(Hero, Vector3.right);
                 Property(Hero.GetType(), "Model", typeof(DashModel)).SetValue(Hero, new DashModel(new DashTuning()));
                 Set("Physics", scene.GetPhysicsScene());
-                var t = Runtime("ReplayTarget");
+                var t = Runtime("LegacyTarget+ReplayTarget");
                 target = New(t, new[] { typeof(Vector3), typeof(float) }, Vector3.up, .6f);
                 var targets = Array.CreateInstance(t, withTarget ? 1 : 0);
                 if (withTarget) targets.SetValue(target, 0);
