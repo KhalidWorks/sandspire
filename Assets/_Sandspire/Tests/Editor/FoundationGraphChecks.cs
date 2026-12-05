@@ -141,9 +141,10 @@ namespace Sandspire.Tests.Editor
         private static void ProductionToTest_IsRejected(Validator check)
         {
             foreach (string name in new[] { "Movement", "Editor", "Composition" })
+            foreach (string target in new[] { "Tests.Core", "Tests.EditMode" })
             {
-                var graph = Graph(Full(new[] { (name, "Tests.Core") }));
-                Reject(check, graph, Array.Empty<(string, string)>(), (Prefix + name, Prefix + "Tests.Core",
+                var graph = Graph(Full(new[] { (name, target) }));
+                Reject(check, graph, Array.Empty<(string, string)>(), (Prefix + name, Prefix + target,
                     "Production assembly references tests"));
             }
         }

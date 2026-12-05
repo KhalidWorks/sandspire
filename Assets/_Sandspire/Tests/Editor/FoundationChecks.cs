@@ -17,6 +17,7 @@ namespace Sandspire.Tests.Editor
             CheckProjectOutputs(root);
             CheckGraph(LiveContext(root));
             FoundationGraphChecks.Run(CheckGraph);
+            ProductionMembership_RejectsUnlistedRunsFeature();
             Generation_PreservesBytesAndGuids();
             Debug.Log("Sandspire foundation checks passed: 21 assemblies, DAG, deterministic bytes and GUIDs.");
         }
@@ -24,6 +25,7 @@ namespace Sandspire.Tests.Editor
         internal sealed class Context
         {
             public Dictionary<string, AssemblyDefinition> Graph = new Dictionary<string, AssemblyDefinition>();
+            public List<(string path, AssemblyDefinition assembly)> Sources = new List<(string, AssemblyDefinition)>();
             public Dictionary<string, List<string>> Guids = new Dictionary<string, List<string>>();
             public (string, string)[] Membership = Array.Empty<(string, string)>();
             public (string, string)[] Baseline = Array.Empty<(string, string)>();
@@ -39,6 +41,7 @@ namespace Sandspire.Tests.Editor
             foreach (string path in Directory.GetFiles(assets, "*.asmdef", SearchOption.AllDirectories))
             {
                 var assembly = JsonUtility.FromJson<AssemblyDefinition>(File.ReadAllText(path));
+                context.Sources.Add((path, assembly));
                 if (!context.Graph.ContainsKey(assembly.name)) context.Graph.Add(assembly.name, assembly);
                 AddGuid(context, path, assembly.name);
             }
@@ -52,7 +55,7 @@ namespace Sandspire.Tests.Editor
             context.Baseline = new[] { ("Sandspire.Tests.EditMode", "Sandspire.Core") };
             context.Quotas = TestAssemblyReferenceAllowlist.Entries.GroupBy(entry => entry.SourceAssembly)
                 .ToDictionary(group => group.Key, group => group.Min(entry => entry.Quota));
-            context.Quotas.Add("Sandspire.Tests.EditMode", 1);
+            context.Quotas["Sandspire.Tests.EditMode"] = 1;
             context.External = FoundationLayout.ExternalReferences;
             context.Pure = new HashSet<string>(new[] { "Foundation", "Contracts", "Movement", "Combat", "Skills",
                 "Enemies", "Bosses", "Rooms", "Economy", "Progression", "Runs", "Content" }
@@ -81,63 +84,81 @@ namespace Sandspire.Tests.Editor
 
         private static (string, string)[] ProductionMembership()
         {
-            string[] modules = { "Foundation", "Contracts", "Movement", "Combat", "Skills", "Enemies", "Bosses",
-                "Rooms", "Economy", "Progression", "Runs", "Content", "Gameplay.Unity", "Presentation", "UI",
-                "Infrastructure", "Composition" };
-            string[] features = { "Movement", "Combat", "Skills", "Enemies", "Bosses", "Rooms", "Economy",
-                "Progression", "Runs" };
-            var edges = new List<(string, string)>();
-            foreach (string module in modules.Concat(new[] { "Editor", "Core" }))
+            // Architecture section 3, rows 17–18: Composition uses runtime modules; Editor uses production modules.
+            var targets = new Dictionary<string, string[]>
             {
-                string[] targets = ProductionTargets(module, modules, features);
-                edges.AddRange(targets.Select(target => ("Sandspire." + module, "Sandspire." + target)));
+                ["Foundation"] = Array.Empty<string>(), ["Core"] = Array.Empty<string>(),
+                ["Contracts"] = new[] { "Foundation" },
+                ["Movement"] = new[] { "Foundation", "Contracts" },
+                ["Combat"] = new[] { "Foundation", "Contracts", "Movement" },
+                ["Skills"] = new[] { "Foundation", "Contracts", "Combat" },
+                ["Enemies"] = new[] { "Foundation", "Contracts", "Combat" },
+                ["Bosses"] = new[] { "Foundation", "Contracts", "Combat" },
+                ["Rooms"] = new[] { "Foundation", "Contracts" },
+                ["Economy"] = new[] { "Foundation", "Contracts" },
+                ["Progression"] = new[] { "Foundation", "Contracts", "Economy" },
+                ["Runs"] = new[] { "Foundation", "Contracts" },
+                ["Content"] = new[] { "Foundation", "Contracts" },
+                ["Gameplay.Unity"] = new[] { "Foundation", "Contracts", "Movement", "Combat", "Skills", "Enemies",
+                    "Bosses", "Rooms", "Economy", "Progression", "Runs", "Content" },
+                ["Presentation"] = new[] { "Foundation", "Contracts" },
+                ["UI"] = new[] { "Foundation", "Contracts" },
+                ["Infrastructure"] = new[] { "Foundation", "Contracts", "Economy" },
+                ["Composition"] = new[] { "Foundation", "Contracts", "Movement", "Combat", "Skills", "Enemies",
+                    "Bosses", "Rooms", "Economy", "Progression", "Runs", "Content", "Gameplay.Unity",
+                    "Presentation", "UI", "Infrastructure" },
+                ["Editor"] = new[] { "Foundation", "Contracts", "Movement", "Combat", "Skills", "Enemies",
+                    "Bosses", "Rooms", "Economy", "Progression", "Runs", "Content", "Gameplay.Unity",
+                    "Presentation", "UI", "Infrastructure", "Composition" }
+            };
+            return targets.SelectMany(row => row.Value.Select(target =>
+                ("Sandspire." + row.Key, "Sandspire." + target))).ToArray();
+        }
+
+        private static void ProductionMembership_RejectsUnlistedRunsFeature()
+        {
+            var context = new Context();
+            foreach (string name in new[] { "Runs", "Foundation", "Contracts", "Combat" })
+            {
+                string full = "Sandspire." + name;
+                context.Graph.Add(full, new AssemblyDefinition { name = full, noEngineReferences = true });
+                context.Guids.Add(full, new List<string> { full });
             }
-            return edges.ToArray();
-        }
-
-        private static string[] ProductionTargets(string module, string[] modules, string[] features)
-        {
-            return module switch
-            {
-                "Foundation" or "Core" => Array.Empty<string>(),
-                "Contracts" => new[] { "Foundation" },
-                "Combat" => new[] { "Foundation", "Contracts", "Movement" },
-                "Skills" or "Enemies" or "Bosses" => new[] { "Foundation", "Contracts", "Combat" },
-                _ => OtherTargets(module, modules, features)
-            };
-        }
-
-        private static string[] OtherTargets(string module, string[] modules, string[] features)
-        {
-            return module switch
-            {
-                "Infrastructure" or "Progression" => new[] { "Foundation", "Contracts", "Economy" },
-                "Runs" => new[] { "Foundation", "Contracts" }.Concat(features.Where(x => x != "Runs")).ToArray(),
-                "Gameplay.Unity" => new[] { "Foundation", "Contracts", "Content" }.Concat(features).ToArray(),
-                "Composition" => modules.Where(x => x != "Composition").ToArray(),
-                "Editor" => modules,
-                _ => new[] { "Foundation", "Contracts" }
-            };
+            context.Graph["Sandspire.Runs"].references = new[] { "Sandspire.Combat" };
+            context.Membership = new[] { ("Sandspire.Runs", "Sandspire.Foundation"),
+                ("Sandspire.Runs", "Sandspire.Contracts") };
+            try { CheckGraph(context); }
+            catch (InvalidDataException error) when (error.Message.Contains("Sandspire.Runs") &&
+                error.Message.Contains("Sandspire.Combat") && error.Message.Contains("missing policy membership"))
+            { return; }
+            throw new InvalidDataException("Expected Runs to Combat membership rejection within ceiling 6.");
         }
 
         internal static void CheckGraph(Context context)
         {
             var graph = new Dictionary<string, string[]>();
-            foreach (var item in context.Graph)
+            foreach (var item in context.Sources.Count == 0
+                ? (IEnumerable<AssemblyDefinition>)context.Graph.Values
+                : context.Sources.Select(source => source.assembly))
             {
-                Require(!context.Pure.Contains(item.Key) || item.Value.noEngineReferences,
-                    item.Key + ": noEngineReferences must be true");
-                var resolved = ResolveField(context, item.Key, "references", item.Value.references);
+                string name = item.name;
+                Require(!context.Pure.Contains(name) || item.noEngineReferences,
+                    name + ": noEngineReferences must be true");
+                var resolved = ResolveField(context, name, "references", item.references);
                 resolved.AddRange(ResolveField(
-                    context, item.Key, "precompiledReferences", item.Value.precompiledReferences));
-                graph.Add(item.Key, resolved.ToArray());
+                    context, name, "precompiledReferences", item.precompiledReferences));
+                graph[name] = resolved.ToArray();
                 int direct = resolved.Count(reference => reference != "Sandspire.Foundation" &&
                     reference != "Sandspire.Contracts");
-                if (context.Quotas.TryGetValue(item.Key, out int quota))
-                    Require(resolved.Count <= quota, item.Key + ": exceeded test policy quota");
-                if (!IsTest(item.Key))
-                    Require(direct <= ProductionLimit(item.Key), "Exceeded direct dependency limit: " + item.Key);
+                if (context.Quotas.TryGetValue(name, out int quota))
+                    Require(resolved.Count <= quota, name + ": exceeded test policy quota");
+                if (!IsTest(name))
+                    Require(direct <= ProductionLimit(name), "Exceeded direct dependency limit: " + name);
             }
+            Require(context.Sources.GroupBy(item => item.assembly.name).All(group => group.Count() == 1),
+                "Ambiguous duplicate assembly names: " + string.Join(", ", context.Sources
+                    .GroupBy(item => item.assembly.name).Where(group => group.Count() > 1)
+                    .Select(group => group.Key + " (" + string.Join(", ", group.Select(item => item.path)) + ")")));
             RequireAcyclic(graph);
         }
 
@@ -167,7 +188,7 @@ namespace Sandspire.Tests.Editor
                     Require(IsTest(source) || !IsTest(target),
                         $"Production assembly references tests: {source} -> {target}");
                     Require(context.Membership.Contains((source, target)) ||
-                        context.Baseline.Contains((source, target)),
+                        (source == "Sandspire.Tests.EditMode" && context.Baseline.Contains((source, target))),
                         $"{source} -> {target}: missing policy membership");
                     resolved.Add(target);
                 }
