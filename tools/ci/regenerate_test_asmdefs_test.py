@@ -10,6 +10,23 @@ import unittest
 import regenerate_test_asmdefs as renderer
 
 
+def literal_asmdefs():
+    core = (b'{\n    "name": "Sandspire.Tests.Core",\n    "references": [\n        "Sandspire.Foundation"\n'
+            b'    ],\n    "includePlatforms": [\n        "Editor"\n    ],\n    "autoReferenced": false,\n'
+            b'    "overrideReferences": true,\n    "precompiledReferences": [],\n'
+            b'    "noEngineReferences": false\n}\n')
+    editor = (b'{\n    "name": "Sandspire.Tests.Editor",\n    "references": [\n        "Sandspire.Editor",\n'
+              b'        "Sandspire.Foundation"\n    ],\n    "includePlatforms": [\n        "Editor"\n    ],\n'
+              b'    "autoReferenced": false,\n    "overrideReferences": true,\n'
+              b'    "precompiledReferences": [],\n    "noEngineReferences": false\n}\n')
+    play = (b'{\n    "name": "Sandspire.Tests.PlayMode",\n    "references": [\n        "Sandspire.Foundation",\n'
+            b'        "Sandspire.Gameplay.Unity"\n    ],\n    "includePlatforms": [],\n'
+            b'    "autoReferenced": false,\n    "overrideReferences": true,\n    "precompiledReferences": [],\n'
+            b'    "noEngineReferences": false,\n    "defineConstraints": [\n'
+            b'        "UNITY_INCLUDE_TESTS"\n    ]\n}\n')
+    return core, editor, play
+
+
 class RendererTest(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -276,19 +293,7 @@ class RendererTest(unittest.TestCase):
                   b' "Assets/_Sandspire/Tests/PlayMode/Sandspire.Tests.PlayMode.asmdef" : "' + b'c' * 64 +
                   b'" }, "text": "\xd8\xb3", "near": "' + b'e' * 63 + b'z" } \n')
         baseline.write_bytes(before)
-        core = (b'{\n    "name": "Sandspire.Tests.Core",\n    "references": [\n        "Sandspire.Foundation"\n'
-                b'    ],\n    "includePlatforms": [\n        "Editor"\n    ],\n    "autoReferenced": false,\n'
-                b'    "overrideReferences": true,\n    "precompiledReferences": [],\n'
-                b'    "noEngineReferences": false\n}\n')
-        editor = (b'{\n    "name": "Sandspire.Tests.Editor",\n    "references": [\n        "Sandspire.Editor",\n'
-                  b'        "Sandspire.Foundation"\n    ],\n    "includePlatforms": [\n        "Editor"\n    ],\n'
-                  b'    "autoReferenced": false,\n    "overrideReferences": true,\n'
-                  b'    "precompiledReferences": [],\n    "noEngineReferences": false\n}\n')
-        play = (b'{\n    "name": "Sandspire.Tests.PlayMode",\n    "references": [\n        "Sandspire.Foundation",\n'
-                b'        "Sandspire.Gameplay.Unity"\n    ],\n    "includePlatforms": [],\n'
-                b'    "autoReferenced": false,\n    "overrideReferences": true,\n    "precompiledReferences": [],\n'
-                b'    "noEngineReferences": false,\n    "defineConstraints": [\n'
-                b'        "UNITY_INCLUDE_TESTS"\n    ]\n}\n')
+        core, editor, play = literal_asmdefs()
         digests = [hashlib.sha256(data).hexdigest().encode() for data in (core, editor, play)]
         expected = (b'{ "note" : "\xd8\xb9", "decoy": "' + b'd' * 64 + b'",\n "files" : {\n'
                     b' "Assets/_Sandspire/Tests/Core/Sandspire.Tests.Core.asmdef" : "' + digests[0] + b'",\n'
@@ -307,6 +312,8 @@ class RendererTest(unittest.TestCase):
         self.assertEqual(actual, before)
         rendered = dict(zip(self.render(), (core, editor, play)))
         crlf = {path: data.replace(b'\n', b'\r\n') for path, data in rendered.items()}
+        for data in crlf.values():
+            self.assertNotEqual(hashlib.sha256(data).digest(), hashlib.sha256(data.replace(b'\r\n', b'\n')).digest())
         self.assertEqual(renderer.manifest_bytes(self.root, str(baseline), crlf), expected)
         self.assertEqual(baseline.read_bytes(), before)
 
