@@ -1090,7 +1090,7 @@
     "PLAN-INTEGRATED.md": "0968098fe5c261ec52627f2e6e6a838c68cc9dbbb5b9ebeb3b6f80e3271f6696",
     "plan-meta.json": "0af59a42ca088344e365a54350d1d336ff185a4c8c78c2a7d05b32cd98f6c6cc"
   },
-  "markdown_sha256": "812f37afbb707d74f2459a4c1cc75f76f4c9e7d78467e84e2ea1d48f0ff8ffe1",
+  "markdown_sha256": "ae0ea13dd91f6672ee7657c4a63daae0f278cf0ab2af39d46651eeb8ac26b1fa",
   "owner_gates": {
     "android-audit-tools": {
       "decision_stage": "pre_merge_owner",
@@ -2804,42 +2804,10 @@
     {
       "cap": 800,
       "category": "foundation",
-      "code_lines": 194,
-      "content": "1. After PR-006EBD, wire its validated inputs to the existing renderer as a detached python3 -I -B PINNED_SCRIPT OUTPUT_DIR --base-manifest PATH CLI. Use project cwd by default and support --root from an unrelated cwd. Validate all inputs before creating or populating scratch. Print input-specific stderr on rejection, including deep JSON in any of the three files, with a nonzero exit and no traceback. 2. Validate external grants outside main. Accept the existing Sandspire.Tests.EditMode grants in FoundationLayout.cs lines 27, 28 and 32 for UnityEngine.TestRunner and UnityEditor.TestRunner in references and nunit.framework.dll in precompiledReferences. Retain internal edge authorization, provenance and quotas, and external consumer and field restrictions. Feed reachable UTF, NUnit and authorized Performance Testing availability to render_with_availability. Emit only Core, Editor and PlayMode in Unity's literal byte format, Core and Editor for Editor only and PlayMode with UNITY_INCLUDE_TESTS. 3. Walk existing parents from cwd or filesystem root with no-follow descriptor-relative directory opens. Accept scratch/, ./scratch and existing/./scratch. Reject .. components, symlinked components, non-empty output and missing ancestors. Create only the absent output directory with descriptor-relative mkdir, or accept an existing empty real directory including /tmp/test-results. Check emptiness via its descriptor. For output and each fixed subdirectory use no-follow stat and directory open, compare device and inode, and create subdirectories one component at a time. Open fixed leaves via directory descriptors with O_WRONLY, O_CREAT, O_EXCL and O_NOFOLLOW. Leave the writer reusable for the fourth fixed file in the successor. 4. Keep all six tests. In test_renders_exact_bytes preserve pure assertions and check detached CLI inventory and literal bytes with a valid extra grant, built-in and transitive version differences, both root modes, absent and pre-created empty scratch, and the three accepted path spellings. Keep check_cli_inventory and check_rejected_outputs at cyclomatic complexity 10 or less if those helpers are used. 5. Exercise malformed policy, wrong grant metadata, and misplaced UTF and NUnit grants separately through the detached CLI. Replay the package and baseline case tables through the two named validation tests, preserving byte-span evidence. For each JSON input use otherwise-valid fixtures with duplicate keys and each nonfinite value in metadata unused by domain validation, as well as malformed syntax, bad UTF-8 and deep nesting. In disposable detached copies, remove object_pairs_hook and parse_constant separately and show each applicable fixture fails its rejection assertion. Cover direct registry mismatch, built-in and transitive mismatch success, missing direct and reachable packages, orphans, bad depths, unknown source, boolean depth, non-object dependency maps, and missing, invalid, nested or escaped slots. Each rejected input exits nonzero, names its file without traceback and preserves absent and pre-created empty scratch. 6. Reject non-empty scratch with a regular entry, preplaced symlink or hard link, symlink output, symlinked ancestor, traversal and missing parent. Require nonzero exit and the output path on stderr. Verify existing entries, link identity, outside targets and missing ancestors are preserved. 7. Run the isolated pinned CLI twice from the real candidate root with the pinned base manifest, one absent and one pre-created empty scratch path. Require zero exits, identical bytes and exactly Assets/_Sandspire/Tests/{Core,Editor,PlayMode}/Sandspire.Tests.{Core,Editor,PlayMode}.asmdef with matching directory and basename. Report both inventories and six passing tests. Cap the renderer at 194 and tests at 138 changed lines. 8. Keep live generated assets, policies and packages untouched. Require an empty base-to-candidate diff across the full live generated inventory (outputs, companion bytes, GUIDs and fingerprints) and passing generated checks. Run python tools/ci/regenerate_test_asmdefs_test.py without skips, python tools/ci/check_generated.py, python tools/ci/run_all.py and git diff --check. Report results, test counts, durations and per-file additions and deletions. 9. Use only Python 3.12 standard library and follow Architecture §1. Check each new or modified function against 40 lines, four parameters, nesting depth three, cyclomatic complexity 10 (including each except handler and each comprehension if), and cognitive complexity 15. Keep the authored spec within 20 source lines including blanks and Rollback, excluding only controller-added Evidence and binding material with their inserted separators. Count additions plus deletions against per-file caps and the 800-line PR cap. 10. Read only needed keys of large JSON files, including package files and tools/ci/generated_baseline.json, with jq or rg, do not read the GDD, write code first in the checkout, and report NEEDS_SLICING only with measured counts from a real candidate over the caps. Test each increment and retain any over-cap candidate with the exact counts and exceeded limit.",
+      "code_lines": 85,
+      "content": "After PR-006EBD, combine the fixed detached CLI and pinned digest emission in one implementation PR. EBDA-01. Confirm CPython 3.12 and the controller production preflight: read-only candidate cwd and pinned script/manifest overlays, private pre-created empty results bind and no concurrent candidate process with write access. If the premise fails, return to joint triage before changing scope. Accept only python3 -I -B tools/ci/regenerate_test_asmdefs.py /tmp/test-results --base-manifest /tmp/pinned-generated-baseline.json and preserve the controller's independent four-endpoint inventory, regularity and byte comparison and pinned-fast overlay. EBDA-02. Keep the six named EBD tests and add test_replaces_only_pinned_manifest_digests, test_repeated_render_has_exact_scratch_inventory and test_ignores_jointly_tampered_candidate_outputs_and_baseline. Run exactly nine passing tests with zero skips. Keep the inherited pure-render, strict JSON, package graph and exact byte-span assertions in the suite. EBDA-03 through EBDA-06 cover the corresponding detached behavior. EBDA-03. Through the fixed CLI, render only Core, Editor and PlayMode in literal LF Unity format using the EBD readers and reachable authorized targets. Preserve internal authorization, provenance and quotas, external consumer and field matching, and built-in and transitive version differences. Accept the extra Combat grant and the legacy EditMode runner/NUnit grants without an EditMode output. EBDA-04. Reject malformed, missing, unreadable, duplicate and invalid policy, required grant metadata and wrong UTF/NUnit field grants. Validate all inputs before writing. For each invalid policy, exit nonzero, name the offending file on stderr, emit no traceback and leave results empty. EBDA-05. Replay the EBD strict JSON, package and pinned baseline reject fixtures through the fixed CLI, including unused duplicate/nonfinite metadata, overflow, invalid UTF-8, deep nesting, package shape and reachability, and baseline shape and slot identity. Include the valid shortest-depth control. Each rejection must exit nonzero, name the offending file on stderr, emit no traceback and leave results empty. EBDA-06. Hash LF-normalized rendered bytes with SHA-256. Replace exactly the three complete quoted digest tokens from the pinned manifest, preserving every other byte, including multibyte prefixes, decoys, formatting and trailing bytes. EBDA-07. Emit exactly the three asmdefs and tools/ci/generated_baseline.json under the results mount, creating only fixed subdirectories and opening fixed leaves with O_CREAT, O_EXCL and O_NOFOLLOW. Run the fixed CLI from the real candidate project against the pinned manifest on two fresh pre-created mounts. Require and report identical bytes and the exact inventory in each. EBDA-08. Reject an unexpected nonempty results directory unchanged. Require the pre-created results mount and the exact argument values. Reject a wrong results path, omitted --base-manifest or absent results directory with nonzero exits, diagnostics without traceback and unchanged filesystem fixtures. Keep the interface limited to the candidate cwd and fixed controller contract, without alternate roots, arbitrary scratch paths, absent-output creation, path-spelling/traversal permutations or ancestor inode/race checks. EBDA-09. Reproduce all four bytestrings unchanged when candidate live asmdefs and baseline are jointly tampered with. Use only the pinned baseline and freshly rendered bytes as sources for output bytes and hashes. EBDA-10. Touch only the renderer, its tests and docs/tasks/PR-006EBDA.md. Keep live generated inventory, companion bytes, GUIDs, fingerprints, policies and packages untouched. Run the renderer tests, check_generated.py, run_all.py and git diff --check. Report test counts, durations, inventories and per-file additions plus deletions. Use only Python 3.12 standard library and Architecture §1. Cap additions plus deletions at 85 renderer, 140 tests and 800 for the PR. Count at most 20 authored spec lines including blank lines and Rollback, excluding only controller binding and Evidence with their inserted separators. Read only needed keys of large JSON files, do not read the GDD, write code first, run the listed checks before publishing, and report NEEDS_SLICING only with measured counts from a real candidate over the caps. Keep any over-cap candidate and report the exact counts and exceeded limits.",
       "deps": [
         "PR-006EBD"
-      ],
-      "evidence_for": [],
-      "gate_keys": [
-        "phase.contracts",
-        "test-assembly-adr"
-      ],
-      "id": "PR-006EBDB",
-      "libraries": [
-        "PY"
-      ],
-      "merge_gate_keys": [],
-      "module": "Foundation / CI tooling",
-      "paths": [
-        "tools/ci/regenerate_test_asmdefs.py",
-        "tools/ci/regenerate_test_asmdefs_test.py",
-        "docs/tasks/PR-006EBDB.md"
-      ],
-      "phase": "foundation",
-      "source_line": null,
-      "spec_allowance": 20,
-      "status": "pending",
-      "test_lines": 138,
-      "visual": false,
-      "writer": "Terra 6.2"
-    },
-    {
-      "cap": 800,
-      "category": "foundation",
-      "code_lines": 45,
-      "content": "After PR-006EBDB, use the validated pinned base manifest and its three direct digest token locations to complete the scratch output contract. Replace exactly those three value tokens with SHA-256 over LF-normalized rendered bytes and preserve all other manifest bytes. Candidate live outputs and baseline supply zero bytes or hashes. After successful validation write exactly four outputs to fresh scratch: Assets/_Sandspire/Tests/Core/Sandspire.Tests.Core.asmdef, Assets/_Sandspire/Tests/Editor/Sandspire.Tests.Editor.asmdef, Assets/_Sandspire/Tests/PlayMode/Sandspire.Tests.PlayMode.asmdef and tools/ci/generated_baseline.json. Add test_replaces_only_pinned_manifest_digests for token fidelity and LF normalization, test_repeated_render_has_exact_scratch_inventory for inventory and repeat bytes and test_ignores_jointly_tampered_candidate_outputs_and_baseline for independent reproduction. Update the inherited three-output assertions to the four-output inventory within this row's caps, counting both additions and deletions for the renderer and tests. Run all nine tests without skips and run the isolated CLI from the real candidate project root with the pinned base manifest in two fresh scratch directories, requiring zero exits, exact inventories and identical bytes. Report the exact inventory. Show a base-to-candidate diff and a passing generated check proving zero additions, modifications or deletions across the full live generated inventory, including output and companion bytes, GUIDs and fingerprints. Limit changes to 45 renderer and 69 test lines plus 20 spec lines. Use Python 3.12 standard library and Architecture §1. Verify all new or modified functions against 40 lines, four parameters, nesting depth three and cyclomatic and cognitive complexity limits of 10 and 15. Keep the SPEC source within 20 lines before controller Evidence and binding and count changes against the 800-line PR cap. Keep live generated assets, policies and packages untouched. Write the code and tests in the checkout and test each increment. Run python tools/ci/regenerate_test_asmdefs_test.py, python tools/ci/check_generated.py, python tools/ci/run_all.py and git diff --check. Report test counts, durations and per-file additions plus deletions. Preserve the candidate and report the exact counts and exceeded limit if slicing is needed. Read only the needed keys of tools/ci/generated_baseline.json and the package files with jq or grep, without a full cat, write code first, and report NEEDS_SLICING only with measured changed-line counts from a real candidate that exceeds the caps.",
-      "deps": [
-        "PR-006EBDB"
       ],
       "evidence_for": [],
       "gate_keys": [
@@ -2861,7 +2829,7 @@
       "source_line": null,
       "spec_allowance": 20,
       "status": "pending",
-      "test_lines": 69,
+      "test_lines": 140,
       "visual": false,
       "writer": "Terra 6.2"
     },
@@ -25141,6 +25109,43 @@
         "test_lines": 325,
         "visual": false,
         "writer": "Sol 6.2"
+      }
+    },
+    {
+      "completion_alias": null,
+      "evidence_remap": {},
+      "id": "PR-006EBDB",
+      "row": {
+        "cap": 800,
+        "category": "foundation",
+        "code_lines": 194,
+        "content": "1. After PR-006EBD, wire its validated inputs to the existing renderer as a detached python3 -I -B PINNED_SCRIPT OUTPUT_DIR --base-manifest PATH CLI. Use project cwd by default and support --root from an unrelated cwd. Validate all inputs before creating or populating scratch. Print input-specific stderr on rejection, including deep JSON in any of the three files, with a nonzero exit and no traceback. 2. Validate external grants outside main. Accept the existing Sandspire.Tests.EditMode grants in FoundationLayout.cs lines 27, 28 and 32 for UnityEngine.TestRunner and UnityEditor.TestRunner in references and nunit.framework.dll in precompiledReferences. Retain internal edge authorization, provenance and quotas, and external consumer and field restrictions. Feed reachable UTF, NUnit and authorized Performance Testing availability to render_with_availability. Emit only Core, Editor and PlayMode in Unity's literal byte format, Core and Editor for Editor only and PlayMode with UNITY_INCLUDE_TESTS. 3. Walk existing parents from cwd or filesystem root with no-follow descriptor-relative directory opens. Accept scratch/, ./scratch and existing/./scratch. Reject .. components, symlinked components, non-empty output and missing ancestors. Create only the absent output directory with descriptor-relative mkdir, or accept an existing empty real directory including /tmp/test-results. Check emptiness via its descriptor. For output and each fixed subdirectory use no-follow stat and directory open, compare device and inode, and create subdirectories one component at a time. Open fixed leaves via directory descriptors with O_WRONLY, O_CREAT, O_EXCL and O_NOFOLLOW. Leave the writer reusable for the fourth fixed file in the successor. 4. Keep all six tests. In test_renders_exact_bytes preserve pure assertions and check detached CLI inventory and literal bytes with a valid extra grant, built-in and transitive version differences, both root modes, absent and pre-created empty scratch, and the three accepted path spellings. Keep check_cli_inventory and check_rejected_outputs at cyclomatic complexity 10 or less if those helpers are used. 5. Exercise malformed policy, wrong grant metadata, and misplaced UTF and NUnit grants separately through the detached CLI. Replay the package and baseline case tables through the two named validation tests, preserving byte-span evidence. For each JSON input use otherwise-valid fixtures with duplicate keys and each nonfinite value in metadata unused by domain validation, as well as malformed syntax, bad UTF-8 and deep nesting. In disposable detached copies, remove object_pairs_hook and parse_constant separately and show each applicable fixture fails its rejection assertion. Cover direct registry mismatch, built-in and transitive mismatch success, missing direct and reachable packages, orphans, bad depths, unknown source, boolean depth, non-object dependency maps, and missing, invalid, nested or escaped slots. Each rejected input exits nonzero, names its file without traceback and preserves absent and pre-created empty scratch. 6. Reject non-empty scratch with a regular entry, preplaced symlink or hard link, symlink output, symlinked ancestor, traversal and missing parent. Require nonzero exit and the output path on stderr. Verify existing entries, link identity, outside targets and missing ancestors are preserved. 7. Run the isolated pinned CLI twice from the real candidate root with the pinned base manifest, one absent and one pre-created empty scratch path. Require zero exits, identical bytes and exactly Assets/_Sandspire/Tests/{Core,Editor,PlayMode}/Sandspire.Tests.{Core,Editor,PlayMode}.asmdef with matching directory and basename. Report both inventories and six passing tests. Cap the renderer at 194 and tests at 138 changed lines. 8. Keep live generated assets, policies and packages untouched. Require an empty base-to-candidate diff across the full live generated inventory (outputs, companion bytes, GUIDs and fingerprints) and passing generated checks. Run python tools/ci/regenerate_test_asmdefs_test.py without skips, python tools/ci/check_generated.py, python tools/ci/run_all.py and git diff --check. Report results, test counts, durations and per-file additions and deletions. 9. Use only Python 3.12 standard library and follow Architecture §1. Check each new or modified function against 40 lines, four parameters, nesting depth three, cyclomatic complexity 10 (including each except handler and each comprehension if), and cognitive complexity 15. Keep the authored spec within 20 source lines including blanks and Rollback, excluding only controller-added Evidence and binding material with their inserted separators. Count additions plus deletions against per-file caps and the 800-line PR cap. 10. Read only needed keys of large JSON files, including package files and tools/ci/generated_baseline.json, with jq or rg, do not read the GDD, write code first in the checkout, and report NEEDS_SLICING only with measured counts from a real candidate over the caps. Test each increment and retain any over-cap candidate with the exact counts and exceeded limit.",
+        "deps": [
+          "PR-006EBD"
+        ],
+        "evidence_for": [],
+        "gate_keys": [
+          "phase.contracts",
+          "test-assembly-adr"
+        ],
+        "id": "PR-006EBDB",
+        "libraries": [
+          "PY"
+        ],
+        "merge_gate_keys": [],
+        "module": "Foundation / CI tooling",
+        "paths": [
+          "tools/ci/regenerate_test_asmdefs.py",
+          "tools/ci/regenerate_test_asmdefs_test.py",
+          "docs/tasks/PR-006EBDB.md"
+        ],
+        "phase": "foundation",
+        "source_line": null,
+        "spec_allowance": 20,
+        "status": "pending",
+        "test_lines": 138,
+        "visual": false,
+        "writer": "Terra 6.2"
       }
     }
   ]
