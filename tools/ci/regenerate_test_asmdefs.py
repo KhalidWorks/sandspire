@@ -1,5 +1,6 @@
 """Render candidate test assembly definitions without modifying the checkout."""
 import json
+import math
 import re
 from pathlib import Path
 
@@ -92,4 +93,137 @@ def render_with_availability(root, available):
             data['defineConstraints'] = ['UNITY_INCLUDE_TESTS']
         path = f'Assets/_Sandspire/Tests/{name}/{consumer}.asmdef'
         result[path] = (json.dumps(data, indent=4, ensure_ascii=False) + '\n').encode('utf-8')
+    return result
+
+
+def strict_json(root, name):
+    def unique(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError('duplicate key')
+            result[key] = value
+        return result
+
+    def constant(value):
+        raise ValueError(f'invalid constant {value}')
+
+    def finite_float(value):
+        number = float(value)
+        if not math.isfinite(number):
+            raise ValueError('non-finite number')
+        return number
+
+    try:
+        text = (Path(root) / name).read_bytes().decode('utf-8')
+        data = json.loads(text, object_pairs_hook=unique, parse_constant=constant, parse_float=finite_float)
+        return text, data
+    except (OSError, UnicodeError, ValueError, RecursionError) as exc:
+        raise ValueError(f'invalid JSON input {name}') from exc
+
+
+def string_map(value):
+    return isinstance(value, dict) and all(isinstance(k, str) and isinstance(v, str) for k, v in value.items())
+
+
+def validate_package(name, entry):
+    if not isinstance(entry, dict):
+        raise ValueError(f'invalid package {name}')
+    depth = entry.get('depth')
+    if (not isinstance(entry.get('version'), str) or entry.get('source') not in
+            ('builtin', 'registry', 'git', 'local', 'embedded', 'local-tarball') or
+            type(depth) is not int or depth < 0 or not string_map(entry.get('dependencies'))):
+        raise ValueError(f'invalid package {name}')
+
+
+def validate_direct_packages(direct, packages):
+    for name, version in direct.items():
+        if name not in packages:
+            raise ValueError(f'missing direct package {name}')
+        entry = packages[name]
+        if entry['source'] == 'registry' and entry['version'] != version:
+            raise ValueError(f'version mismatch {name}')
+
+
+def package_entries(root):
+    _, manifest = strict_json(root, 'Packages/manifest.json')
+    _, lock = strict_json(root, 'Packages/packages-lock.json')
+    if not isinstance(manifest, dict) or not string_map(manifest.get('dependencies')):
+        raise ValueError('invalid manifest dependencies')
+    if not isinstance(lock, dict) or not isinstance(lock.get('dependencies'), dict):
+        raise ValueError('invalid lock dependencies')
+    direct, packages = manifest['dependencies'], lock['dependencies']
+    for name, entry in packages.items():
+        validate_package(name, entry)
+    validate_direct_packages(direct, packages)
+    return direct, packages
+
+
+def reachable_packages(direct, packages):
+    depths = {name: 0 for name in direct}
+    queue = list(direct)
+    for name in queue:
+        for dependency in packages[name]['dependencies']:
+            if dependency not in packages:
+                raise ValueError(f'missing reachable package {dependency}')
+            if dependency not in depths:
+                depths[dependency] = depths[name] + 1
+                queue.append(dependency)
+    if set(depths) != set(packages):
+        raise ValueError('orphan packages')
+    if any(packages[name]['depth'] != depth for name, depth in depths.items()):
+        raise ValueError('inconsistent package depth')
+    return depths
+
+
+def package_availability(root):
+    direct, packages = package_entries(root)
+    reachable = reachable_packages(direct, packages)
+    targets = {'com.unity.test-framework': ('UnityEngine.TestRunner', 'UnityEditor.TestRunner'),
+               'com.unity.ext.nunit': ('nunit.framework.dll',),
+               'com.unity.test-framework.performance': ('Unity.PerformanceTesting',)}
+    return {target for package, values in targets.items() if package in reachable for target in values}
+
+
+def object_spans(text, start):
+    decoder = json.JSONDecoder()
+    pos = start + 1
+    result = {}
+    while True:
+        pos = re.match(r'\s*', text[pos:]).end() + pos
+        if text[pos] == '}':
+            return result
+        key_start = pos
+        key, pos = decoder.raw_decode(text, pos)
+        key_literal = text[key_start:pos]
+        pos = re.match(r'\s*:\s*', text[pos:]).end() + pos
+        value_start = pos
+        _, pos = decoder.raw_decode(text, pos)
+        result[key] = (key_literal, value_start, pos)
+        pos = re.match(r'\s*', text[pos:]).end() + pos
+        if text[pos] == '}':
+            return result
+        pos += 1
+
+
+def baseline_spans(root):
+    name = 'tools/ci/generated_baseline.json'
+    text, data = strict_json(root, name)
+    if not isinstance(data, dict) or not isinstance(data.get('files'), dict):
+        raise ValueError(f'invalid files map in {name}')
+    files = data['files']
+    if any(not isinstance(value, str) or not re.fullmatch(r'[0-9a-fA-F]{64}', value) for value in files.values()):
+        raise ValueError(f'invalid fingerprint in {name}')
+    top = object_spans(text, len(text) - len(text.lstrip()))
+    key, start, _ = top['files']
+    if key != '"files"':
+        raise ValueError(f'escaped files key in {name}')
+    entries = object_spans(text, start)
+    result = {}
+    for kind in NAMES:
+        path = f'Assets/_Sandspire/Tests/{kind}/Sandspire.Tests.{kind}.asmdef'
+        if path not in entries or entries[path][0] != json.dumps(path):
+            raise ValueError(f'missing or escaped slot {path} in {name}')
+        _, begin, end = entries[path]
+        result[path] = (len(text[:begin].encode('utf-8')), len(text[:end].encode('utf-8')))
     return result
