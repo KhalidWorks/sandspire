@@ -54,6 +54,20 @@ class RendererTest(unittest.TestCase):
     def test_rejects_inconsistent_package_inputs(self):
         direct, entries = self.package_fixture()
         self.assertEqual(renderer.package_availability(self.root), set())
+        utf = 'com.unity.test-framework'
+        nunit = 'com.unity.ext.nunit'
+        performance = 'com.unity.test-framework.performance'
+        direct[utf] = '1'
+        entries[utf] = {'version': '1', 'source': 'registry', 'depth': 0,
+                        'dependencies': {nunit: 'older', performance: '1'}}
+        entries[nunit] = {'version': '2', 'source': 'registry', 'depth': 1, 'dependencies': {}}
+        entries[performance] = {'version': '1', 'source': 'registry', 'depth': 1, 'dependencies': {}}
+        self.write_json('Packages/manifest.json', {'dependencies': direct})
+        self.write_json('Packages/packages-lock.json', {'dependencies': entries})
+        self.assertEqual(renderer.package_availability(self.root),
+                         {'UnityEngine.TestRunner', 'UnityEditor.TestRunner', 'nunit.framework.dll',
+                          'Unity.PerformanceTesting'})
+        direct, entries = self.package_fixture()
         for name in ('Packages/manifest.json', 'Packages/packages-lock.json'):
             path = self.root / name
             original = path.read_text()

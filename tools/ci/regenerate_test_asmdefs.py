@@ -119,6 +119,25 @@ def string_map(value):
     return isinstance(value, dict) and all(isinstance(k, str) and isinstance(v, str) for k, v in value.items())
 
 
+def validate_package(name, entry):
+    if not isinstance(entry, dict):
+        raise ValueError(f'invalid package {name}')
+    depth = entry.get('depth')
+    if (not isinstance(entry.get('version'), str) or entry.get('source') not in
+            ('builtin', 'registry', 'git', 'local', 'embedded', 'local-tarball') or
+            type(depth) is not int or depth < 0 or not string_map(entry.get('dependencies'))):
+        raise ValueError(f'invalid package {name}')
+
+
+def validate_direct_packages(direct, packages):
+    for name, version in direct.items():
+        if name not in packages:
+            raise ValueError(f'missing direct package {name}')
+        entry = packages[name]
+        if entry['source'] == 'registry' and entry['version'] != version:
+            raise ValueError(f'version mismatch {name}')
+
+
 def package_entries(root):
     _, manifest = strict_json(root, 'Packages/manifest.json')
     _, lock = strict_json(root, 'Packages/packages-lock.json')
@@ -128,19 +147,8 @@ def package_entries(root):
         raise ValueError('invalid lock dependencies')
     direct, packages = manifest['dependencies'], lock['dependencies']
     for name, entry in packages.items():
-        if not isinstance(entry, dict):
-            raise ValueError(f'invalid package {name}')
-        depth = entry.get('depth')
-        if (not isinstance(entry.get('version'), str) or entry.get('source') not in
-                ('builtin', 'registry', 'git', 'local', 'embedded', 'local-tarball') or
-                type(depth) is not int or depth < 0 or not string_map(entry.get('dependencies'))):
-            raise ValueError(f'invalid package {name}')
-    for name, version in direct.items():
-        if name not in packages:
-            raise ValueError(f'missing direct package {name}')
-        entry = packages[name]
-        if entry['source'] == 'registry' and entry['version'] != version:
-            raise ValueError(f'version mismatch {name}')
+        validate_package(name, entry)
+    validate_direct_packages(direct, packages)
     return direct, packages
 
 
