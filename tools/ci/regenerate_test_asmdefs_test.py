@@ -76,7 +76,8 @@ class RendererTest(unittest.TestCase):
         for name in ('Packages/manifest.json', 'Packages/packages-lock.json'):
             path = self.root / name
             original = path.read_text()
-            for invalid in ('{', '[' * 10000 + '0' + ']' * 10000):
+            for invalid in ('{', '{"a":1,"a":2}', '{"a":NaN}', '{"a":Infinity}',
+                            '{"a":-Infinity}', '[' * 10000 + '0' + ']' * 10000):
                 path.write_text(invalid)
                 with self.assertRaisesRegex(ValueError, name):
                     renderer.package_availability(self.root)
