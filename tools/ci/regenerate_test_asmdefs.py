@@ -1,5 +1,8 @@
 """Render candidate test assembly definitions without modifying the checkout."""
+import hashlib
 import json
+import os
+import sys
 import math
 import re
 from pathlib import Path
@@ -33,6 +36,17 @@ def rows(body, pattern):
     return result
 
 
+def validate_internal_grants(entries):
+    quotas = {}
+    for source, target, row, quota, baseline in entries:
+        if source not in {f'Sandspire.Tests.{name}' for name in NAMES} or not target.startswith('Sandspire.'):
+            raise ValueError('invalid internal grant')
+        if not re.fullmatch(r'PR-\d+[A-Z]*', row) or not re.fullmatch(r'PR-\d+[A-Z]*', baseline):
+            raise ValueError('invalid provenance')
+        if int(quota) < 1 or quotas.setdefault(row, quota) != quota:
+            raise ValueError('invalid shared quota')
+
+
 def internal_policy(root):
     content = read_text(root, POLICY)
     match = re.fullmatch(HEADER + r'(.*?)\}\s*;\s*\}\s*\}\s*', content, re.S)
@@ -42,14 +56,7 @@ def internal_policy(root):
     pairs = [(source, target) for source, target, _, _, _ in entries]
     if len(pairs) != len(set(pairs)):
         raise ValueError('ambiguous internal policy')
-    quotas = {}
-    for source, target, row, quota, baseline in entries:
-        if source not in {f'Sandspire.Tests.{name}' for name in NAMES} or not target.startswith('Sandspire.'):
-            raise ValueError('invalid internal grant')
-        if not re.fullmatch(r'PR-\d+[A-Z]*', row) or not re.fullmatch(r'PR-\d+[A-Z]*', baseline):
-            raise ValueError('invalid provenance')
-        if int(quota) < 1 or quotas.setdefault(row, quota) != quota:
-            raise ValueError('invalid shared quota')
+    validate_internal_grants(entries)
     required = {(f'Sandspire.Tests.{name}', f'Sandspire.{target}', 'PR-006EAAA', '35', 'PR-006EAA')
                 for name, targets in BASE.items() for target in targets}
     if not required <= set(entries):
@@ -68,6 +75,10 @@ def external_policy(root):
     entries = rows(body.group(1), EX_ENTRY)
     if any(field not in ('references', 'precompiledReferences') for _, field, _ in entries):
         raise ValueError('invalid external field')
+    fields = {'UnityEngine.TestRunner': 'references', 'UnityEditor.TestRunner': 'references',
+              'Unity.PerformanceTesting': 'references', 'nunit.framework.dll': 'precompiledReferences'}
+    if any(target in fields and field != fields[target] for _, field, target in entries):
+        raise ValueError('invalid external grant field')
     return set(entries)
 
 
@@ -206,8 +217,7 @@ def object_spans(text, start):
         pos += 1
 
 
-def baseline_spans(root):
-    name = 'tools/ci/generated_baseline.json'
+def baseline_spans(root, name='tools/ci/generated_baseline.json'):
     text, data = strict_json(root, name)
     if not isinstance(data, dict) or not isinstance(data.get('files'), dict):
         raise ValueError(f'invalid files map in {name}')
@@ -227,3 +237,54 @@ def baseline_spans(root):
         _, begin, end = entries[path]
         result[path] = (len(text[:begin].encode('utf-8')), len(text[:end].encode('utf-8')))
     return result
+
+
+def checked(name, operation):
+    try:
+        return operation()
+    except (ValueError, OSError, RecursionError) as exc:
+        raise ValueError(f'{name}: {exc}') from exc
+
+
+def manifest_bytes(root, name, output):
+    spans = baseline_spans(root, name)
+    data = (Path(root) / name).read_bytes()
+    for path, (start, end) in sorted(spans.items(), key=lambda item: item[1][0], reverse=True):
+        normalized = output[path].replace(b'\r\n', b'\n').replace(b'\r', b'\n')
+        digest = hashlib.sha256(normalized).hexdigest().encode()
+        data = data[:start] + b'"' + digest + b'"' + data[end:]
+    return data
+
+
+def emit(results, output):
+    for name, data in output.items():
+        path = results / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW
+        with os.fdopen(os.open(path, flags, 0o644), 'wb') as stream:
+            stream.write(data)
+
+
+def main():
+    results = Path('/tmp/test-results')
+    baseline = '/tmp/pinned-generated-baseline.json'
+    if sys.argv[1:] != [str(results), '--base-manifest', baseline]:
+        raise ValueError(f'expected results {results} and --base-manifest {baseline}; got {sys.argv[1:]}')
+    if not results.is_dir() or any(results.iterdir()):
+        raise ValueError(f'{results}: expected pre-created empty directory')
+    root = Path.cwd()
+    available = checked('Packages/manifest.json Packages/packages-lock.json', lambda: package_availability(root))
+    checked(POLICY, lambda: internal_policy(root))
+    checked(EXTERNAL, lambda: external_policy(root))
+    output = render_with_availability(root, available)
+    output['tools/ci/generated_baseline.json'] = checked(
+        baseline, lambda: manifest_bytes(root, baseline, output))
+    emit(results, output)
+
+
+if __name__ == '__main__':
+    try:
+        main()
+    except (ValueError, OSError, RecursionError) as exc:
+        print(exc, file=sys.stderr)
+        sys.exit(1)

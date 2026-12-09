@@ -1,9 +1,30 @@
+import hashlib
 import json
+import shutil
+import subprocess
+import sys
 from pathlib import Path
 import tempfile
 import unittest
 
 import regenerate_test_asmdefs as renderer
+
+
+def literal_asmdefs():
+    core = (b'{\n    "name": "Sandspire.Tests.Core",\n    "references": [\n        "Sandspire.Foundation"\n'
+            b'    ],\n    "includePlatforms": [\n        "Editor"\n    ],\n    "autoReferenced": false,\n'
+            b'    "overrideReferences": true,\n    "precompiledReferences": [],\n'
+            b'    "noEngineReferences": false\n}\n')
+    editor = (b'{\n    "name": "Sandspire.Tests.Editor",\n    "references": [\n        "Sandspire.Editor",\n'
+              b'        "Sandspire.Foundation"\n    ],\n    "includePlatforms": [\n        "Editor"\n    ],\n'
+              b'    "autoReferenced": false,\n    "overrideReferences": true,\n'
+              b'    "precompiledReferences": [],\n    "noEngineReferences": false\n}\n')
+    play = (b'{\n    "name": "Sandspire.Tests.PlayMode",\n    "references": [\n        "Sandspire.Foundation",\n'
+            b'        "Sandspire.Gameplay.Unity"\n    ],\n    "includePlatforms": [],\n'
+            b'    "autoReferenced": false,\n    "overrideReferences": true,\n    "precompiledReferences": [],\n'
+            b'    "noEngineReferences": false,\n    "defineConstraints": [\n'
+            b'        "UNITY_INCLUDE_TESTS"\n    ]\n}\n')
+    return core, editor, play
 
 
 class RendererTest(unittest.TestCase):
@@ -77,13 +98,16 @@ class RendererTest(unittest.TestCase):
                 path.write_text(invalid)
                 with self.assertRaisesRegex(ValueError, name):
                     renderer.package_availability(self.root)
-            for number in ('1e999', '-1e999'):
-                path.write_text(original[:-1] + ', "unused": ' + number + '}')
+                self.assert_cli_rejected(name)
+            for value in ('{"k":1,"k":2}', 'NaN', 'Infinity', '-Infinity', '1e999', '-1e999'):
+                path.write_text(original[:-1] + ', "unused": ' + value + '}')
                 with self.assertRaisesRegex(ValueError, name):
                     renderer.package_availability(self.root)
+                self.assert_cli_rejected(name)
             path.write_bytes(b'\xff')
             with self.assertRaisesRegex(ValueError, name):
                 renderer.package_availability(self.root)
+            self.assert_cli_rejected(name)
             path.write_text(original)
     def check_package_fields(self):
         _, entries = self.package_fixture()
@@ -95,6 +119,7 @@ class RendererTest(unittest.TestCase):
             self.write_json('Packages/packages-lock.json', {'dependencies': entries})
             with self.assertRaises(ValueError):
                 renderer.package_availability(self.root)
+            self.assert_cli_rejected('Packages/packages-lock.json')
             entries[package][field] = original
     def check_package_graph(self):
         for mutation in ('missing', 'orphan', 'shape', 'direct'):
@@ -108,14 +133,25 @@ class RendererTest(unittest.TestCase):
             self.write_json('Packages/packages-lock.json', {'dependencies': entries})
             with self.assertRaises(ValueError):
                 renderer.package_availability(self.root)
+            self.assert_cli_rejected('Packages/packages-lock.json')
+        direct, entries = self.package_fixture()
+        direct['dep'] = 'new'
+        entries['dep']['depth'] = 0
+        self.write_json('Packages/manifest.json', {'dependencies': direct})
+        self.write_json('Packages/packages-lock.json', {'dependencies': entries})
+        self.assertEqual(self.run_cli().returncode, 0)
+        shutil.rmtree('/tmp/test-results')
+        Path('/tmp/test-results').mkdir()
 
     def test_rejects_inconsistent_package_inputs(self):
+        self.detached_fixture()
         self.check_package_availability()
         self.check_package_json()
         self.check_package_fields()
         self.check_package_graph()
 
     def test_rejects_invalid_base_manifest(self):
+        pinned, _ = self.detached_fixture()
         name = 'tools/ci/generated_baseline.json'
         paths = [f'Assets/_Sandspire/Tests/{kind}/Sandspire.Tests.{kind}.asmdef' for kind in renderer.NAMES]
         files = {path: token * 64 for path, token in zip(paths, 'abc')}
@@ -130,7 +166,8 @@ class RendererTest(unittest.TestCase):
         invalids = ['{', '{"files":{},"files":{}}', '{"files":NaN}',
                     '[' * 10000 + '0' + ']' * 10000, valid.replace('"files"', '"fil\\u0065s"'),
                     valid.replace(paths[0], paths[0].replace('Assets', 'Ass\\u0065ts'))]
-        invalids.extend(valid[:-1] + ', "unused": ' + number + '}' for number in ('1e999', '-1e999'))
+        invalids.extend(valid[:-1] + ', "unused": ' + value + '}' for value in
+                        ('{"k":1,"k":2}', 'NaN', 'Infinity', '-Infinity', '1e999', '-1e999'))
         for value in (None, {}, 'z' * 64, 'a' * 63):
             altered = dict(files)
             altered[paths[0]] = value
@@ -140,11 +177,16 @@ class RendererTest(unittest.TestCase):
             path.write_text(invalid)
             with self.assertRaisesRegex(ValueError, name):
                 renderer.baseline_spans(self.root)
+            pinned.write_bytes(path.read_bytes())
+            self.assert_cli_rejected(str(pinned))
         path.write_bytes(b'\xff')
         with self.assertRaisesRegex(ValueError, name):
             renderer.baseline_spans(self.root)
+        pinned.write_bytes(path.read_bytes())
+        self.assert_cli_rejected(str(pinned))
 
     def test_rejects_invalid_policy(self):
+        self.detached_fixture()
         for name in (renderer.POLICY, renderer.EXTERNAL):
             path = self.root / name
             original = path.read_text()
@@ -152,12 +194,15 @@ class RendererTest(unittest.TestCase):
                 path.write_text(content)
                 with self.assertRaises(ValueError):
                     self.render()
+                self.assert_cli_rejected(name)
             path.unlink()
             with self.assertRaises(ValueError):
                 self.render()
+            self.assert_cli_rejected(name)
             path.write_bytes(b'\xff')
             with self.assertRaises(ValueError):
                 self.render()
+            self.assert_cli_rejected(name)
             self.write_policy()
         self.internal.append(self.internal[0])
         self.write_policy()
@@ -188,6 +233,7 @@ class RendererTest(unittest.TestCase):
             self.internal[0] = original
 
     def test_utf_references_are_consumer_and_field_specific(self):
+        self.detached_fixture()
         available = {'UnityEngine.TestRunner', 'UnityEditor.TestRunner', 'nunit.framework.dll',
                      'Unity.PerformanceTesting'}
         output = {json.loads(data)['name']: json.loads(data) for data in self.render(available).values()}
@@ -200,10 +246,109 @@ class RendererTest(unittest.TestCase):
         self.external.remove(('Sandspire.Tests.Core', 'references', 'UnityEngine.TestRunner'))
         self.external.append(('Sandspire.Tests.Core', 'precompiledReferences', 'UnityEngine.TestRunner'))
         self.write_policy()
-        core = json.loads(next(iter(self.render(available).values())))
-        self.assertNotIn('UnityEngine.TestRunner', core['references'])
-        self.assertNotIn('UnityEngine.TestRunner', core['precompiledReferences'])
+        with self.assertRaises(ValueError):
+            self.render(available)
+        self.assert_cli_rejected(renderer.EXTERNAL)
+        self.external.pop()
+        self.write_policy()
         self.assertNotIn(b'Unity.PerformanceTesting', next(iter(self.render().values())))
+
+    def detached_fixture(self):
+        self.package_fixture()
+        paths = [f'Assets/_Sandspire/Tests/{kind}/Sandspire.Tests.{kind}.asmdef' for kind in renderer.NAMES]
+        baseline = Path('/tmp/pinned-generated-baseline.json')
+        results = Path('/tmp/test-results')
+        self.assertFalse(baseline.exists())
+        self.assertFalse(results.exists())
+        self.addCleanup(lambda: baseline.unlink(missing_ok=True))
+        self.addCleanup(lambda: shutil.rmtree(results, ignore_errors=True))
+        baseline.write_text(json.dumps({'note': 'ع', 'files': {path: 'a' * 64 for path in paths}},
+                                       ensure_ascii=False), encoding='utf-8')
+        results.mkdir()
+        return baseline, results
+
+    def run_cli(self, args=None):
+        script = Path(renderer.__file__).resolve()
+        command = [sys.executable, '-I', '-B', str(script)]
+        command += args if args is not None else ['/tmp/test-results', '--base-manifest',
+                                                   '/tmp/pinned-generated-baseline.json']
+        return subprocess.run(command, cwd=self.root, capture_output=True)
+
+    def assert_cli_rejected(self, name):
+        result = self.run_cli()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(name.encode(), result.stderr)
+        self.assertNotIn(b'Traceback', result.stderr)
+        self.assertEqual(self.inventory(Path('/tmp/test-results')), {})
+
+    def inventory(self, results):
+        return {str(path.relative_to(results)): path.read_bytes() for path in results.rglob('*') if path.is_file()}
+
+    def test_replaces_only_pinned_manifest_digests(self):
+        baseline, results = self.detached_fixture()
+        before = (b'{ "note" : "\xd8\xb9", "decoy": "' + b'd' * 64 + b'",\n "files" : {\n'
+                  b' "Assets/_Sandspire/Tests/Core/Sandspire.Tests.Core.asmdef" : "' + b'a' * 64 + b'",\n'
+                  b' "\xd8\xb3\xd8\xb7\xd8\xb1": "' + b'f' * 64 + b'",\n'
+                  b' "Assets/_Sandspire/Tests/Editor/Sandspire.Tests.Editor.asmdef" : "' + b'b' * 64 + b'",\n'
+                  b' "Assets/_Sandspire/Tests/PlayMode/Sandspire.Tests.PlayMode.asmdef" : "' + b'c' * 64 +
+                  b'" }, "text": "\xd8\xb3", "near": "' + b'e' * 63 + b'z" } \n')
+        baseline.write_bytes(before)
+        core, editor, play = literal_asmdefs()
+        digests = [hashlib.sha256(data).hexdigest().encode() for data in (core, editor, play)]
+        expected = (b'{ "note" : "\xd8\xb9", "decoy": "' + b'd' * 64 + b'",\n "files" : {\n'
+                    b' "Assets/_Sandspire/Tests/Core/Sandspire.Tests.Core.asmdef" : "' + digests[0] + b'",\n'
+                    b' "\xd8\xb3\xd8\xb7\xd8\xb1": "' + b'f' * 64 + b'",\n'
+                  b' "Assets/_Sandspire/Tests/Editor/Sandspire.Tests.Editor.asmdef" : "' + digests[1] + b'",\n'
+                    b' "Assets/_Sandspire/Tests/PlayMode/Sandspire.Tests.PlayMode.asmdef" : "' + digests[2] +
+                    b'" }, "text": "\xd8\xb3", "near": "' + b'e' * 63 + b'z" } \n')
+        result = self.run_cli()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        actual = self.inventory(results)['tools/ci/generated_baseline.json']
+        self.assertEqual(actual, expected)
+        for old, new in zip((b'a' * 64, b'b' * 64, b'c' * 64), digests):
+            start = before.index(b'"' + old + b'"')
+            self.assertEqual(actual[start:start + 66], b'"' + new + b'"')
+            actual = actual[:start] + before[start:start + 66] + actual[start + 66:]
+        self.assertEqual(actual, before)
+        rendered = dict(zip(self.render(), (core, editor, play)))
+        crlf = {path: data.replace(b'\n', b'\r\n') for path, data in rendered.items()}
+        for data in crlf.values():
+            self.assertNotEqual(hashlib.sha256(data).digest(), hashlib.sha256(data.replace(b'\r\n', b'\n')).digest())
+        self.assertEqual(renderer.manifest_bytes(self.root, str(baseline), crlf), expected)
+        self.assertEqual(baseline.read_bytes(), before)
+
+    def test_repeated_render_has_exact_scratch_inventory(self):
+        _, results = self.detached_fixture()
+        first = self.run_cli()
+        self.assertEqual(first.returncode, 0, first.stderr)
+        output = self.inventory(results)
+        self.assertEqual(set(output), set(self.render()) | {'tools/ci/generated_baseline.json'})
+        second = self.run_cli()
+        self.assertNotEqual(second.returncode, 0)
+        self.assertEqual(self.inventory(results), output)
+        shutil.rmtree(results)
+        results.mkdir()
+        self.assertEqual(self.run_cli().returncode, 0)
+        self.assertEqual(self.inventory(results), output)
+        for args in ([], ['/tmp/other', '--base-manifest', '/tmp/pinned-generated-baseline.json'],
+                     ['/tmp/test-results'], ['/tmp/test-results', '--base-manifest', '/tmp/other']):
+            self.assertNotEqual(self.run_cli(args).returncode, 0)
+        shutil.rmtree(results)
+        self.assertNotEqual(self.run_cli().returncode, 0)
+        self.assertFalse(results.exists())
+
+    def test_ignores_jointly_tampered_candidate_outputs_and_baseline(self):
+        _, results = self.detached_fixture()
+        self.assertEqual(self.run_cli().returncode, 0)
+        output = self.inventory(results)
+        for name in output:
+            path = self.root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b'tampered')
+        shutil.rmtree(results)
+        results.mkdir()
+        self.assertEqual(self.run_cli().returncode, 0)
+        self.assertEqual(self.inventory(results), output)
 
     def test_renders_exact_bytes(self):
         expected = {
