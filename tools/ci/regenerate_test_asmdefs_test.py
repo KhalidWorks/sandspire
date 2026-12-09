@@ -77,6 +77,10 @@ class RendererTest(unittest.TestCase):
                 path.write_text(invalid)
                 with self.assertRaisesRegex(ValueError, name):
                     renderer.package_availability(self.root)
+            for number in ('1e999', '-1e999'):
+                path.write_text(original[:-1] + ', "unused": ' + number + '}')
+                with self.assertRaisesRegex(ValueError, name):
+                    renderer.package_availability(self.root)
             path.write_bytes(b'\xff')
             with self.assertRaisesRegex(ValueError, name):
                 renderer.package_availability(self.root)
@@ -114,16 +118,19 @@ class RendererTest(unittest.TestCase):
     def test_rejects_invalid_base_manifest(self):
         name = 'tools/ci/generated_baseline.json'
         paths = [f'Assets/_Sandspire/Tests/{kind}/Sandspire.Tests.{kind}.asmdef' for kind in renderer.NAMES]
-        files = {path: 'a' * 64 for path in paths}
+        files = {path: token * 64 for path, token in zip(paths, 'abc')}
         path = self.write_json(name, {'note': 'ع', 'files': files})
+        path.write_text(json.dumps({'note': 'ع', 'files': files}, ensure_ascii=False), encoding='utf-8')
         spans = renderer.baseline_spans(self.root)
         raw = path.read_bytes()
-        for start, end in spans.values():
-            self.assertEqual(raw[start:end], b'"' + b'a' * 64 + b'"')
+        self.assertEqual(set(spans), set(paths))
+        for key, (start, end) in spans.items():
+            self.assertEqual(raw[start:end], b'"' + files[key].encode() + b'"')
         valid = path.read_text()
         invalids = ['{', '{"files":{},"files":{}}', '{"files":NaN}',
                     '[' * 10000 + '0' + ']' * 10000, valid.replace('"files"', '"fil\\u0065s"'),
                     valid.replace(paths[0], paths[0].replace('Assets', 'Ass\\u0065ts'))]
+        invalids.extend(valid[:-1] + ', "unused": ' + number + '}' for number in ('1e999', '-1e999'))
         for value in (None, {}, 'z' * 64, 'a' * 63):
             altered = dict(files)
             altered[paths[0]] = value
@@ -131,7 +138,7 @@ class RendererTest(unittest.TestCase):
         invalids.append(json.dumps({'files': {paths[0]: 'a' * 64}}))
         for invalid in invalids:
             path.write_text(invalid)
-            with self.assertRaises(ValueError):
+            with self.assertRaisesRegex(ValueError, name):
                 renderer.baseline_spans(self.root)
         path.write_bytes(b'\xff')
         with self.assertRaisesRegex(ValueError, name):

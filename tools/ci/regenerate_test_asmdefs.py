@@ -1,5 +1,6 @@
 """Render candidate test assembly definitions without modifying the checkout."""
 import json
+import math
 import re
 from pathlib import Path
 
@@ -107,9 +108,15 @@ def strict_json(root, name):
     def constant(value):
         raise ValueError(f'invalid constant {value}')
 
+    def finite_float(value):
+        number = float(value)
+        if not math.isfinite(number):
+            raise ValueError('non-finite number')
+        return number
+
     try:
         text = (Path(root) / name).read_bytes().decode('utf-8')
-        data = json.loads(text, object_pairs_hook=unique, parse_constant=constant)
+        data = json.loads(text, object_pairs_hook=unique, parse_constant=constant, parse_float=finite_float)
         return text, data
     except (OSError, UnicodeError, ValueError, RecursionError) as exc:
         raise ValueError(f'invalid JSON input {name}') from exc
