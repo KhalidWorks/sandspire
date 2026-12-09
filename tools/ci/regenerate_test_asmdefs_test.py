@@ -36,6 +36,86 @@ class RendererTest(unittest.TestCase):
     def render(self, available=()):
         return renderer.render_with_availability(self.root, set(available))
 
+    def write_json(self, name, data):
+        path = self.root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(data), encoding='utf-8')
+        return path
+
+    def package_fixture(self):
+        direct = {'utf': '1', 'built': 'requested'}
+        entries = {'utf': {'version': '1', 'source': 'registry', 'depth': 0, 'dependencies': {'dep': 'old'}},
+                   'built': {'version': 'actual', 'source': 'builtin', 'depth': 0, 'dependencies': {}},
+                   'dep': {'version': 'new', 'source': 'registry', 'depth': 1, 'dependencies': {}}}
+        self.write_json('Packages/manifest.json', {'dependencies': direct})
+        self.write_json('Packages/packages-lock.json', {'dependencies': entries})
+        return direct, entries
+
+    def test_rejects_inconsistent_package_inputs(self):
+        direct, entries = self.package_fixture()
+        self.assertEqual(renderer.package_availability(self.root), set())
+        for name in ('Packages/manifest.json', 'Packages/packages-lock.json'):
+            path = self.root / name
+            original = path.read_text()
+            for invalid in ('{', '{"a":1,"a":2}', '{"a":NaN}', '{"a":Infinity}',
+                            '{"a":-Infinity}', '[' * 10000 + '0' + ']' * 10000):
+                path.write_text(invalid)
+                with self.assertRaisesRegex(ValueError, name):
+                    renderer.package_availability(self.root)
+            path.write_bytes(b'\xff')
+            with self.assertRaisesRegex(ValueError, name):
+                renderer.package_availability(self.root)
+            path.write_text(original)
+        cases = [('utf', 'version', '2'), ('utf', 'depth', True), ('utf', 'source', 'unknown'),
+                 ('utf', 'dependencies', {'dep': 1}), ('dep', 'depth', 2), ('dep', 'depth', -1)]
+        for package, field, value in cases:
+            original = entries[package][field]
+            entries[package][field] = value
+            self.write_json('Packages/packages-lock.json', {'dependencies': entries})
+            with self.assertRaises(ValueError):
+                renderer.package_availability(self.root)
+            entries[package][field] = original
+        for mutation in ('missing', 'orphan', 'shape', 'direct'):
+            direct, entries = self.package_fixture()
+            if mutation == 'missing':
+                del entries['dep']
+            if mutation == 'orphan':
+                entries['utf']['dependencies'] = {}
+            if mutation == 'shape':
+                entries['utf'] = []
+            if mutation == 'direct':
+                direct['absent'] = '1'
+            self.write_json('Packages/manifest.json', {'dependencies': direct})
+            self.write_json('Packages/packages-lock.json', {'dependencies': entries})
+            with self.assertRaises(ValueError):
+                renderer.package_availability(self.root)
+
+    def test_rejects_invalid_base_manifest(self):
+        name = 'tools/ci/generated_baseline.json'
+        paths = [f'Assets/_Sandspire/Tests/{kind}/Sandspire.Tests.{kind}.asmdef' for kind in renderer.NAMES]
+        files = {path: 'a' * 64 for path in paths}
+        path = self.write_json(name, {'note': 'ع', 'files': files})
+        spans = renderer.baseline_spans(self.root)
+        raw = path.read_bytes()
+        for start, end in spans.values():
+            self.assertEqual(raw[start:end], b'"' + b'a' * 64 + b'"')
+        valid = path.read_text()
+        invalids = ['{', '{"files":{},"files":{}}', '{"files":NaN}',
+                    '[' * 10000 + '0' + ']' * 10000, valid.replace('"files"', '"fil\\u0065s"'),
+                    valid.replace(paths[0], paths[0].replace('Assets', 'Ass\\u0065ts'))]
+        for value in (None, {}, 'z' * 64, 'a' * 63):
+            altered = dict(files)
+            altered[paths[0]] = value
+            invalids.append(json.dumps({'files': altered}))
+        invalids.append(json.dumps({'files': {paths[0]: 'a' * 64}}))
+        for invalid in invalids:
+            path.write_text(invalid)
+            with self.assertRaises(ValueError):
+                renderer.baseline_spans(self.root)
+        path.write_bytes(b'\xff')
+        with self.assertRaisesRegex(ValueError, name):
+            renderer.baseline_spans(self.root)
+
     def test_rejects_invalid_policy(self):
         for name in (renderer.POLICY, renderer.EXTERNAL):
             path = self.root / name
