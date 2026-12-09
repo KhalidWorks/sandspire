@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.IO;
+using System.Text.RegularExpressions;
 using UnityEngine;
 
 namespace Sandspire.Editor.Generators
@@ -134,10 +135,44 @@ namespace Sandspire.Editor.Generators
         {
             string path = Path.Combine(Directory.GetParent(Application.dataPath).FullName,
                 "Packages/packages-lock.json");
-            string contents = File.ReadAllText(path);
+            return AvailablePackages(File.ReadAllText(path));
+        }
+
+        [Serializable]
+        private sealed class JsonString { public string value; }
+
+        public static string[] AvailablePackages(string lockJson)
+        {
+            var tokens = Regex.Matches(lockJson, "\"(?:\\\\.|[^\"\\\\])*\"|[{}\\[\\]:,]")
+                .Cast<Match>().Select(match => match.Value).ToArray();
+            var keys = new HashSet<string>(StringComparer.Ordinal);
+            int depth = 0, dependenciesDepth = -1;
+            for (int i = 0; i < tokens.Length; i++)
+            {
+                string token = tokens[i];
+                if (IsDelimiter(token, "{[")) depth++;
+                if (IsDelimiter(token, "}]")) CloseDepth(ref depth, ref dependenciesDepth);
+                if (!IsObjectKey(tokens, i)) continue;
+                string key = JsonUtility.FromJson<JsonString>("{\"value\":" + token + "}").value;
+                if (depth == 1 && key == "dependencies" && tokens[i + 2] == "{") dependenciesDepth = 2;
+                else if (depth == dependenciesDepth) keys.Add(key);
+            }
             return new[] { "com.unity.test-framework", "com.unity.ext.nunit",
                 "com.unity.test-framework.performance" }
-                .Where(package => contents.Contains("\"" + package + "\": {")).ToArray();
+                .Where(keys.Contains).ToArray();
+        }
+
+        private static bool IsObjectKey(string[] tokens, int index) =>
+            index > 0 && index + 2 < tokens.Length && tokens[index].StartsWith("\"", StringComparison.Ordinal) &&
+            tokens[index + 1] == ":" && (tokens[index - 1] == "{" || tokens[index - 1] == ",");
+
+        private static bool IsDelimiter(string token, string delimiters) =>
+            token.Length == 1 && delimiters.Contains(token);
+
+        private static void CloseDepth(ref int depth, ref int dependenciesDepth)
+        {
+            if (depth == dependenciesDepth) dependenciesDepth = -1;
+            depth--;
         }
 
         public static string TestAssembly(string module, string[] packages)
