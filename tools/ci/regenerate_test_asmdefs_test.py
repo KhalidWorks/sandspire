@@ -269,24 +269,45 @@ class RendererTest(unittest.TestCase):
 
     def test_replaces_only_pinned_manifest_digests(self):
         baseline, results = self.detached_fixture()
-        before = baseline.read_bytes()
+        before = (b'{ "note" : "\xd8\xb9", "decoy": "' + b'd' * 64 + b'",\n "files" : {\n'
+                  b' "Assets/_Sandspire/Tests/Core/Sandspire.Tests.Core.asmdef" : "' + b'a' * 64 + b'",\n'
+                  b' "\xd8\xb3\xd8\xb7\xd8\xb1": "' + b'f' * 64 + b'",\n'
+                  b' "Assets/_Sandspire/Tests/Editor/Sandspire.Tests.Editor.asmdef" : "' + b'b' * 64 + b'",\n'
+                  b' "Assets/_Sandspire/Tests/PlayMode/Sandspire.Tests.PlayMode.asmdef" : "' + b'c' * 64 +
+                  b'" }, "text": "\xd8\xb3", "near": "' + b'e' * 63 + b'z" } \n')
+        baseline.write_bytes(before)
+        core = (b'{\n    "name": "Sandspire.Tests.Core",\n    "references": [\n        "Sandspire.Foundation"\n'
+                b'    ],\n    "includePlatforms": [\n        "Editor"\n    ],\n    "autoReferenced": false,\n'
+                b'    "overrideReferences": true,\n    "precompiledReferences": [],\n'
+                b'    "noEngineReferences": false\n}\n')
+        editor = (b'{\n    "name": "Sandspire.Tests.Editor",\n    "references": [\n        "Sandspire.Editor",\n'
+                  b'        "Sandspire.Foundation"\n    ],\n    "includePlatforms": [\n        "Editor"\n    ],\n'
+                  b'    "autoReferenced": false,\n    "overrideReferences": true,\n'
+                  b'    "precompiledReferences": [],\n    "noEngineReferences": false\n}\n')
+        play = (b'{\n    "name": "Sandspire.Tests.PlayMode",\n    "references": [\n        "Sandspire.Foundation",\n'
+                b'        "Sandspire.Gameplay.Unity"\n    ],\n    "includePlatforms": [],\n'
+                b'    "autoReferenced": false,\n    "overrideReferences": true,\n    "precompiledReferences": [],\n'
+                b'    "noEngineReferences": false,\n    "defineConstraints": [\n'
+                b'        "UNITY_INCLUDE_TESTS"\n    ]\n}\n')
+        digests = [hashlib.sha256(data).hexdigest().encode() for data in (core, editor, play)]
+        expected = (b'{ "note" : "\xd8\xb9", "decoy": "' + b'd' * 64 + b'",\n "files" : {\n'
+                    b' "Assets/_Sandspire/Tests/Core/Sandspire.Tests.Core.asmdef" : "' + digests[0] + b'",\n'
+                    b' "\xd8\xb3\xd8\xb7\xd8\xb1": "' + b'f' * 64 + b'",\n'
+                  b' "Assets/_Sandspire/Tests/Editor/Sandspire.Tests.Editor.asmdef" : "' + digests[1] + b'",\n'
+                    b' "Assets/_Sandspire/Tests/PlayMode/Sandspire.Tests.PlayMode.asmdef" : "' + digests[2] +
+                    b'" }, "text": "\xd8\xb3", "near": "' + b'e' * 63 + b'z" } \n')
         result = self.run_cli()
         self.assertEqual(result.returncode, 0, result.stderr)
-        output = self.inventory(results)
-        expected = before
-        spans = renderer.baseline_spans(self.root, str(baseline))
-        for path, (start, end) in sorted(spans.items(), key=lambda item: item[1][0], reverse=True):
-            token = b'"' + hashlib.sha256(output[path]).hexdigest().encode() + b'"'
-            expected = expected[:start] + token + expected[end:]
-        self.assertEqual(output['tools/ci/generated_baseline.json'], expected)
-        rendered = {path: data.replace(b'\n', b'\r\n') for path, data in self.render().items()}
-        expected = before
-        for path, (start, end) in sorted(spans.items(), key=lambda item: item[1][0], reverse=True):
-            raw_hash = hashlib.sha256(rendered[path]).hexdigest()
-            lf_hash = hashlib.sha256(rendered[path].replace(b'\r\n', b'\n')).hexdigest()
-            self.assertNotEqual(raw_hash, lf_hash)
-            expected = expected[:start] + b'"' + lf_hash.encode() + b'"' + expected[end:]
-        self.assertEqual(renderer.manifest_bytes(self.root, str(baseline), rendered), expected)
+        actual = self.inventory(results)['tools/ci/generated_baseline.json']
+        self.assertEqual(actual, expected)
+        for old, new in zip((b'a' * 64, b'b' * 64, b'c' * 64), digests):
+            start = before.index(b'"' + old + b'"')
+            self.assertEqual(actual[start:start + 66], b'"' + new + b'"')
+            actual = actual[:start] + before[start:start + 66] + actual[start + 66:]
+        self.assertEqual(actual, before)
+        rendered = dict(zip(self.render(), (core, editor, play)))
+        crlf = {path: data.replace(b'\n', b'\r\n') for path, data in rendered.items()}
+        self.assertEqual(renderer.manifest_bytes(self.root, str(baseline), crlf), expected)
         self.assertEqual(baseline.read_bytes(), before)
 
     def test_repeated_render_has_exact_scratch_inventory(self):
