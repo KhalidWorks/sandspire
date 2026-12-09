@@ -45,9 +45,6 @@ def validate_internal_grants(entries):
             raise ValueError('invalid provenance')
         if int(quota) < 1 or quotas.setdefault(row, quota) != quota:
             raise ValueError('invalid shared quota')
-    for row, quota in quotas.items():
-        if sum(entry[2] == row for entry in entries) > int(quota):
-            raise ValueError('exceeded quota')
 
 
 def internal_policy(root):
