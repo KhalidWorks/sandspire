@@ -1,2 +1,19 @@
-{"name": "Sandspire.Tests.PlayMode", "references": ["Sandspire.Foundation", "Sandspire.Gameplay.Unity"],
- "includePlatforms": [], "autoReferenced": false, "overrideReferences": true, "noEngineReferences": false, "defineConstraints": ["UNITY_INCLUDE_TESTS"]}
+{
+    "name": "Sandspire.Tests.PlayMode",
+    "references": [
+        "Sandspire.Foundation",
+        "Sandspire.Gameplay.Unity",
+        "Unity.PerformanceTesting",
+        "UnityEngine.TestRunner"
+    ],
+    "includePlatforms": [],
+    "autoReferenced": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "noEngineReferences": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ]
+}

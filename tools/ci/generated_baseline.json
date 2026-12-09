@@ -231,15 +231,15 @@
     "Assets/_Sandspire/Tests/Core.meta": "186127090ae41ee154eb0e863005d610db61f6323608cb49ace37c12b4ad913c",
     "Assets/_Sandspire/Tests/Core/AssemblyInfo.cs": "b276dfb6ea7a1ab719b2c6218f653f4e9bc4fa006137af6bf3d4d072685a29cd",
     "Assets/_Sandspire/Tests/Core/AssemblyInfo.cs.meta": "01649ee8e77b822e15e35d5db7e25284199cb3d1c7b562b02e0f1cfc9eb89f40",
-    "Assets/_Sandspire/Tests/Core/Sandspire.Tests.Core.asmdef": "7a55ffac890c11ff282587941fa69f574aabe745c0d95c4b80769eec4b053653",
+    "Assets/_Sandspire/Tests/Core/Sandspire.Tests.Core.asmdef": "3d374bdb20a5537c4e60b43b698e9a0c420f55ad4cc271196730ec7adf17bd6c",
     "Assets/_Sandspire/Tests/Core/Sandspire.Tests.Core.asmdef.meta": "42d7f2d325e5fc76a28447db6c79fe36257b34a34841ff58d3a59cb525b2cf21",
     "Assets/_Sandspire/Tests/Editor.meta": "d740831b701cb4bd3b431b3ba02568f29de56444a393b30a765175e83cf182c4",
-    "Assets/_Sandspire/Tests/Editor/Sandspire.Tests.Editor.asmdef": "57d7d924fc28fe9f3c6a2eede3c2fbbd2646deb9ec0d23763c1a612da21b2d10",
+    "Assets/_Sandspire/Tests/Editor/Sandspire.Tests.Editor.asmdef": "4f8ae47bb6cbedb3f10bbeae66310e2795c90ea0702dde1aa5f42ce9c37eec57",
     "Assets/_Sandspire/Tests/Editor/Sandspire.Tests.Editor.asmdef.meta": "f6d24364643ffdf480fce9a5342169d636e84aa7ba5c701ac8b3648966eabee4",
     "Assets/_Sandspire/Tests/PlayMode.meta": "38e5f88ffdd434dd467112f2dec1df1784cc0c76927585e1c6936d0f3aa95ca0",
     "Assets/_Sandspire/Tests/PlayMode/AssemblyInfo.cs": "8735f47bf5d1719adea9112aec286313cbcc3636ebc7c0f4aa78826974436524",
     "Assets/_Sandspire/Tests/PlayMode/AssemblyInfo.cs.meta": "321a0b542a79ea468bbfff94aeb3acc4952baba456836996fd979d1a29e44363",
-    "Assets/_Sandspire/Tests/PlayMode/Sandspire.Tests.PlayMode.asmdef": "a16a2798b0d220f72fa05c1655e1a24b68ae49daf4d597764e3e4d227c49e193",
+    "Assets/_Sandspire/Tests/PlayMode/Sandspire.Tests.PlayMode.asmdef": "28b93528e97d5d9f77d4b31099442062e04a343ff911a641cd762b2d7de59dea",
     "Assets/_Sandspire/Tests/PlayMode/Sandspire.Tests.PlayMode.asmdef.meta": "c35660bd26233c00e6c2557331b662ac726e4775e30674d2fafec66a2f02345d"
   }
 }

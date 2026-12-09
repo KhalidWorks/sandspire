@@ -15,6 +15,7 @@ namespace Sandspire.Tests.Editor
         {
             string root = FoundationGenerator.ProjectRoot;
             CheckProjectOutputs(root);
+            TestAssemblies_UseLockedUtfSettings();
             CheckGraph(LiveContext(root));
             FoundationGraphChecks.Run(CheckGraph);
             ProductionMembership_RejectsUnlistedRunsFeature();
@@ -227,6 +228,50 @@ namespace Sandspire.Tests.Editor
             open.Remove(name);
             done.Add(name);
         }
+        private static void TestAssemblies_UseLockedUtfSettings()
+        {
+            string[] packages = FoundationLayout.AvailablePackages();
+            string[] expectedPackages = { "com.unity.test-framework", "com.unity.ext.nunit",
+                "com.unity.test-framework.performance" };
+            Require(expectedPackages.All(packages.Contains), "Locked test packages are unavailable.");
+            TestExternalPolicyFixture(expectedPackages);
+            foreach (string kind in new[] { "Core", "Editor", "PlayMode" })
+            {
+                bool editor = kind != "PlayMode";
+                var item = JsonUtility.FromJson<AssemblyDefinition>(
+                    FoundationLayout.TestAssembly("Tests." + kind, packages));
+                string[] runners = editor ? new[] { "UnityEngine.TestRunner", "UnityEditor.TestRunner" } :
+                    new[] { "UnityEngine.TestRunner" };
+                Require(runners.All(item.references.Contains) &&
+                    item.references.Contains("Unity.PerformanceTesting"), kind + ": missing test references");
+                Require(editor || !item.references.Contains("UnityEditor.TestRunner"), kind + ": Editor runner");
+                Require(item.precompiledReferences.SequenceEqual(new[] { "nunit.framework.dll" }), kind + ": NUnit");
+                Require(item.includePlatforms.SequenceEqual(editor ? new[] { "Editor" } : Array.Empty<string>()),
+                    kind + ": platforms");
+                Require(item.defineConstraints.SequenceEqual(editor ? Array.Empty<string>() :
+                    new[] { "UNITY_INCLUDE_TESTS" }), kind + ": constraints");
+                Require(item.overrideReferences && !item.autoReferenced && !item.noEngineReferences, kind + ": flags");
+                var empty = JsonUtility.FromJson<AssemblyDefinition>(
+                    FoundationLayout.TestAssembly("Tests." + kind, Array.Empty<string>()));
+                Require(!empty.references.Any(value => value.StartsWith("Unity", StringComparison.Ordinal)) &&
+                    empty.precompiledReferences.Length == 0, kind + ": unavailable packages");
+            }
+        }
+        private static void TestExternalPolicyFixture(string[] packages)
+        {
+            var policy = new[] { ("Sandspire.Tests.Core", "references", "UnityEngine.TestRunner"),
+                ("Sandspire.Tests.Editor", "references", "UnityEditor.TestRunner"),
+                ("Sandspire.Tests.Core", "references", "nunit.framework.dll"),
+                ("Sandspire.Tests.PlayMode", "references", "UnityEditor.TestRunner") };
+            var core = JsonUtility.FromJson<AssemblyDefinition>(
+                FoundationLayout.TestAssembly("Tests.Core", packages, policy));
+            Require(core.references.Contains("UnityEngine.TestRunner") &&
+                !core.references.Contains("UnityEditor.TestRunner") && core.precompiledReferences.Length == 0,
+                "External policy consumer or field was ignored.");
+            var play = JsonUtility.FromJson<AssemblyDefinition>(
+                FoundationLayout.TestAssembly("Tests.PlayMode", packages, policy));
+            Require(!play.references.Contains("UnityEditor.TestRunner"), "PlayMode included Editor runner.");
+        }
         private static void Generation_PreservesBytesAndGuids()
         {
             string reservation = Path.GetTempFileName();
@@ -332,6 +377,9 @@ namespace Sandspire.Tests.Editor
             public string[] references = Array.Empty<string>();
             public string[] precompiledReferences = Array.Empty<string>();
             public bool noEngineReferences;
+            public bool autoReferenced;
+            public bool overrideReferences;
+            public string[] includePlatforms = Array.Empty<string>();
             public string[] defineConstraints = Array.Empty<string>();
         }
     }
