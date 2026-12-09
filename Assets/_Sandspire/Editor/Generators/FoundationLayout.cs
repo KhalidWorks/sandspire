@@ -139,7 +139,7 @@ namespace Sandspire.Editor.Generators
         }
 
         [Serializable]
-        private sealed class JsonString { public string value; }
+        private sealed class JsonString { public string value = null; }
 
         public static string[] AvailablePackages(string lockJson)
         {
