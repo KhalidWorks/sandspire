@@ -36,15 +36,7 @@ def rows(body, pattern):
     return result
 
 
-def internal_policy(root):
-    content = read_text(root, POLICY)
-    match = re.fullmatch(HEADER + r'(.*?)\}\s*;\s*\}\s*\}\s*', content, re.S)
-    if not match:
-        raise ValueError('malformed internal policy')
-    entries = rows(match.group(1), ENTRY)
-    pairs = [(source, target) for source, target, _, _, _ in entries]
-    if len(pairs) != len(set(pairs)):
-        raise ValueError('ambiguous internal policy')
+def validate_internal_grants(entries):
     quotas = {}
     for source, target, row, quota, baseline in entries:
         if source not in {f'Sandspire.Tests.{name}' for name in NAMES} or not target.startswith('Sandspire.'):
@@ -56,6 +48,18 @@ def internal_policy(root):
     for row, quota in quotas.items():
         if sum(entry[2] == row for entry in entries) > int(quota):
             raise ValueError('exceeded quota')
+
+
+def internal_policy(root):
+    content = read_text(root, POLICY)
+    match = re.fullmatch(HEADER + r'(.*?)\}\s*;\s*\}\s*\}\s*', content, re.S)
+    if not match:
+        raise ValueError('malformed internal policy')
+    entries = rows(match.group(1), ENTRY)
+    pairs = [(source, target) for source, target, _, _, _ in entries]
+    if len(pairs) != len(set(pairs)):
+        raise ValueError('ambiguous internal policy')
+    validate_internal_grants(entries)
     required = {(f'Sandspire.Tests.{name}', f'Sandspire.{target}', 'PR-006EAAA', '35', 'PR-006EAA')
                 for name, targets in BASE.items() for target in targets}
     if not required <= set(entries):
@@ -249,7 +253,8 @@ def manifest_bytes(root, name, output):
     spans = baseline_spans(root, name)
     data = (Path(root) / name).read_bytes()
     for path, (start, end) in sorted(spans.items(), key=lambda item: item[1][0], reverse=True):
-        digest = hashlib.sha256(output[path].replace(b'\r\n', b'\n')).hexdigest().encode()
+        normalized = output[path].replace(b'\r\n', b'\n').replace(b'\r', b'\n')
+        digest = hashlib.sha256(normalized).hexdigest().encode()
         data = data[:start] + b'"' + digest + b'"' + data[end:]
     return data
 
@@ -267,7 +272,7 @@ def main():
     results = Path('/tmp/test-results')
     baseline = '/tmp/pinned-generated-baseline.json'
     if sys.argv[1:] != [str(results), '--base-manifest', baseline]:
-        raise ValueError('expected fixed results and base-manifest paths')
+        raise ValueError(f'expected results {results} and --base-manifest {baseline}; got {sys.argv[1:]}')
     if not results.is_dir() or any(results.iterdir()):
         raise ValueError(f'{results}: expected pre-created empty directory')
     root = Path.cwd()

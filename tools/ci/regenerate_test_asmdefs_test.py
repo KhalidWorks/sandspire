@@ -76,14 +76,13 @@ class RendererTest(unittest.TestCase):
         for name in ('Packages/manifest.json', 'Packages/packages-lock.json'):
             path = self.root / name
             original = path.read_text()
-            for invalid in ('{', '{"a":1,"a":2}', '{"a":NaN}', '{"a":Infinity}',
-                            '{"a":-Infinity}', '[' * 10000 + '0' + ']' * 10000):
+            for invalid in ('{', '[' * 10000 + '0' + ']' * 10000):
                 path.write_text(invalid)
                 with self.assertRaisesRegex(ValueError, name):
                     renderer.package_availability(self.root)
                 self.assert_cli_rejected(name)
-            for number in ('1e999', '-1e999'):
-                path.write_text(original[:-1] + ', "unused": ' + number + '}')
+            for value in ('{"k":1,"k":2}', 'NaN', 'Infinity', '-Infinity', '1e999', '-1e999'):
+                path.write_text(original[:-1] + ', "unused": ' + value + '}')
                 with self.assertRaisesRegex(ValueError, name):
                     renderer.package_availability(self.root)
                 self.assert_cli_rejected(name)
@@ -149,7 +148,8 @@ class RendererTest(unittest.TestCase):
         invalids = ['{', '{"files":{},"files":{}}', '{"files":NaN}',
                     '[' * 10000 + '0' + ']' * 10000, valid.replace('"files"', '"fil\\u0065s"'),
                     valid.replace(paths[0], paths[0].replace('Assets', 'Ass\\u0065ts'))]
-        invalids.extend(valid[:-1] + ', "unused": ' + number + '}' for number in ('1e999', '-1e999'))
+        invalids.extend(valid[:-1] + ', "unused": ' + value + '}' for value in
+                        ('{"k":1,"k":2}', 'NaN', 'Infinity', '-Infinity', '1e999', '-1e999'))
         for value in (None, {}, 'z' * 64, 'a' * 63):
             altered = dict(files)
             altered[paths[0]] = value
@@ -278,6 +278,15 @@ class RendererTest(unittest.TestCase):
             token = b'"' + hashlib.sha256(output[path]).hexdigest().encode() + b'"'
             expected = expected[:start] + token + expected[end:]
         self.assertEqual(output['tools/ci/generated_baseline.json'], expected)
+        rendered = {path: data.replace(b'\n', b'\r\n') for path, data in self.render().items()}
+        expected = before
+        for path, (start, end) in sorted(spans.items(), key=lambda item: item[1][0], reverse=True):
+            raw_hash = hashlib.sha256(rendered[path]).hexdigest()
+            lf_hash = hashlib.sha256(rendered[path].replace(b'\r\n', b'\n')).hexdigest()
+            self.assertNotEqual(raw_hash, lf_hash)
+            expected = expected[:start] + b'"' + lf_hash.encode() + b'"' + expected[end:]
+        self.assertEqual(renderer.manifest_bytes(self.root, str(baseline), rendered), expected)
+        self.assertEqual(baseline.read_bytes(), before)
 
     def test_repeated_render_has_exact_scratch_inventory(self):
         _, results = self.detached_fixture()
