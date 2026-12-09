@@ -51,7 +51,7 @@ class RendererTest(unittest.TestCase):
         self.write_json('Packages/packages-lock.json', {'dependencies': entries})
         return direct, entries
 
-    def test_rejects_inconsistent_package_inputs(self):
+    def check_package_availability(self):
         direct, entries = self.package_fixture()
         self.assertEqual(renderer.package_availability(self.root), set())
         utf = 'com.unity.test-framework'
@@ -67,7 +67,8 @@ class RendererTest(unittest.TestCase):
         self.assertEqual(renderer.package_availability(self.root),
                          {'UnityEngine.TestRunner', 'UnityEditor.TestRunner', 'nunit.framework.dll',
                           'Unity.PerformanceTesting'})
-        direct, entries = self.package_fixture()
+    def check_package_json(self):
+        self.package_fixture()
         for name in ('Packages/manifest.json', 'Packages/packages-lock.json'):
             path = self.root / name
             original = path.read_text()
@@ -80,6 +81,8 @@ class RendererTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, name):
                 renderer.package_availability(self.root)
             path.write_text(original)
+    def check_package_fields(self):
+        _, entries = self.package_fixture()
         cases = [('utf', 'version', '2'), ('utf', 'depth', True), ('utf', 'source', 'unknown'),
                  ('utf', 'dependencies', {'dep': 1}), ('dep', 'depth', 2), ('dep', 'depth', -1)]
         for package, field, value in cases:
@@ -89,20 +92,24 @@ class RendererTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 renderer.package_availability(self.root)
             entries[package][field] = original
+    def check_package_graph(self):
         for mutation in ('missing', 'orphan', 'shape', 'direct'):
             direct, entries = self.package_fixture()
-            if mutation == 'missing':
-                del entries['dep']
-            if mutation == 'orphan':
-                entries['utf']['dependencies'] = {}
-            if mutation == 'shape':
-                entries['utf'] = []
-            if mutation == 'direct':
-                direct['absent'] = '1'
+            changes = {'missing': lambda: entries.pop('dep'),
+                       'orphan': lambda: entries['utf'].update(dependencies={}),
+                       'shape': lambda: entries.update(utf=[]),
+                       'direct': lambda: direct.update(absent='1')}
+            changes[mutation]()
             self.write_json('Packages/manifest.json', {'dependencies': direct})
             self.write_json('Packages/packages-lock.json', {'dependencies': entries})
             with self.assertRaises(ValueError):
                 renderer.package_availability(self.root)
+
+    def test_rejects_inconsistent_package_inputs(self):
+        self.check_package_availability()
+        self.check_package_json()
+        self.check_package_fields()
+        self.check_package_graph()
 
     def test_rejects_invalid_base_manifest(self):
         name = 'tools/ci/generated_baseline.json'
