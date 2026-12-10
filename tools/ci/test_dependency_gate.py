@@ -1,11 +1,12 @@
 """Offline tests for UPM policy and lock consistency."""
 
+import hashlib
 import json
 import tempfile
 import unittest
 from pathlib import Path
 
-from dependency_gate import LOCK, MANIFEST, POLICY, GateError, check
+from dependency_gate import ADDRESSABLES, LOCALIZATION, LOCK, MANIFEST, POLICY, GateError, check
 
 CAMERA = "com.unity.cinemachine"
 TESTS = "com.unity.test-framework"
@@ -54,6 +55,38 @@ class DependencyGateTests(unittest.TestCase):
         self.write_project()
         with self.assertRaisesRegex(GateError, message):
             check(self.root)
+
+    def pin_localization_fixture(self):
+        self.manifest["dependencies"][LOCALIZATION] = "1.5.14"
+        self.policy["packages"][LOCALIZATION] = {"source": "registry", "version": "1.5.14", "request": "1.5.14"}
+        self.policy["packages"][ADDRESSABLES] = {"source": "registry", "version": "2.11.2"}
+        self.policy["edges"][LOCALIZATION] = {ADDRESSABLES: "1.25.0"}
+        self.records[LOCALIZATION] = self.record("1.5.14", 0, self.policy["edges"][LOCALIZATION],
+                                                 source="registry", url=REGISTRY)
+        self.records[ADDRESSABLES] = self.record("2.11.2", 1, source="registry", url=REGISTRY)
+        self.write_project()
+        self.policy["p0LocalizationResolution"] = {
+            field: hashlib.sha256((self.root / filename).read_bytes()).hexdigest()
+            for filename, field in ((MANIFEST, "manifestSha256"), (LOCK, "lockSha256"))
+        }
+
+    def test_p0_localization_locked_resolution(self):
+        self.pin_localization_fixture()
+        self.write_project()
+        check(self.root)
+        self.policy["packages"][TESTS]["version"] = "1.8.1"
+        self.records[TESTS]["version"] = "1.8.1"
+        self.rejected(r"packages-lock\.json: P0 Localization full-resolution mismatch")
+
+    def test_p0_rejects_direct_addressables(self):
+        self.pin_localization_fixture()
+        self.manifest["dependencies"][ADDRESSABLES] = "2.11.2"
+        self.rejected(r"manifest\.json com\.unity\.addressables: P0 forbids a direct Addressables root")
+
+    def test_p0_rejects_other_addressables_edge(self):
+        self.pin_localization_fixture()
+        self.records[CAMERA]["dependencies"][ADDRESSABLES] = "1.25.0"
+        self.rejected(r"com\.unity\.cinemachine -> com\.unity\.addressables: unapproved edge")
 
     def test_accepts_approved_graph_with_distinct_requests_and_resolutions(self):
         self.write_project()

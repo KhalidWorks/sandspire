@@ -9,6 +9,8 @@ namespace Sandspire.Editor.Generators
 {
     public static class FoundationLayout
     {
+        // P0 grants ResourceManager to UI and Editor solely for Localization calls returning AsyncOperationHandle.
+        // Direct Addressables references are deferred to P3.
         public static readonly (string Consumer, string Field, string Target)[] ExternalReferences =
         {
             ("Sandspire.Gameplay.Unity", "references", "Unity.InputSystem"),
