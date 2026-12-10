@@ -1,6 +1,6 @@
 # PR-006EC — Foundation
 
-<!-- Controller spec SHA-256: a5e8f14f0fd96dba8a3bfbc1204cc7963dd69c3437e256c677bcc37a1363699a -->
+<!-- Controller spec SHA-256: cb2d654f0d870cea66736836e4197632bc17825e761352f6cdde878b76c6231e -->
 
 ## Scope
 
@@ -58,26 +58,25 @@ The gate runs tools/ci from main; your tools/ci edits apply after merge. Do not 
 
 ## Limits
 
-Plan estimates are 125 code lines and 20 test lines. Budgets count added plus deleted lines.
+Budgets count added plus deleted lines against the task base. The per-file budgets below were raised on 2026-12-09 by a supervisor ruling made under Khalid's delegation, based on a measured reference implementation (FoundationLayout 119, FoundationChecks 52, test asmdefs 20-21 each, baseline 6). They replace the original plan reservations (50, 20 and 15), which the plan estimate of 125 code and 20 test lines could not cover. The ruling is recorded in the claim's spec amendments.
 
 | File | Changed lines |
 | --- | ---: |
-| `Assets/_Sandspire/Editor/Generators/FoundationLayout.cs` | 50 |
+| `Assets/_Sandspire/Editor/Generators/FoundationLayout.cs` | 130 |
 | `Assets/_Sandspire/Editor/Generators/TestAssemblyReferenceAllowlist.cs` | 5 |
-| `Assets/_Sandspire/Tests/Editor/FoundationChecks.cs` | 20 |
-| `Assets/_Sandspire/Tests/Core/Sandspire.Tests.Core.asmdef` | 15 |
+| `Assets/_Sandspire/Tests/Editor/FoundationChecks.cs` | 60 |
+| `Assets/_Sandspire/Tests/Core/Sandspire.Tests.Core.asmdef` | 25 |
 | `Assets/_Sandspire/Tests/Core/Sandspire.Tests.Core.asmdef.meta` | 0 |
-| `Assets/_Sandspire/Tests/Editor/Sandspire.Tests.Editor.asmdef` | 15 |
+| `Assets/_Sandspire/Tests/Editor/Sandspire.Tests.Editor.asmdef` | 25 |
 | `Assets/_Sandspire/Tests/Editor/Sandspire.Tests.Editor.asmdef.meta` | 0 |
-| `Assets/_Sandspire/Tests/PlayMode/Sandspire.Tests.PlayMode.asmdef` | 15 |
+| `Assets/_Sandspire/Tests/PlayMode/Sandspire.Tests.PlayMode.asmdef` | 25 |
 | `Assets/_Sandspire/Tests/PlayMode/Sandspire.Tests.PlayMode.asmdef.meta` | 0 |
 | `tools/ci/generated_baseline.json` | 25 |
-| `docs/tasks/PR-006EC.md` | 655 within the full PR cap |
+| `docs/tasks/PR-006EC.md` | within the full PR cap |
 
 - The full PR cap is 800 changed lines across code, tests and task spec. Architecture §1 caps Editor tools at 350 lines per file, C# tests at 400, and functions at 40. Also apply four parameters per function, one public and up to three internal top-level types per file, 12 fields per type (20 for logic-free DTOs or records), five constructor dependencies, ten public methods per type, nesting depth three, cyclomatic complexity ten, cognitive complexity fifteen and three implemented interfaces per type. Stop and report `needs slicing` if the work exceeds its reservation.
 - Use UE and UTF at the project's pinned Editor and locked package versions for Foundation generation and tests. Use Python for the existing local checks and pinned renderer, and the locked .NET and CodeAnalysis toolchain for static analysis. Unity built-ins and the .NET BCL are available within project rules. If these are insufficient, stop and report `NEEDS_LIBRARY: yes` followed by the unmet need.
 - Implement or preserve every named test, check and method under its exact spelling and casing, per Lessons item 15. The controller inserts Evidence and owns reviews, reviewed SHAs and merging.
-
 ## Evidence
 
 - List the changed files.
