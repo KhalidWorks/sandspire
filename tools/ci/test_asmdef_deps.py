@@ -233,15 +233,20 @@ class AssemblyChecks(unittest.TestCase):
                 for part in (consumer, other, target, "unauthorized"):
                     self.assertIn(part, output)
                 path.unlink()
+        self.assert_external_policy_rejections()
+
+    def assert_external_policy_rejections(self):
         for consumer, target, reason in (("Presentation", "Unity.Localization", "unauthorized"),
+                                         ("Presentation", "Unity.ResourceManager", "unauthorized"),
                                          ("Tests.PlayMode", "UnityEditor.TestRunner", "unauthorized"),
                                          ("Tests.EditMode", "Unity.PerformanceTesting", "unauthorized"),
                                          ("UI", "Unity.Addressables", "unknown external"),
                                          ("UI", "Unknown", "unknown external")):
             self.assembly("Sandspire." + consumer, [target])
-            output = self.run_check().stdout
+            result = self.run_check()
+            self.assertNotEqual(result.returncode, 0)
             for part in (consumer, "references", target, reason):
-                self.assertIn(part, output)
+                self.assertIn(part, result.stdout)
             (self.root / "Assets" / ("Sandspire." + consumer + ".asmdef")).unlink()
 
     def test_external_policy_uses_candidate_source(self):
