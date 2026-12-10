@@ -1,2 +1,19 @@
-{"name": "Sandspire.Tests.Editor", "references": ["Sandspire.Editor", "Sandspire.Foundation"],
- "includePlatforms": ["Editor"], "autoReferenced": false, "overrideReferences": true, "noEngineReferences": false}
+{
+    "name": "Sandspire.Tests.Editor",
+    "references": [
+        "Sandspire.Editor",
+        "Sandspire.Foundation",
+        "Unity.PerformanceTesting",
+        "UnityEditor.TestRunner",
+        "UnityEngine.TestRunner"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "autoReferenced": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "noEngineReferences": false
+}

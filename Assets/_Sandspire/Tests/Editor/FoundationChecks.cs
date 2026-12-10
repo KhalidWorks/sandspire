@@ -6,6 +6,7 @@ using System.Text;
 using Sandspire.Editor.Generators;
 using UnityEngine;
 using UnityEditor.PackageManager;
+using Layout = Sandspire.Editor.Generators.FoundationLayout;
 
 namespace Sandspire.Tests.Editor
 {
@@ -15,6 +16,7 @@ namespace Sandspire.Tests.Editor
         {
             string root = FoundationGenerator.ProjectRoot;
             CheckProjectOutputs(root);
+            TestAssemblies_UseLockedUtfSettings();
             CheckGraph(LiveContext(root));
             FoundationGraphChecks.Run(CheckGraph);
             ProductionMembership_RejectsUnlistedRunsFeature();
@@ -227,6 +229,61 @@ namespace Sandspire.Tests.Editor
             open.Remove(name);
             done.Add(name);
         }
+        private static void TestAssemblies_UseLockedUtfSettings()
+        {
+            string[] packages = FoundationLayout.AvailablePackages();
+            string[] expectedPackages = { "com.unity.test-framework", "com.unity.ext.nunit",
+                "com.unity.test-framework.performance" };
+            Require(expectedPackages.All(packages.Contains), "Locked test packages are unavailable.");
+            TestPackageAvailabilityFixture(expectedPackages);
+            TestExternalPolicyFixture(expectedPackages);
+            foreach (string kind in new[] { "Core", "Editor", "PlayMode" })
+            {
+                bool editor = kind != "PlayMode";
+                var a = JsonUtility.FromJson<AssemblyDefinition>(Layout.TestAssembly("Tests." + kind, packages));
+                string[] runners = editor ? new[] { "UnityEngine.TestRunner", "UnityEditor.TestRunner" } :
+                    new[] { "UnityEngine.TestRunner" };
+                Require(runners.All(a.references.Contains), kind + ": missing runners");
+                Require(a.references.Contains("Unity.PerformanceTesting"), kind + ": missing performance");
+                Require(editor || !a.references.Contains("UnityEditor.TestRunner"), kind + ": Editor runner");
+                Require(a.precompiledReferences.SequenceEqual(new[] { "nunit.framework.dll" }), kind + ": NUnit");
+                Require(a.includePlatforms.SequenceEqual(editor ? new[] { "Editor" } : Array.Empty<string>()),
+                    kind + ": platforms");
+                Require(a.defineConstraints.SequenceEqual(editor ? Array.Empty<string>() :
+                    new[] { "UNITY_INCLUDE_TESTS" }), kind + ": constraints");
+                Require(a.overrideReferences && !a.autoReferenced && !a.noEngineReferences, kind + ": flags");
+                var emptyJson = FoundationLayout.TestAssembly("Tests." + kind, Array.Empty<string>());
+                var empty = JsonUtility.FromJson<AssemblyDefinition>(emptyJson);
+                Require(!empty.references.Any(value => value.StartsWith("Unity", StringComparison.Ordinal)) &&
+                    empty.precompiledReferences.Length == 0, kind + ": unavailable packages");
+            }
+        }
+        private static void TestPackageAvailabilityFixture(string[] packages)
+        {
+            string compact = "{\"dependencies\":{" + string.Join(",", packages.Select(p => "\"" + p + "\":{}")) + "}}";
+            string pretty = "{\n \"dependencies\" : {\n" +
+                string.Join(",\n", packages.Reverse().Select(p => "  \"" + p + "\" : {}")) + "\n }\n}";
+            Require(FoundationLayout.AvailablePackages(compact).SequenceEqual(packages), "Compact lock packages.");
+            Require(FoundationLayout.AvailablePackages(pretty).SequenceEqual(packages), "Pretty lock packages.");
+            string nested = "{\"dependencies\":{\"other\":{\"dependencies\":{\"" + packages[1] + "\":\"1\"}}," +
+                "\"" + packages[0] + "\":{}}}";
+            Require(FoundationLayout.AvailablePackages(nested).SequenceEqual(new[] { packages[0] }), "Nested package.");
+        }
+        private static void TestExternalPolicyFixture(string[] packages)
+        {
+            var policy = new[] { ("Sandspire.Tests.Core", "references", "UnityEngine.TestRunner"),
+                ("Sandspire.Tests.Editor", "references", "UnityEditor.TestRunner"),
+                ("Sandspire.Tests.Core", "references", "nunit.framework.dll"),
+                ("Sandspire.Tests.PlayMode", "references", "UnityEditor.TestRunner") };
+            var c = JsonUtility.FromJson<AssemblyDefinition>(Layout.TestAssembly("Tests.Core", packages, policy));
+            Require(c.references.Contains("UnityEngine.TestRunner") &&
+                !c.references.Contains("UnityEditor.TestRunner") && !c.references.Contains("nunit.framework.dll") &&
+                c.precompiledReferences.Length == 0,
+                "External policy consumer or field was ignored.");
+            var playJson = FoundationLayout.TestAssembly("Tests.PlayMode", packages, policy);
+            var play = JsonUtility.FromJson<AssemblyDefinition>(playJson);
+            Require(!play.references.Contains("UnityEditor.TestRunner"), "PlayMode included Editor runner.");
+        }
         private static void Generation_PreservesBytesAndGuids()
         {
             string reservation = Path.GetTempFileName();
@@ -332,6 +389,9 @@ namespace Sandspire.Tests.Editor
             public string[] references = Array.Empty<string>();
             public string[] precompiledReferences = Array.Empty<string>();
             public bool noEngineReferences;
+            public bool autoReferenced;
+            public bool overrideReferences;
+            public string[] includePlatforms = Array.Empty<string>();
             public string[] defineConstraints = Array.Empty<string>();
         }
     }
