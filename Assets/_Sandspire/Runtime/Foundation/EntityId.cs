@@ -4,28 +4,25 @@ namespace Sandspire.Foundation
 {
     public readonly struct EntityId : IEquatable<EntityId>, IComparable<EntityId>
     {
-        public (RoomInstanceId Room, string Token) Attempt { get; }
+        public RoomAttemptId Attempt { get; }
         public int Sequence { get; }
-        public bool IsValid => Attempt.Room.IsValid && !string.IsNullOrWhiteSpace(Attempt.Token);
+        public bool IsValid => Attempt.IsValid;
 
-        public EntityId((RoomInstanceId Room, string Token) attempt, int sequence)
+        public EntityId(RoomAttemptId attempt, int sequence)
         {
-            if (!attempt.Room.IsValid || string.IsNullOrWhiteSpace(attempt.Token))
+            if (!attempt.IsValid)
                 throw new ArgumentException("Invalid attempt.", nameof(attempt));
             if (sequence < 0) throw new ArgumentOutOfRangeException(nameof(sequence));
             Attempt = attempt;
             Sequence = sequence;
         }
 
-        public bool Equals(EntityId other) => Attempt.Room.Equals(other.Attempt.Room)
-            && StringComparer.Ordinal.Equals(Attempt.Token, other.Attempt.Token) && Sequence == other.Sequence;
+        public bool Equals(EntityId other) => Attempt.Equals(other.Attempt) && Sequence == other.Sequence;
         public override bool Equals(object obj) => obj is EntityId other && Equals(other);
-        public override int GetHashCode() => HashCode.Combine(Attempt.Room, Attempt.Token, Sequence);
+        public override int GetHashCode() => HashCode.Combine(Attempt, Sequence);
         public int CompareTo(EntityId other)
         {
-            int result = Attempt.Room.CompareTo(other.Attempt.Room);
-            if (result != 0) return result;
-            result = StringComparer.Ordinal.Compare(Attempt.Token, other.Attempt.Token);
+            int result = Attempt.CompareTo(other.Attempt);
             if (result != 0) return result;
             return Sequence.CompareTo(other.Sequence);
         }
