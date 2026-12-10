@@ -1,5 +1,6 @@
 """Validate the project's Unity package graph and local plug-ins against the ADR-0005 allowlist."""
 
+import hashlib
 import json
 import re
 import sys
@@ -12,6 +13,8 @@ from toolchain_locks import check_toolchain
 POLICY = "dependency-allowlist.json"
 MANIFEST = "Packages/manifest.json"
 LOCK = "Packages/packages-lock.json"
+LOCALIZATION = "com.unity.localization"
+ADDRESSABLES = "com.unity.addressables"
 VERSION = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?")
 COMMIT = re.compile(r"[0-9a-fA-F]{40}")
 
@@ -130,6 +133,16 @@ def check_request(request, pin, context):
     match(request, pin.get("request"), f"{context} request")
 
 
+def check_localization_resolution(root, policy, records):
+    if LOCALIZATION not in records and ADDRESSABLES not in records:
+        return
+    # Pin the entire approved Unity resolution, including the unchanged baseline.
+    digests = object_value(policy.get("p0LocalizationResolution"), f"{POLICY} p0LocalizationResolution")
+    for filename, field in ((MANIFEST, "manifestSha256"), (LOCK, "lockSha256")):
+        actual = hashlib.sha256((root / filename).read_bytes()).hexdigest()
+        match(actual, digests[field], f"{filename}: P0 Localization full-resolution mismatch (SHA-256)")
+
+
 def embedded_packages(root, packages, edges):
     embedded = {}
     for path in sorted((root / "Packages").glob("*/package.json")):
@@ -222,12 +235,14 @@ def check(root):
     embedded = embedded_packages(root, packages, edges)
     for name, request in requests.items():
         context = f"{MANIFEST} {name}"
+        require(name != ADDRESSABLES, f"{context}: P0 forbids a direct Addressables root")
         check_request(request, package_pin(packages, name, context), context)
     check_records(records, packages, edges, registry)
     for name in records:
         if packages[name]["source"] == "embedded":
             require(name in embedded, f"{LOCK} {name}: missing embedded package.json")
     check_depths(records, dict.fromkeys([*requests, *embedded]))
+    check_localization_resolution(root, policy, records)
 
     try:
         check_plugins(root, policy)
