@@ -92,6 +92,70 @@ namespace Sandspire.Tests.Core
             Assert.That(allocated, Is.Zero);
         }
 
+        [Test]
+        public void Pause_FreezesStopAndAccumulator()
+        {
+            var log = new RecordingLog();
+            int calls = 0;
+            double Identity(double seconds) { calls++; return seconds; }
+            var clock = new FixedStepClock(log, convertAdmittedSeconds: Identity);
+            Assert.That(clock.Advance(HalfStep), Is.Zero);
+            calls = 0;
+            clock.RequestHitStop(0.0625);
+
+            Assert.That(clock.Advance(0.125, isPaused: true), Is.Zero);
+            Assert.That(clock.InterpolationFraction, Is.EqualTo(0.5));
+            Assert.That(calls, Is.Zero);
+            Assert.That(log.Calls, Is.Zero);
+            Assert.That(clock.Advance(0.0625), Is.Zero);
+            Assert.That(clock.InterpolationFraction, Is.EqualTo(0.5));
+            Assert.That(calls, Is.Zero);
+            Assert.That(log.Calls, Is.Zero);
+            Assert.That(clock.Advance(HalfStep), Is.EqualTo(1));
+            Assert.That(clock.InterpolationFraction, Is.Zero);
+            Assert.That(calls, Is.EqualTo(1));
+            Assert.That(log.Calls, Is.Zero);
+        }
+
+        [Test]
+        public void HitStop_TransformsOnlyAdmittedRemainder()
+        {
+            var log = new RecordingLog();
+            int calls = 0;
+            double admitted = 0;
+            double HalfSpeed(double seconds)
+            {
+                calls++;
+                admitted = seconds;
+                return seconds / 2;
+            }
+            var clock = new FixedStepClock(log, convertAdmittedSeconds: HalfSpeed);
+            Assert.That(clock.Advance(Step), Is.Zero);
+            calls = 0;
+            admitted = 0;
+            clock.RequestHitStop(0.0625);
+            clock.RequestHitStop(0.03125);
+
+            Assert.That(clock.Advance(0.125), Is.EqualTo(3));
+            Assert.That(calls, Is.EqualTo(1));
+            Assert.That(admitted, Is.EqualTo(0.05));
+            Assert.That(clock.InterpolationFraction, Is.EqualTo(0.5).Within(Tolerance));
+            Assert.That(log.Calls, Is.EqualTo(1));
+            Assert.That(log.Seconds, Is.EqualTo(0.0125).Within(Tolerance));
+        }
+
+        [Test]
+        public void WarmedConversion_AllocatesZeroBytes()
+        {
+            var clock = new FixedStepClock(new RecordingLog(), convertAdmittedSeconds: static seconds => seconds / 2);
+            clock.Advance(2 * Step);
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            int steps = clock.Advance(2 * Step);
+            long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            Assert.That(steps, Is.EqualTo(1));
+            Assert.That(allocated, Is.Zero);
+        }
+
         private sealed class RecordingLog : ISimulationLog
         {
             public int Calls { get; private set; }
