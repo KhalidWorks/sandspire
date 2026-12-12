@@ -1,10 +1,12 @@
 using System;
+using Sandspire.Foundation;
 
 namespace Sandspire.Contracts
 {
     internal interface IEventChannel
     {
         void Unsubscribe(ulong id);
+        void DeliverQueued(int index, EventId id);
     }
 
     internal sealed class EventChannel<T> : IEventChannel where T : unmanaged
@@ -13,6 +15,42 @@ namespace Sandspire.Contracts
         private readonly Listener[] _listeners = new Listener[ListenerCapacity];
         private int _count;
         private ulong _lastId;
+        private T[] _queued;
+        private EventId _queuedId;
+
+        internal bool IsPrepared => _queued != null;
+
+        internal void Prepare(int capacity) => _queued ??= new T[capacity];
+
+        internal void CopyToQueue(int index, T payload) => _queued[index] = payload;
+
+        internal EventSubscription SubscribeQueued(int order, Action<EventId, T> callback, int capacity)
+        {
+            if (callback == null)
+                throw new ArgumentNullException(nameof(callback));
+
+            Prepare(capacity);
+            return Subscribe(order, payload =>
+            {
+                if (_queuedId.IsValid)
+                    callback(_queuedId, payload);
+            });
+        }
+
+        public void DeliverQueued(int index, EventId id)
+        {
+            T payload = _queued[index];
+            _queued[index] = default;
+            _queuedId = id;
+            try
+            {
+                Dispatch(payload);
+            }
+            finally
+            {
+                _queuedId = default;
+            }
+        }
 
         internal EventSubscription Subscribe(int order, Action<T> callback)
         {
