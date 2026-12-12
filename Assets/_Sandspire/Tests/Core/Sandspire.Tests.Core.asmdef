@@ -1,6 +1,7 @@
 {
     "name": "Sandspire.Tests.Core",
     "references": [
+        "Sandspire.Contracts",
         "Sandspire.Foundation",
         "Unity.PerformanceTesting",
         "UnityEditor.TestRunner",
