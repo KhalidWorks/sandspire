@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.CompilerServices;
 using Sandspire.Foundation;
 
 namespace Sandspire.Contracts
@@ -9,8 +10,17 @@ namespace Sandspire.Contracts
         void DeliverQueued(int index, EventId id);
     }
 
-    internal sealed class EventChannel<T> : IEventChannel where T : unmanaged
+    internal sealed class EventChannel<T> : IEventChannel where T : struct
     {
+        internal static readonly bool IsEligible = !RuntimeHelpers.IsReferenceOrContainsReferences<T>()
+            || IsCombatContract || typeof(T) == typeof(RoomCleared) || typeof(T) == typeof(RunEnded)
+            || typeof(T) == typeof(RewardGranted) || typeof(T) == typeof(SaveCompleted);
+
+        private static bool IsCombatContract => typeof(T) == typeof(DashStarted) || typeof(T) == typeof(HitResolved)
+            || typeof(T) == typeof(TrainingHitConfirmed) || typeof(T) == typeof(TrainingTargetKilled)
+            || typeof(T) == typeof(EnemyKilled) || typeof(T) == typeof(PlayerDamaged)
+            || typeof(T) == typeof(PlayerDied);
+
         private const int ListenerCapacity = 5;
         private readonly Listener[] _listeners = new Listener[ListenerCapacity];
         private int _count;
