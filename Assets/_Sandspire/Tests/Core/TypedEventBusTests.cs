@@ -17,7 +17,6 @@ namespace Sandspire.Tests.Core
             public Value(int number) => Number = number;
         }
         private readonly struct Marker<T> where T : unmanaged { }
-
         [Test]
         public void Dispatch_UsesExplicitOrderAndIsolatesPayloadTypes()
         {
@@ -27,8 +26,10 @@ namespace Sandspire.Tests.Core
             bus.Subscribe<Value>(30, copy => trace.Add(copy.Number + 30));
             bus.Subscribe<Value>(10, copy => { trace.Add(copy.Number + 10); value = new Value(99); });
             bus.Dispatch(default(Marker<int>));
+            Assert.That(trace, Is.Empty);
             bus.Subscribe<Marker<int>>(20, _ => trace.Add(20));
             bus.Dispatch(value);
+            Assert.That(trace, Is.EqualTo(new[] { 17, 37 }));
             bus.Dispatch(default(Marker<int>));
             Assert.That(trace, Is.EqualTo(new[] { 17, 37, 20 }));
         }
@@ -97,12 +98,11 @@ namespace Sandspire.Tests.Core
                     bus.Dispatch(default(Marker<int>));
                 }
             };
-            control();
             work();
             Assert.That(control, AllocationIs.AllocatingGCMemory());
             Assert.That(work, AllocationIs.Not.AllocatingGCMemory());
-            Measure.Method(work.Invoke).SampleGroup("Typed event dispatch")
-                .WarmupCount(1).MeasurementCount(5).IterationsPerMeasurement(1).GC().Run();
+            Measure.Method(work.Invoke).SampleGroup("Typed event dispatch").WarmupCount(1)
+                .MeasurementCount(5).IterationsPerMeasurement(1).GC().Run();
         }
     }
 }
