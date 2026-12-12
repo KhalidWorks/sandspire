@@ -6,6 +6,7 @@ namespace Sandspire.Editor.Generators
             string BaselineRow)[] Entries =
         {
             ("Sandspire.Tests.Core", "Sandspire.Foundation", "PR-006EAAA", 35, "PR-006EAA"),
+            ("Sandspire.Tests.Core", "Sandspire.Contracts", "PR-013B", 8, "PR-013B"),
             ("Sandspire.Tests.PlayMode", "Sandspire.Foundation", "PR-006EAAA", 35, "PR-006EAA"),
             ("Sandspire.Tests.PlayMode", "Sandspire.Gameplay.Unity", "PR-006EAAA", 35, "PR-006EAA"),
             ("Sandspire.Tests.Editor", "Sandspire.Foundation", "PR-006EAAA", 35, "PR-006EAA"),
