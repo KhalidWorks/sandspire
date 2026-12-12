@@ -1090,7 +1090,7 @@
     "PLAN-INTEGRATED.md": "0968098fe5c261ec52627f2e6e6a838c68cc9dbbb5b9ebeb3b6f80e3271f6696",
     "plan-meta.json": "0af59a42ca088344e365a54350d1d336ff185a4c8c78c2a7d05b32cd98f6c6cc"
   },
-  "markdown_sha256": "ae0ea13dd91f6672ee7657c4a63daae0f278cf0ab2af39d46651eeb8ac26b1fa",
+  "markdown_sha256": "ab450cde0d78bcf868580ce7494796f922c361f15d5296b17031d08d7b2484c1",
   "owner_gates": {
     "android-audit-tools": {
       "decision_stage": "pre_merge_owner",
@@ -2184,6 +2184,33 @@
         "phase.contracts"
       ],
       "id": "PR-005J",
+      "libraries": [],
+      "merge_gate_keys": [],
+      "module": "CI",
+      "paths": [
+        ".github/workflows/unity-editmode.yml"
+      ],
+      "phase": "foundation",
+      "source_line": null,
+      "spec_allowance": 0,
+      "status": "pending",
+      "test_lines": 0,
+      "visual": false,
+      "writer": "Terra 6.2"
+    },
+    {
+      "cap": 800,
+      "category": "tools",
+      "code_lines": 140,
+      "content": "Publish bounded EditMode failure evidence from the hosted runner.",
+      "deps": [
+        "PR-005J"
+      ],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts"
+      ],
+      "id": "PR-005O",
       "libraries": [],
       "merge_gate_keys": [],
       "module": "CI",
