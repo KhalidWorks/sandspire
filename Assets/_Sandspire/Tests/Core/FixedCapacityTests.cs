@@ -70,9 +70,9 @@ namespace Sandspire.Tests.Core
             BufferWork(buffer, item);
             PoolWork(pool);
             GC.GetAllocatedBytesForCurrentThread();
-            var control = new object[4096];
+            var control = new object[256];
             long start = GC.GetAllocatedBytesForCurrentThread();
-            for (int i = 0; i < control.Length; i++) control[i] = new byte[1024];
+            for (int i = 0; i < control.Length; i++) control[i] = new byte[32];
             long controlBytes = GC.GetAllocatedBytesForCurrentThread() - start;
             GC.KeepAlive(control);
             start = GC.GetAllocatedBytesForCurrentThread();
