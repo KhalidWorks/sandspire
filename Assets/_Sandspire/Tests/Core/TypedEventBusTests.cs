@@ -86,7 +86,7 @@ namespace Sandspire.Tests.Core
         public void Dispatch_SteadyStateAllocatesZeroBytes()
         {
             var bus = new TypedEventBus();
-            var value = new Value(7);
+            var payloads = (Value: new Value(7), Marker: default(Marker<int>));
             bus.Subscribe<Value>(0, _ => { });
             bus.Subscribe<Marker<int>>(0, _ => { });
             TestDelegate control = () => GC.KeepAlive(new byte[256]);
@@ -94,8 +94,8 @@ namespace Sandspire.Tests.Core
             {
                 for (int i = 0; i < 1000; i++)
                 {
-                    bus.Dispatch(value);
-                    bus.Dispatch(default(Marker<int>));
+                    bus.Dispatch(payloads.Value);
+                    bus.Dispatch(payloads.Marker);
                 }
             };
             work();
