@@ -3,6 +3,9 @@ using NUnit.Framework;
 using Sandspire.Foundation;
 using Unity.PerformanceTesting;
 using UnityEditor.PackageManager;
+using UnityEngine.TestTools.Constraints;
+using AllocationIs = UnityEngine.TestTools.Constraints.Is;
+using Is = NUnit.Framework.Is;
 
 namespace Sandspire.Tests.Core
 {
@@ -67,25 +70,19 @@ namespace Sandspire.Tests.Core
             var buffer = new FixedBuffer<object>(1);
             var pool = new FixedPool<object>(1, () => new object());
             var item = new object();
-            BufferWork(buffer, item);
-            PoolWork(pool);
-            GC.GetAllocatedBytesForCurrentThread();
-            var control = new object[256];
-            long start = GC.GetAllocatedBytesForCurrentThread();
-            for (int i = 0; i < control.Length; i++) control[i] = new byte[32];
-            long controlBytes = GC.GetAllocatedBytesForCurrentThread() - start;
-            GC.KeepAlive(control);
-            start = GC.GetAllocatedBytesForCurrentThread();
-            BufferWork(buffer, item);
-            long bufferBytes = GC.GetAllocatedBytesForCurrentThread() - start;
-            start = GC.GetAllocatedBytesForCurrentThread();
-            PoolWork(pool);
-            long poolBytes = GC.GetAllocatedBytesForCurrentThread() - start;
-            Measure.Custom(new SampleGroup("Buffer allocations", SampleUnit.Byte), bufferBytes);
-            Measure.Custom(new SampleGroup("Pool allocations", SampleUnit.Byte), poolBytes);
-            Assert.That(controlBytes > 0, Is.EqualTo(true));
-            Assert.That(bufferBytes, Is.EqualTo(0));
-            Assert.That(poolBytes, Is.EqualTo(0));
+            TestDelegate control = () => GC.KeepAlive(new byte[256]);
+            TestDelegate bufferWork = () => BufferWork(buffer, item);
+            TestDelegate poolWork = () => PoolWork(pool);
+            control();
+            bufferWork();
+            poolWork();
+            Assert.That(control, AllocationIs.AllocatingGCMemory());
+            Assert.That(bufferWork, AllocationIs.Not.AllocatingGCMemory());
+            Assert.That(poolWork, AllocationIs.Not.AllocatingGCMemory());
+            Measure.Method(bufferWork.Invoke).SampleGroup("Buffer allocations")
+                .WarmupCount(1).MeasurementCount(5).IterationsPerMeasurement(1).GC().Run();
+            Measure.Method(poolWork.Invoke).SampleGroup("Pool allocations")
+                .WarmupCount(1).MeasurementCount(5).IterationsPerMeasurement(1).GC().Run();
         }
 
         private static void BufferWork(FixedBuffer<object> buffer, object item)
