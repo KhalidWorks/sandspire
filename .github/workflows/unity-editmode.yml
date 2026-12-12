@@ -463,16 +463,28 @@ jobs:
               throw 'Unsafe NUnit result directory'
             }
           }
-          function Clean-Diagnostic([string]$Text, [int]$Limit) {
+          function Clean-Diagnostic([string]$Text, [int]$Limit, [switch]$Multiline) {
+            if ($Multiline) {
+              $lines = [Collections.Generic.List[string]]::new()
+              $matchesLine = [regex]::new('[^\r\n\u0085\u2028\u2029]+').Match($Text)
+              while ($matchesLine.Success -and $lines.Count -lt 4) {
+                $line = $matchesLine.Value.Trim()
+                if ($line) { $lines.Add($line) }
+                $matchesLine = $matchesLine.NextMatch()
+              }
+              $Text = $lines -join ' '
+            }
             $first = ($Text -split '[\r\n\u0085\u2028\u2029]', 2)[0]
-            $clean = $first -creplace '[^ -~]', '?' -replace '(?i)(?:[a-z]:[\\/]|\\\\|(?<![\w/])/(?:Users|home|tmp|var)/)\S+', '[path]'
-            $clean = $clean -replace '(?i)https?://\S+|\b(?:gh[pousr]_|github_pat_|eyJ)\S+', '[redacted]'
+            $paths = '(?i)(?:[a-z]:[\\/]|\\\\|(?<![\w/])/(?:Users|home|tmp|var)/)\S+'
+            $clean = $first -creplace '[^ -~]', '?' -replace '(?i)https?://\S+', '[redacted]'
+            $clean = $clean -replace $paths, '[path]' -replace '(?i)\b(?:gh[pousr]_|github_pat_|eyJ)\S+', '[redacted]'
             return $clean.Substring(0, [Math]::Min($clean.Length, $Limit)).Trim()
           }
           function Save-Failure($Kind, $Counts, $Diagnostics) {
             if (!$Diagnostics.Count) { throw 'Unity failed without structured diagnostics' }
             $payload = [ordered]@{
               kind = $Kind
+              editor_exit_code = [int]$editorExit
               'candidate-sha' = $env:CANDIDATE
               'base-sha' = $env:BASE
               'controller-attempt-id' = $env:ATTEMPT
@@ -488,12 +500,14 @@ jobs:
             [IO.File]::WriteAllText((Join-Path $target.FullName 'failure.json'), $json)
             Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value 'evidence=failure' -Encoding utf8
           }
-          if ($editorExit -ne 0 -and !(Test-Path -LiteralPath $results)) {
-            $logFile = Get-Item -LiteralPath $log -Force
-            if ($logFile -isnot [IO.FileInfo] -or $logFile.LinkType -or
-                ($logFile.Attributes -band [IO.FileAttributes]::ReparsePoint) -or $logFile.Length -gt 32MB) {
-              throw 'Unsafe Editor log file'
+          function Assert-SafeFile($File) {
+            if ($File -isnot [IO.FileInfo] -or $File.LinkType -or
+                ($File.Attributes -band [IO.FileAttributes]::ReparsePoint) -or $File.Length -gt 32MB) {
+              throw 'Unsafe Unity output file'
             }
+          }
+          function Save-CompileFailure($Counts) {
+            Assert-SafeFile (Get-Item -LiteralPath $log -Force -ErrorAction Stop)
             $errors = [Collections.Generic.List[object]]::new()
             $prefix = $project.Replace('\','/') + '/'
             $pattern = '^(?<file>(?:Assets|Packages|Library/PackageCache)/[A-Za-z0-9_@./ +()-]{1,210}\.cs)' +
@@ -513,14 +527,16 @@ jobs:
                 if ($errors.Count -ge 16) { break }
               }
             }
-            Save-Failure 'compile' $null $errors
+            Save-Failure 'compile' $Counts $errors
+          }
+          try {
+            $file = Get-Item -LiteralPath $results -Force -ErrorAction Stop
+          } catch [System.Management.Automation.ItemNotFoundException] {
+            if ($editorExit -eq 0 -or [IO.FileInfo]::new($results).LinkTarget) { throw }
+            Save-CompileFailure $null
             return
           }
-          $file = Get-Item -LiteralPath $results -Force
-          if ($file -isnot [IO.FileInfo] -or $file.LinkType -or
-              ($file.Attributes -band [IO.FileAttributes]::ReparsePoint) -or $file.Length -gt 32MB) {
-            throw 'Unsafe NUnit result file'
-          }
+          Assert-SafeFile $file
           $xmlSettings = [Xml.XmlReaderSettings]::new()
           $xmlSettings.DtdProcessing = [Xml.DtdProcessing]::Prohibit
           $xmlSettings.XmlResolver = $null
@@ -534,42 +550,75 @@ jobs:
               $document.Load($reader)
             } finally { $reader.Dispose() }
           } finally { $stream.Dispose() }
-          $report = $document.DocumentElement
-          $counts = [ordered]@{}
-          foreach ($key in @('total','passed','failed','skipped','inconclusive','warnings')) {
-            $value = $report.GetAttribute($key)
-            if (!$report.HasAttribute($key) -and $key -in @('inconclusive','warnings')) { $value = '0' }
-            if ($value -cnotmatch '\A[0-9]{1,10}\z') { throw 'Invalid NUnit counters' }
-            $counts[$key] = [long]$value
+          function Read-NUnitInventory($Report, $Cases) {
+            $counts = [ordered]@{}
+            $actual = [ordered]@{passed=0L; failed=0L; skipped=0L; inconclusive=0L; warnings=0L}
+            foreach ($key in @('total','passed','failed','skipped','inconclusive','warnings')) {
+              $value = $Report.GetAttribute($key)
+              if (!$Report.HasAttribute($key) -and $key -cin @('inconclusive','warnings')) { $value = '0' }
+              if ($value -cnotmatch '\A[0-9]{1,10}\z') { throw 'Invalid NUnit counters' }
+              $counts[$key] = [long]$value
+            }
+            # Unity Test Framework 1.8.0 ResultsWriter totals four adaptor counters.
+            # Warning assertions are annotations. The writer emits no warning aggregate.
+            foreach ($case in $Cases) {
+              if ($case.get_NamespaceURI()) { throw 'Unsupported NUnit case namespace' }
+              switch -CaseSensitive ($case.GetAttribute('result')) {
+                'Passed' { $actual.passed++ }
+                'Failed' { $actual.failed++ }
+                'Skipped' { $actual.skipped++ }
+                'Inconclusive' { $actual.inconclusive++ }
+                default { throw 'Unsupported NUnit case verdict' }
+              }
+            }
+            foreach ($key in $actual.Keys) {
+              if ($counts[$key] -ne $actual[$key]) { throw 'Inconsistent NUnit case counts' }
+            }
+            if ($counts.total -ne $Cases.Count) { throw 'Inconsistent NUnit total' }
+            if ($Report.HasAttribute('testcasecount') -and
+                $Report.GetAttribute('testcasecount') -cne [string]$counts.total) {
+              throw 'Inconsistent NUnit testcasecount'
+            }
+            return $counts
           }
-          $cases = $report.SelectNodes('.//test-case')
-          if ($report.get_Name() -ceq 'test-run' -and !$report.get_NamespaceURI() -and
-              $report.GetAttribute('result') -ceq 'Failed' -and $counts.failed -gt 0 -and
-              !$counts.inconclusive -and !$counts.warnings -and
-              $counts.total -eq ($counts.passed + $counts.failed + $counts.skipped) -and
-              $cases.Count -eq $counts.total -and
-              $report.SelectNodes(".//test-case[@result='Passed']").Count -eq $counts.passed -and
-              $report.SelectNodes(".//test-case[@result='Skipped']").Count -eq $counts.skipped) {
-            $failed = $report.SelectNodes(".//test-case[@result='Failed']")
-            if ($failed.Count -ne $counts.failed) { throw 'Inconsistent failed NUnit counts' }
+          function Get-FailedDiagnostics($Cases) {
             $diagnostics = [Collections.Generic.List[object]]::new()
-            foreach ($case in $failed) {
+            foreach ($case in $Cases) {
+              if ($case.GetAttribute('result') -cne 'Failed') { continue }
               $name = Clean-Diagnostic ($case.GetAttribute('fullname')) 240
-              if (!$name) { continue }
               $message = $case.SelectSingleNode('failure/message')
-              $diagnostics.Add(@{name=$name; message=(Clean-Diagnostic $message.InnerText 480)})
+              if (!$name -or !$message) { continue }
+              $clean = Clean-Diagnostic $message.InnerText 480 -Multiline
+              if (!$clean) { continue }
+              $diagnostics.Add(@{name=$name; message=$clean})
               if ($diagnostics.Count -ge 16) { break }
             }
-            Save-Failure 'nunit' $counts $diagnostics
+            return ,$diagnostics
+          }
+          $report = $document.DocumentElement
+          $verdict = $report.GetAttribute('result')
+          $rootPattern = '\A(Passed|Failed|Skipped|Inconclusive|Warning)(?:\([A-Za-z]{1,32}\))?\z'
+          if ($report.get_Name() -cne 'test-run' -or $report.get_NamespaceURI() -or
+              $verdict -cnotmatch $rootPattern) {
+            throw 'Invalid NUnit root verdict'
+          }
+          $normalized = $Matches[1]
+          if ($verdict -ceq 'Failed(Cancelled)') { throw 'Unity test execution was cancelled' }
+          $cases = $report.SelectNodes(".//*[local-name()='test-case']")
+          $counts = Read-NUnitInventory $report $cases
+          if ($normalized -ceq 'Failed' -and $verdict -cin @('Failed','Failed(Child)','Failed(Error)') -and
+              $counts.failed -gt 0) {
+            Save-Failure 'nunit' $counts (Get-FailedDiagnostics $cases)
             return
           }
-          if ($editorExit -ne 0) { throw 'Unity failed' }
-          if ($report.get_Name() -cne 'test-run' -or $report.get_NamespaceURI() -or
-              $report.GetAttribute('result') -cne 'Passed' -or
-              !$counts.passed -or $counts.failed -or $counts.inconclusive -or $counts.warnings -or
-              $counts.total -ne ($counts.passed + $counts.skipped) -or $cases.Count -ne $counts.total -or
-              $report.SelectNodes(".//test-case[@result='Passed']").Count -ne $counts.passed -or
-              $report.SelectNodes(".//test-case[@result='Skipped']").Count -ne $counts.skipped) {
+          $warnings = $report.SelectNodes(".//assertion[@result='Warning']").Count
+          if ($editorExit -ne 0 -and $verdict -cin @('Failed','Failed(Error)','Skipped') -and
+              $counts.total -eq $counts.skipped -and !$warnings) {
+            Save-CompileFailure $counts
+            return
+          }
+          if ($editorExit -ne 0 -or $verdict -cne 'Passed' -or !$counts.passed -or
+              $counts.failed -or $counts.inconclusive -or $counts.warnings -or $warnings) {
             throw 'EditMode evidence requires consistent positive passing NUnit counts'
           }
           $evidence = [Xml.XmlDocument]::new()
