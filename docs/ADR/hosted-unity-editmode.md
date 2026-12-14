@@ -2,9 +2,9 @@
 
 ## Decision
 
-Local Unity remains the default release gate. This ADR supersedes the local-only
-Unity rule and authorizes one additional controller-owned workflow,
-`.github/workflows/unity-editmode.yml`. The PR-005C fast-check exception still applies.
+Unity must never run on the owner PC, including as a default, fallback, parity,
+or recovery check. The existing controller-owned `.github/workflows/unity-editmode.yml`
+exception and the PR-005C fast-check exception still apply.
 Writer PRs may never change `.github/`.
 
 The owner delegates bootstrap approvals and operation to the supervisor through
@@ -51,7 +51,7 @@ The Editor and tests share a process. An artifact can bind a report to a run,
 but the process supplies the counters. Trust depends on the qualified base,
 unchanged executable and test closure, and the tested inert-input allowlist
 relative to that base. This includes project configuration and importers.
-Keep all other candidates on the local gate.
+Hold candidates that have no authorized hosted route.
 
 ## Seat and budget
 
@@ -60,15 +60,40 @@ hosted seat. Queue admission expires after 15 minutes, and the job has a
 30-minute timeout. The configurable UTC-day occupancy cap starts at 120
 runner-minutes. Reservations include teardown, cancellation and UTC overlap.
 The persistent kill switch fences submissions, disables the workflow and
-cancels active and queued work. Unproven hosted attempts switch the controller
-to fresh local checks. Uncertain license state also quarantines the hosted seat. The local gate
-and Android retain independent resource guards. A candidate-free probe can
+cancels active and queued work. Unproven hosted attempts stay held. Uncertain license state also quarantines the hosted seat. Android retains its independent resource guard. A candidate-free probe can
 clear the hosted quarantine before the operator re-enables remote mode.
 
 A compromised runner could forge the seat check. OBS-1 accepts that risk with
 a single-use runner, the disabled candidate account and process sweep, trusted
 paths, controller-side occupancy accounting, the budget cap, kill switch and
-automatic local fallback.
+fail-closed routing.
+
+## Hosted reference extraction
+
+PR-005N authorizes one additional controller-owned workflow,
+`.github/workflows/unity-reference.yml`. It runs only by controller dispatch on
+protected main. All other cloud CI paths stay deferred.
+
+The credential-free, bounded hosted Windows preflight rehearses inert fixtures
+and measures the pinned installer and binaries. It neither activates a Unity
+license nor runs the Editor. The reference extraction job requires current
+fixture or production authority. It shares the ordinary workflow's job-level
+concurrency group and durable seat lease, daily occupancy cap, kill switch,
+bounded activation and return, and quarantine controls.
+
+Protected delivery requires exact owner approval of the initial regular file
+and its bounded preflight command. The foundation cap stays at 800 changed
+lines. When the actual diff exceeds it, only the reviewed single-path delivery
+tuple may use an exception for its exact predecessor or initial absence,
+candidate blob, and measured additions and deletions. The protected proposal
+records those counts and the exception for each approved delivery.
+
+A protected successor uses the same path and fresh approval binding the exact
+installed predecessor and reviewed successor. Turn reference routing off,
+disable the workflow, and settle all reference allocations and preflight runs
+before delivery. Retain historical readers and receipts. Repair uses newly
+pinned runnable bytes and repeats verification. Revert uses reviewed inert bytes
+with no activation or Unity execution.
 
 ## Qualification record
 
