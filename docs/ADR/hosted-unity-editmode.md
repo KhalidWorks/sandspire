@@ -80,6 +80,8 @@ license nor runs the Editor. The reference extraction job requires current
 fixture or production authority. It shares the ordinary workflow's job-level
 concurrency group and durable seat lease, daily occupancy cap, kill switch,
 bounded activation and return, and quarantine controls.
+The reference extraction job has a temporary 60-minute timeout, to be replaced
+with the measured ceiling after the fixture cohort.
 
 Protected delivery requires exact owner approval of the initial regular file
 and its bounded preflight command. The foundation cap stays at 800 changed
