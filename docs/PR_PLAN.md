@@ -5,7 +5,7 @@
 | المرحلة | PRs | كود | اختبارات | المجموع | بوابة الخروج |
 | --- | --- | --- | --- | --- | --- |
 | العقود | 1 | 450 | 0 | 450 | اعتماد خالد للعقود |
-| التأسيس | 64 | 13926 | 7512 | 21438 | CI أخضر + DependencyGate يرفض حزمة تجريبية + 0.2 منقول بلا تغيير سلوك |
+| التأسيس | 65 | 14726 | 7512 | 22238 | CI أخضر + DependencyGate يرفض حزمة تجريبية + 0.2 منقول بلا تغيير سلوك |
 | P0 — النموذج والحركة | 51 | 13855 | 3810 | 17665 | Gate 0 (GDD 15.7) |
 | P1 — شريحة القتال | 89 | 25660 | 6995 | 32655 | Gate 1: متعة القتال |
 | P2 — البرج الأول | 103 | 39790 | 9630 | 49420 | Gate 2: البرج الأول |
@@ -20,7 +20,7 @@
 | --- | --- | --- | --- | --- |
 | Claude | 40 | 11085 | 0 | 11085 |
 | Sol 6.2 | 216 | 67614 | 27303 | 94917 |
-| Terra 6.2 | 330 | 110042 | 38009 | 148051 |
+| Terra 6.2 | 331 | 110842 | 38009 | 148851 |
 | Luna 6 | 145 | 81250 | 2290 | 83540 |
 
 ## 2. تغطية الخطة
@@ -102,6 +102,7 @@
 | PR-005B | CI | فحص محلي لتقرير التسليم والمراجعة المستقلة وSHA الرأس ونتيجة P0/P1، ونطاق فرق Git وطرفَي إعادة التسمية، وتطبيع مسارات Windows، واحتساب السقف والأدلة والأصول الثنائية وفق §3؛ توثيق صيغة التقرير وإدراج test_pr_checks.py في run_all.py؛ بعد PR-005 | Terra 6.2 | 300 | 150 | PY | historical | PR-005A | — | — |
 | PR-005C | CI | أضف `.github/workflows/fast-checks.yml` فقط لتشغيل `python tools/ci/run_all.py` على GitHub-hosted عند pull_request وpush إلى main وفق سياسة المتحكم، بلا أسرار. أرفق دليل نجاح التشغيل على رأس مطالبة pull_request من المستودع نفسه. دليل التشغيل من fork مؤجل. بعد PR-005B وPR-004B | Terra 6.2 | 90 | 0 | GHA, PY, NET | pending | PR-005B, PR-004B | .github/workflows/fast-checks.yml | phase.contracts |
 | PR-005N | CI | Deliver the hosted reference workflow. | Terra 6.2 | 800 | 0 | — | pending | PR-005C | .github/workflows/unity-reference.yml | phase.contracts |
+| PR-005NB | CI | Deliver the pinned runnable successor for the hosted reference workflow. | Terra 6.2 | 800 | 0 | — | pending | PR-005N | .github/workflows/unity-reference.yml | phase.contracts |
 | PR-005D | CI | Land the controller-authored, protected-main, dispatch-only hosted Unity EditMode workflow. | Terra 6.2 | 350 | 0 | — | pending | PR-005C | .github/workflows/unity-editmode.yml | phase.contracts |
 | PR-005E | CI | Replace the hosted Unity HTTPS return check with the controller-pinned runner seat receipt. | Terra 6.2 | 616 | 0 | — | pending | PR-005D | .github/workflows/unity-editmode.yml | phase.contracts |
 | PR-005F | CI | Correct the hosted Unity runner seat query and report safe qualification diagnostics. | Terra 6.2 | 618 | 0 | — | pending | PR-005E | .github/workflows/unity-editmode.yml | phase.contracts |
