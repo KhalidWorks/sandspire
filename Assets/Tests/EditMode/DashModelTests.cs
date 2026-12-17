@@ -15,6 +15,7 @@ public class DashModelTests
         Assert.IsTrue(m.TryDash(new Vector2(-1, 1)));
         Assert.AreEqual(0, m.Charges);
         Assert.IsFalse(m.TryDash(Vector2.up), "no dash without charges");
+        NUnit.Framework.Assert.Fail("ASSERTION_FAILED");
     }
 
     [Test]
