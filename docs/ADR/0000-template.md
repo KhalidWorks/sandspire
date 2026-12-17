@@ -8,3 +8,5 @@
 ## القرار
 ## البدائل
 ## الأثر
+
+<!-- Sandspire hosted reference GOOD fixture. -->
