@@ -1090,7 +1090,7 @@
     "PLAN-INTEGRATED.md": "0968098fe5c261ec52627f2e6e6a838c68cc9dbbb5b9ebeb3b6f80e3271f6696",
     "plan-meta.json": "0af59a42ca088344e365a54350d1d336ff185a4c8c78c2a7d05b32cd98f6c6cc"
   },
-  "markdown_sha256": "156e7456ab5b00b2509c42dcd0749519c9f0a8c01cfc858a9c73b155bd80c221",
+  "markdown_sha256": "56bcf93a97497f802087051e88a2aa0b6558bff1789480f036c8f3d9866a656d",
   "owner_gates": {
     "android-audit-tools": {
       "decision_stage": "pre_merge_owner",
@@ -2367,6 +2367,39 @@
       "writer": "Claude"
     },
     {
+      "cap": 800,
+      "category": "foundation",
+      "code_lines": 125,
+      "content": "Audit enemy introductions along a supplied ordered room route per GDD 2.5. Count distinct first appearances per room; test repeated IDs and route-dependent first sightings. Reuse Tests.Editor and UTF; add standard two-line .meta companions with fresh GUIDs; do not require Unity to generate them.",
+      "deps": [
+        "PR-006EC"
+      ],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts"
+      ],
+      "id": "PR-014J",
+      "libraries": [
+        "C#",
+        "UTF"
+      ],
+      "merge_gate_keys": [],
+      "module": "Content / Editor",
+      "paths": [
+        "Assets/_Sandspire/Editor/EnemyIntroductionAudit.cs",
+        "Assets/_Sandspire/Editor/EnemyIntroductionAudit.cs.meta",
+        "Assets/_Sandspire/Tests/Editor/EnemyIntroductionAuditTests.cs",
+        "Assets/_Sandspire/Tests/Editor/EnemyIntroductionAuditTests.cs.meta"
+      ],
+      "phase": "foundation",
+      "source_line": null,
+      "spec_allowance": 20,
+      "status": "pending",
+      "test_lines": 130,
+      "visual": false,
+      "writer": "Terra 6.2"
+    },
+    {
       "cap": 2500,
       "category": "json",
       "code_lines": 140,
@@ -2392,6 +2425,39 @@
       "spec_allowance": 20,
       "status": "pending",
       "test_lines": 0,
+      "visual": false,
+      "writer": "Terra 6.2"
+    },
+    {
+      "cap": 800,
+      "category": "foundation",
+      "code_lines": 130,
+      "content": "Audit authored boss timing per GDD 7.1: normal and strong telegraphs, exposure floors and intro limits. Test boundary cases and report short exposure against tier targets. Reuse Tests.Editor and UTF; add standard two-line .meta companions with fresh GUIDs; do not require Unity to generate them.",
+      "deps": [
+        "PR-006EC"
+      ],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts"
+      ],
+      "id": "PR-014I",
+      "libraries": [
+        "C#",
+        "UTF"
+      ],
+      "merge_gate_keys": [],
+      "module": "Bosses / Editor",
+      "paths": [
+        "Assets/_Sandspire/Editor/BossTimingAudit.cs",
+        "Assets/_Sandspire/Editor/BossTimingAudit.cs.meta",
+        "Assets/_Sandspire/Tests/Editor/BossTimingAuditTests.cs",
+        "Assets/_Sandspire/Tests/Editor/BossTimingAuditTests.cs.meta"
+      ],
+      "phase": "foundation",
+      "source_line": null,
+      "spec_allowance": 20,
+      "status": "pending",
+      "test_lines": 135,
       "visual": false,
       "writer": "Terra 6.2"
     },
@@ -2487,6 +2553,39 @@
       "spec_allowance": 20,
       "status": "pending",
       "test_lines": 120,
+      "visual": false,
+      "writer": "Terra 6.2"
+    },
+    {
+      "cap": 800,
+      "category": "foundation",
+      "code_lines": 120,
+      "content": "Project cosmetic affordability from supplied fixed gems, weekly mission income and price per GDD 10.7. Test 795 fixed gems, 46 per week, zero income and exact thresholds. Reuse Tests.Editor and UTF; add standard two-line .meta companions with fresh GUIDs; do not require Unity to generate them.",
+      "deps": [
+        "PR-006EC"
+      ],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts"
+      ],
+      "id": "PR-014H",
+      "libraries": [
+        "C#",
+        "UTF"
+      ],
+      "merge_gate_keys": [],
+      "module": "Economy / Editor",
+      "paths": [
+        "Assets/_Sandspire/Editor/CosmeticGemForecast.cs",
+        "Assets/_Sandspire/Editor/CosmeticGemForecast.cs.meta",
+        "Assets/_Sandspire/Tests/Editor/CosmeticGemForecastTests.cs",
+        "Assets/_Sandspire/Tests/Editor/CosmeticGemForecastTests.cs.meta"
+      ],
+      "phase": "foundation",
+      "source_line": null,
+      "spec_allowance": 20,
+      "status": "pending",
+      "test_lines": 135,
       "visual": false,
       "writer": "Terra 6.2"
     },
@@ -3671,6 +3770,39 @@
       "spec_allowance": 20,
       "status": "pending",
       "test_lines": 115,
+      "visual": false,
+      "writer": "Terra 6.2"
+    },
+    {
+      "cap": 800,
+      "category": "foundation",
+      "code_lines": 105,
+      "content": "Add an in-place Fisher-Yates shuffle for caller-owned arrays using BoundedRandomDraw. Test seeded permutations, empty and singleton inputs, and invalid inputs. Reuse Tests.Core and UTF; add standard two-line .meta companions with fresh GUIDs; do not require Unity to generate them.",
+      "deps": [
+        "PR-009A"
+      ],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts"
+      ],
+      "id": "PR-009B",
+      "libraries": [
+        "C#",
+        "UTF"
+      ],
+      "merge_gate_keys": [],
+      "module": "Foundation",
+      "paths": [
+        "Assets/_Sandspire/Runtime/Foundation/DeterministicShuffle.cs",
+        "Assets/_Sandspire/Runtime/Foundation/DeterministicShuffle.cs.meta",
+        "Assets/_Sandspire/Tests/Core/DeterministicShuffleTests.cs",
+        "Assets/_Sandspire/Tests/Core/DeterministicShuffleTests.cs.meta"
+      ],
+      "phase": "foundation",
+      "source_line": null,
+      "spec_allowance": 20,
+      "status": "pending",
+      "test_lines": 125,
       "visual": false,
       "writer": "Terra 6.2"
     },
