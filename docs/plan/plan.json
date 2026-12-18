@@ -1090,7 +1090,7 @@
     "PLAN-INTEGRATED.md": "0968098fe5c261ec52627f2e6e6a838c68cc9dbbb5b9ebeb3b6f80e3271f6696",
     "plan-meta.json": "0af59a42ca088344e365a54350d1d336ff185a4c8c78c2a7d05b32cd98f6c6cc"
   },
-  "markdown_sha256": "0c17b25da75c11cc4f0387a10b107886d7c7c91cdb251d121c4ddb099207dec9",
+  "markdown_sha256": "156e7456ab5b00b2509c42dcd0749519c9f0a8c01cfc858a9c73b155bd80c221",
   "owner_gates": {
     "android-audit-tools": {
       "decision_stage": "pre_merge_owner",
@@ -2396,6 +2396,40 @@
       "writer": "Terra 6.2"
     },
     {
+      "cap": 800,
+      "category": "foundation",
+      "code_lines": 170,
+      "content": "Add a pure Editor-side upgrade price audit for GDD sections 9.5 and 9.8. Accept caller-supplied fixed prices or rational curve inputs, compute exact per-level and full-track totals, and compare them with supplied design targets. Surface fractional prices and discrepancies without choosing a purchase rounding policy. Test fixed schedules, curves, invalid inputs and the published sword-power example. Use existing Tests.Editor references and track Unity meta files.",
+      "deps": [
+        "PR-004A",
+        "PR-006EC"
+      ],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts"
+      ],
+      "id": "PR-014F",
+      "libraries": [
+        "C#",
+        "UTF"
+      ],
+      "merge_gate_keys": [],
+      "module": "Economy / Editor",
+      "paths": [
+        "Assets/_Sandspire/Editor/UpgradePriceAudit.cs",
+        "Assets/_Sandspire/Editor/UpgradePriceAudit.cs.meta",
+        "Assets/_Sandspire/Tests/Editor/UpgradePriceAuditTests.cs",
+        "Assets/_Sandspire/Tests/Editor/UpgradePriceAuditTests.cs.meta"
+      ],
+      "phase": "foundation",
+      "source_line": null,
+      "spec_allowance": 20,
+      "status": "pending",
+      "test_lines": 135,
+      "visual": false,
+      "writer": "Terra 6.2"
+    },
+    {
       "cap": 400,
       "category": "docs",
       "code_lines": 275,
@@ -2421,6 +2455,40 @@
       "test_lines": 0,
       "visual": false,
       "writer": "Claude"
+    },
+    {
+      "cap": 800,
+      "category": "foundation",
+      "code_lines": 135,
+      "content": "Add a pure Editor-side campaign pacing calculator for GDD section 9.9. Take ordered attempt counts and a per-attempt duration, compute cumulative attempt and planned playtime totals, and compare against caller-supplied playtime targets. Test the published per-tower schedule, invalid inputs and target boundaries; surface discrepancies with the published aggregate and keep model estimates separate from device telemetry. Use existing Tests.Editor references and track Unity meta files.",
+      "deps": [
+        "PR-004B",
+        "PR-006EC"
+      ],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts"
+      ],
+      "id": "PR-014G",
+      "libraries": [
+        "C#",
+        "UTF"
+      ],
+      "merge_gate_keys": [],
+      "module": "Content / Editor",
+      "paths": [
+        "Assets/_Sandspire/Editor/CampaignPacingEstimate.cs",
+        "Assets/_Sandspire/Editor/CampaignPacingEstimate.cs.meta",
+        "Assets/_Sandspire/Tests/Editor/CampaignPacingEstimateTests.cs",
+        "Assets/_Sandspire/Tests/Editor/CampaignPacingEstimateTests.cs.meta"
+      ],
+      "phase": "foundation",
+      "source_line": null,
+      "spec_allowance": 20,
+      "status": "pending",
+      "test_lines": 120,
+      "visual": false,
+      "writer": "Terra 6.2"
     },
     {
       "cap": 400,
@@ -3572,6 +3640,39 @@
       "test_lines": 145,
       "visual": false,
       "writer": "Sol 6.2"
+    },
+    {
+      "cap": 800,
+      "category": "foundation",
+      "code_lines": 110,
+      "content": "Add a pure bounded integer draw over an explicitly supplied DeterministicRng for future room and reward sampling. Return values in [0, exclusiveUpperBound) with rejection sampling, reject nonpositive bounds before consuming RNG state, and pin deterministic vectors including a rejection case. Keep the existing RNG algorithm, seeds, streams and all current callers unchanged. Use existing Tests.Core references and track Unity meta files.",
+      "deps": [
+        "PR-009"
+      ],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts"
+      ],
+      "id": "PR-009A",
+      "libraries": [
+        "C#",
+        "UTF"
+      ],
+      "merge_gate_keys": [],
+      "module": "Foundation",
+      "paths": [
+        "Assets/_Sandspire/Runtime/Foundation/BoundedRandomDraw.cs",
+        "Assets/_Sandspire/Runtime/Foundation/BoundedRandomDraw.cs.meta",
+        "Assets/_Sandspire/Tests/Core/BoundedRandomDrawTests.cs",
+        "Assets/_Sandspire/Tests/Core/BoundedRandomDrawTests.cs.meta"
+      ],
+      "phase": "foundation",
+      "source_line": null,
+      "spec_allowance": 20,
+      "status": "pending",
+      "test_lines": 115,
+      "visual": false,
+      "writer": "Terra 6.2"
     },
     {
       "cap": 800,
