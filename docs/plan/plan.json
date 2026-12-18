@@ -1090,7 +1090,7 @@
     "PLAN-INTEGRATED.md": "0968098fe5c261ec52627f2e6e6a838c68cc9dbbb5b9ebeb3b6f80e3271f6696",
     "plan-meta.json": "0af59a42ca088344e365a54350d1d336ff185a4c8c78c2a7d05b32cd98f6c6cc"
   },
-  "markdown_sha256": "64c57278d52aa98fc0ab736556e63154735b82bec056289ee839d6af551de08d",
+  "markdown_sha256": "b624961e02690ba1d353a6d70ea7f6708a71a18765bb6edf53ee7a821b147ddd",
   "owner_gates": {
     "android-audit-tools": {
       "decision_stage": "pre_merge_owner",
@@ -2130,6 +2130,33 @@
         "phase.contracts"
       ],
       "id": "PR-005NC",
+      "libraries": [],
+      "merge_gate_keys": [],
+      "module": "CI",
+      "paths": [
+        ".github/workflows/unity-reference.yml"
+      ],
+      "phase": "foundation",
+      "source_line": null,
+      "spec_allowance": 0,
+      "status": "pending",
+      "test_lines": 0,
+      "visual": false,
+      "writer": "Terra 6.2"
+    },
+    {
+      "cap": 800,
+      "category": "foundation",
+      "code_lines": 800,
+      "content": "Deliver the pinned hosted reference workflow successor with bounded installer timing and phase telemetry.",
+      "deps": [
+        "PR-005NC"
+      ],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts"
+      ],
+      "id": "PR-005ND",
       "libraries": [],
       "merge_gate_keys": [],
       "module": "CI",
