@@ -5,7 +5,7 @@
 | المرحلة | PRs | كود | اختبارات | المجموع | بوابة الخروج |
 | --- | --- | --- | --- | --- | --- |
 | العقود | 1 | 450 | 0 | 450 | اعتماد خالد للعقود |
-| التأسيس | 75 | 16706 | 8552 | 25258 | CI أخضر + DependencyGate يرفض حزمة تجريبية + 0.2 منقول بلا تغيير سلوك |
+| التأسيس | 76 | 17506 | 8552 | 26058 | CI أخضر + DependencyGate يرفض حزمة تجريبية + 0.2 منقول بلا تغيير سلوك |
 | P0 — النموذج والحركة | 51 | 13855 | 3810 | 17665 | Gate 0 (GDD 15.7) |
 | P1 — شريحة القتال | 89 | 25660 | 6995 | 32655 | Gate 1: متعة القتال |
 | P2 — البرج الأول | 103 | 39790 | 9630 | 49420 | Gate 2: البرج الأول |
@@ -20,7 +20,7 @@
 | --- | --- | --- | --- | --- |
 | Claude | 40 | 11085 | 0 | 11085 |
 | Sol 6.2 | 216 | 67614 | 27303 | 94917 |
-| Terra 6.2 | 341 | 112822 | 39049 | 151871 |
+| Terra 6.2 | 342 | 113622 | 39049 | 152671 |
 | Luna 6 | 145 | 81250 | 2290 | 83540 |
 
 ## 2. تغطية الخطة
@@ -104,6 +104,7 @@
 | PR-005N | CI | Deliver the hosted reference workflow. | Terra 6.2 | 800 | 0 | — | pending | PR-005C | .github/workflows/unity-reference.yml | phase.contracts |
 | PR-005NB | CI | Deliver the pinned runnable successor for the hosted reference workflow. | Terra 6.2 | 800 | 0 | — | pending | PR-005N | .github/workflows/unity-reference.yml | phase.contracts |
 | PR-005NC | CI | Deliver the corrected hosted reference workflow successor. | Terra 6.2 | 800 | 0 | — | pending | PR-005NB | .github/workflows/unity-reference.yml | phase.contracts |
+| PR-005ND | CI | Deliver the pinned hosted reference workflow successor with bounded installer timing and phase telemetry. | Terra 6.2 | 800 | 0 | — | pending | PR-005NC | .github/workflows/unity-reference.yml | phase.contracts |
 | PR-005D | CI | Land the controller-authored, protected-main, dispatch-only hosted Unity EditMode workflow. | Terra 6.2 | 350 | 0 | — | pending | PR-005C | .github/workflows/unity-editmode.yml | phase.contracts |
 | PR-005E | CI | Replace the hosted Unity HTTPS return check with the controller-pinned runner seat receipt. | Terra 6.2 | 616 | 0 | — | pending | PR-005D | .github/workflows/unity-editmode.yml | phase.contracts |
 | PR-005F | CI | Correct the hosted Unity runner seat query and report safe qualification diagnostics. | Terra 6.2 | 618 | 0 | — | pending | PR-005E | .github/workflows/unity-editmode.yml | phase.contracts |
