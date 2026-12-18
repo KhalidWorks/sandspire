@@ -1090,7 +1090,7 @@
     "PLAN-INTEGRATED.md": "0968098fe5c261ec52627f2e6e6a838c68cc9dbbb5b9ebeb3b6f80e3271f6696",
     "plan-meta.json": "0af59a42ca088344e365a54350d1d336ff185a4c8c78c2a7d05b32cd98f6c6cc"
   },
-  "markdown_sha256": "b624961e02690ba1d353a6d70ea7f6708a71a18765bb6edf53ee7a821b147ddd",
+  "markdown_sha256": "698ebdf37e25cb73cd7db6e4efad21dc38e97ff0df9bf3a2503bbf873de6724c",
   "owner_gates": {
     "android-audit-tools": {
       "decision_stage": "pre_merge_owner",
@@ -3892,6 +3892,138 @@
       "spec_allowance": 20,
       "status": "pending",
       "test_lines": 145,
+      "visual": false,
+      "writer": "Terra 6.2"
+    },
+    {
+      "cap": 800,
+      "category": "foundation",
+      "code_lines": 110,
+      "content": "Audit supplied tower narration cue groups against GDD 3.4. Report towers exceeding two spoken lines per localized script; keep subtitle wraps out of the count. Test two versus three lines and independent tower and locale groups. Reuse Tests.Editor and UTF; add standard two-line .meta companions with fresh GUIDs; do not require Unity to generate them.",
+      "deps": [
+        "PR-006EC"
+      ],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts"
+      ],
+      "id": "PR-014P",
+      "libraries": [
+        "C#",
+        "UTF"
+      ],
+      "merge_gate_keys": [],
+      "module": "Story / Editor",
+      "paths": [
+        "Assets/_Sandspire/Editor/TowerNarrationLineAudit.cs",
+        "Assets/_Sandspire/Editor/TowerNarrationLineAudit.cs.meta",
+        "Assets/_Sandspire/Tests/Editor/TowerNarrationLineAuditTests.cs",
+        "Assets/_Sandspire/Tests/Editor/TowerNarrationLineAuditTests.cs.meta"
+      ],
+      "phase": "foundation",
+      "source_line": null,
+      "spec_allowance": 20,
+      "status": "pending",
+      "test_lines": 105,
+      "visual": false,
+      "writer": "Terra 6.2"
+    },
+    {
+      "cap": 800,
+      "category": "foundation",
+      "code_lines": 130,
+      "content": "Audit supplied exploration, combat and intensity stem metadata for synchronized tower music per GDD 12.7. Report missing roles and mismatched loop durations after converting sample counts and rates exactly. Test equal durations at different rates and a one-sample mismatch. Reuse Tests.Editor and UTF; add standard two-line .meta companions with fresh GUIDs; do not require Unity to generate them.",
+      "deps": [
+        "PR-006EC"
+      ],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts"
+      ],
+      "id": "PR-014Q",
+      "libraries": [
+        "C#",
+        "UTF"
+      ],
+      "merge_gate_keys": [],
+      "module": "Audio / Editor",
+      "paths": [
+        "Assets/_Sandspire/Editor/TowerMusicLoopAudit.cs",
+        "Assets/_Sandspire/Editor/TowerMusicLoopAudit.cs.meta",
+        "Assets/_Sandspire/Tests/Editor/TowerMusicLoopAuditTests.cs",
+        "Assets/_Sandspire/Tests/Editor/TowerMusicLoopAuditTests.cs.meta"
+      ],
+      "phase": "foundation",
+      "source_line": null,
+      "spec_allowance": 20,
+      "status": "pending",
+      "test_lines": 120,
+      "visual": false,
+      "writer": "Terra 6.2"
+    },
+    {
+      "cap": 800,
+      "category": "foundation",
+      "code_lines": 105,
+      "content": "Audit supplied character texture dimensions against the no-4K character rule in GDD 12.3. Report offending asset IDs and dimensions. Test 2048 textures, 4096 on either axis and non-character exclusions. Read supplied measurements only. Reuse Tests.Editor and UTF; add standard two-line .meta companions with fresh GUIDs; do not require Unity to generate them.",
+      "deps": [
+        "PR-006EC"
+      ],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts"
+      ],
+      "id": "PR-014R",
+      "libraries": [
+        "C#",
+        "UTF"
+      ],
+      "merge_gate_keys": [],
+      "module": "Art / Editor",
+      "paths": [
+        "Assets/_Sandspire/Editor/CharacterTextureBudgetAudit.cs",
+        "Assets/_Sandspire/Editor/CharacterTextureBudgetAudit.cs.meta",
+        "Assets/_Sandspire/Tests/Editor/CharacterTextureBudgetAuditTests.cs",
+        "Assets/_Sandspire/Tests/Editor/CharacterTextureBudgetAuditTests.cs.meta"
+      ],
+      "phase": "foundation",
+      "source_line": null,
+      "spec_allowance": 20,
+      "status": "pending",
+      "test_lines": 105,
+      "visual": false,
+      "writer": "Terra 6.2"
+    },
+    {
+      "cap": 800,
+      "category": "foundation",
+      "code_lines": 100,
+      "content": "Audit caller-supplied Arabic and English display strings for non-Western decimal digits per GDD 11.11. Report the string key and offending character without rewriting text. Test mixed-script text, ASCII digits and Arabic-Indic digits in both forms. Reuse Tests.Editor and UTF; add standard two-line .meta companions with fresh GUIDs; do not require Unity to generate them.",
+      "deps": [
+        "PR-006EC"
+      ],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts"
+      ],
+      "id": "PR-014S",
+      "libraries": [
+        "C#",
+        "UTF"
+      ],
+      "merge_gate_keys": [],
+      "module": "Localization / Editor",
+      "paths": [
+        "Assets/_Sandspire/Editor/LocalizedDigitAudit.cs",
+        "Assets/_Sandspire/Editor/LocalizedDigitAudit.cs.meta",
+        "Assets/_Sandspire/Tests/Editor/LocalizedDigitAuditTests.cs",
+        "Assets/_Sandspire/Tests/Editor/LocalizedDigitAuditTests.cs.meta"
+      ],
+      "phase": "foundation",
+      "source_line": null,
+      "spec_allowance": 20,
+      "status": "pending",
+      "test_lines": 105,
       "visual": false,
       "writer": "Terra 6.2"
     },
