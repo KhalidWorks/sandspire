@@ -5,7 +5,7 @@
 | المرحلة | PRs | كود | اختبارات | المجموع | بوابة الخروج |
 | --- | --- | --- | --- | --- | --- |
 | العقود | 1 | 450 | 0 | 450 | اعتماد خالد للعقود |
-| التأسيس | 66 | 15526 | 7512 | 23038 | CI أخضر + DependencyGate يرفض حزمة تجريبية + 0.2 منقول بلا تغيير سلوك |
+| التأسيس | 67 | 15666 | 7512 | 23178 | CI أخضر + DependencyGate يرفض حزمة تجريبية + 0.2 منقول بلا تغيير سلوك |
 | P0 — النموذج والحركة | 51 | 13855 | 3810 | 17665 | Gate 0 (GDD 15.7) |
 | P1 — شريحة القتال | 89 | 25660 | 6995 | 32655 | Gate 1: متعة القتال |
 | P2 — البرج الأول | 103 | 39790 | 9630 | 49420 | Gate 2: البرج الأول |
@@ -20,7 +20,7 @@
 | --- | --- | --- | --- | --- |
 | Claude | 40 | 11085 | 0 | 11085 |
 | Sol 6.2 | 216 | 67614 | 27303 | 94917 |
-| Terra 6.2 | 332 | 111642 | 38009 | 149651 |
+| Terra 6.2 | 333 | 111782 | 38009 | 149791 |
 | Luna 6 | 145 | 81250 | 2290 | 83540 |
 
 ## 2. تغطية الخطة
@@ -112,6 +112,7 @@
 | PR-005O | CI | Publish bounded EditMode failure evidence from the hosted runner. | Terra 6.2 | 140 | 0 | — | pending | PR-005J | .github/workflows/unity-editmode.yml | phase.contracts |
 | PR-005G | Unity EditMode fixture | Add the ordinary hosted Unity fixture in the existing EditMode test assembly. Create a public sealed class OrdinaryHostedPassTests with one NUnit [Test] method, HostedFixture, whose body is Assert.That(true, Is.True, "PR-005G ordinary hosted fixture");. Commit the paired Unity .meta (GUID 00ee9259318243b495f571773862986c). The assertion deliberately passes. Keep the controller-rendered task spec and change only the two allowed Assets paths. Preserve the exact test, including on review or FIX. Any request to change the assertion must return to the supervisor. | Sol 6.2 | 0 | 24 | — | pending | PR-005F | Assets/Tests/EditMode/OrdinaryHostedPassTests.cs, Assets/Tests/EditMode/OrdinaryHostedPassTests.cs.meta | phase.contracts |
 | PR-004A | Docs | حدّث العقود والملكية وجدول الأحداث، بما فيه إصابة هدف التدريب ومستمع الاهتزاز. أبقِ `CONTRACTS.md` ضمن 300 سطر وانقل تفاصيل التنفيذ إلى المهام والـADR. خصّص +20 لـADR مراجع الاختبارات و+15 لـ`ARCHITECTURE.md` §3 ضمن الحصة. اعتمد قائمة حواف داخلية مباشرة لكل من تجميعات الاختبارات الثلاث، يحدّثها صف المستهلك مع المولّد. تُفحص كل حافة مقابل القائمة المعتمدة، ويستمر فحص تبعيات الإنتاج وحدودها والدورات والمراجع المجهولة وحظر الإنتاج → الاختبارات. اكتب ADR تبعيات بحالة `Proposed` يحدد استثناء P0 لحافة Localization إلى Addressables المقفلة ومرجع `Unity.ResourceManager` لـUI وEditor عند استخدام `AsyncOperationHandle`. اشترط موافقة خالد الصريحة والمسجلة لتفعيل الاستثناء عبر PR-004C. ADR مراجع الاختبارات يصبح Accepted بعد موافقة خالد المسجلة. يذكر ADR Localization المقترح كل حواف الحل الفعلي من Unity بالاسم والإصدار والحافة قبل الاعتماد. بعد PR-004 | Claude | 260 | 0 | — | pending | PR-004 | — | phase.contracts |
+| PR-014E | Content | Create docs/fixtures/economy/tower-reward-vectors.json as an offline acceptance fixture for GDD sections 9.2–9.4. Record safe-route repeat gold, first-clear bonus and total gold, and first-clear gems for T01–T10, plus the T01 safe-route room breakdown and total XP. Reconcile every value independently against the GDD formulas and table, validate JSON and unique tower IDs, and report discrepancies for review. Keep the fixture outside runtime content and leave rounding, catalog schemas, runtime rewards and save behavior to their planned owners. | Terra 6.2 | 140 | 0 | JSON | pending | PR-004A | docs/fixtures/economy/tower-reward-vectors.json | phase.contracts |
 | PR-004B | Docs | حدّث الحوكمة وقالب المهام ونسّق تعديلات صفوف الخطة عبر مطالبة وثائق يرسمها المتحكم. اشترط تسجيل نواتج `check_generated.py` المضافة والمعدلة والمحذوفة، بما فيها `.meta`، وتجديد `tools/ci/generated_baseline.json` بعد التوليد في نفس PR. ثبّت الخطة المجمّعة بتقديرات جميع المراحل. بعد PR-004A وقبل إرسال مهام التنفيذ | Claude | 275 | 0 | PY | pending | PR-004A | — | phase.contracts |
 | PR-004C | Docs | حوّل ADR تبعيات PR-004A إلى `Accepted` وأدرج مرجع قرار خالد. حدّث `DEPENDENCIES.md` §§2 و7 و8 لتفعيل حافة Localization المقفلة إلى Addressables في P0 ومرجع `Unity.ResourceManager` لـUI وEditor. أبقِ إدراج Addressables المباشر واستخدامه المباشر في P3. اجعل PR-006F منفّذ الاستثناء وPR-025D موضع قفل الإصدارات الفعلية وإثبات الترجمة. طابق حل Unity الفعلي مع كامل القائمة المعتمدة والمقفلة، وأوقف إدخال الحزمة عند أي اختلاف `NEEDS_LIBRARY`. بعد PR-004A وموافقة خالد الصريحة والمسجلة على ADR التبعيات | Claude | 65 | 0 | — | pending | PR-004A | — | phase.contracts, localization-adr |
 | PR-006A | CI | أنشئ قائمة السماح وفحص UPM والحزم المضمنة والسجلات والمصادر وأقفال Unity واتساقها. اختبر قبول الحزم المصرح بها ورفض الحزم والمصادر والحواف غير المصرح بها وبيانات القفل غير المتسقة. بعد PR-005 | Sol 6.2 | 215 | 60 | PY | pending | PR-005, PR-004B | — | phase.contracts |
