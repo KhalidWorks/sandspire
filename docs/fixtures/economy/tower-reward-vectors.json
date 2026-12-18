@@ -1,0 +1,30 @@
+{
+  "towers": [
+    {"id": "T01", "repeat_gold": 394, "first_clear_bonus_gold": 100, "first_clear_total_gold": 494, "first_clear_gems": 8},
+    {"id": "T02", "repeat_gold": 482, "first_clear_bonus_gold": 140, "first_clear_total_gold": 622, "first_clear_gems": 10},
+    {"id": "T03", "repeat_gold": 570, "first_clear_bonus_gold": 180, "first_clear_total_gold": 750, "first_clear_gems": 12},
+    {"id": "T04", "repeat_gold": 658, "first_clear_bonus_gold": 220, "first_clear_total_gold": 878, "first_clear_gems": 14},
+    {"id": "T05", "repeat_gold": 746, "first_clear_bonus_gold": 260, "first_clear_total_gold": 1006, "first_clear_gems": 16},
+    {"id": "T06", "repeat_gold": 834, "first_clear_bonus_gold": 300, "first_clear_total_gold": 1134, "first_clear_gems": 18},
+    {"id": "T07", "repeat_gold": 922, "first_clear_bonus_gold": 340, "first_clear_total_gold": 1262, "first_clear_gems": 20},
+    {"id": "T08", "repeat_gold": 1010, "first_clear_bonus_gold": 380, "first_clear_total_gold": 1390, "first_clear_gems": 22},
+    {"id": "T09", "repeat_gold": 1098, "first_clear_bonus_gold": 420, "first_clear_total_gold": 1518, "first_clear_gems": 24},
+    {"id": "T10", "repeat_gold": 1186, "first_clear_bonus_gold": 460, "first_clear_total_gold": 1646, "first_clear_gems": 26}
+  ],
+  "t01_rooms": [
+    {"id": "T01-01", "gold": 12, "xp": 5},
+    {"id": "T01-02", "gold": 14, "xp": 5},
+    {"id": "T01-03", "gold": 16, "xp": 5},
+    {"id": "T01-04", "gold": 18, "xp": 6},
+    {"id": "T01-05", "gold": 20, "xp": 6},
+    {"id": "T01-06", "gold": 22, "xp": 6},
+    {"id": "T01-07", "gold": 24, "xp": 7},
+    {"id": "T01-08", "gold": 26, "xp": 7},
+    {"id": "T01-09", "gold": 65, "xp": 24},
+    {"id": "T01-10", "gold": 30, "xp": 8},
+    {"id": "T01-11", "gold": 32, "xp": 8},
+    {"id": "T01-12", "gold": 115, "xp": 45}
+  ],
+  "t01_total_gold": 394,
+  "t01_total_xp": 132
+}
