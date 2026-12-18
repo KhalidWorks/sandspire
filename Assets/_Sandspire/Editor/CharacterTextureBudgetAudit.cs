@@ -3,24 +3,24 @@ using System.Collections.Generic;
 
 namespace Sandspire.Editor
 {
-    public readonly struct CharacterTextureMeasurement
-    {
-        public CharacterTextureMeasurement(string assetId, bool isCharacter, int width, int height)
-        {
-            AssetId = assetId;
-            IsCharacter = isCharacter;
-            Width = width;
-            Height = height;
-        }
-
-        public string AssetId { get; }
-        public bool IsCharacter { get; }
-        public int Width { get; }
-        public int Height { get; }
-    }
-
     public static class CharacterTextureBudgetAudit
     {
+        public readonly struct CharacterTextureMeasurement
+        {
+            public CharacterTextureMeasurement(string assetId, bool isCharacter, int width, int height)
+            {
+                AssetId = assetId;
+                IsCharacter = isCharacter;
+                Width = width;
+                Height = height;
+            }
+
+            public string AssetId { get; }
+            public bool IsCharacter { get; }
+            public int Width { get; }
+            public int Height { get; }
+        }
+
         public static IReadOnlyList<CharacterTextureMeasurement> Audit(
             IReadOnlyList<CharacterTextureMeasurement> measurements)
         {

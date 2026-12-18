@@ -1,6 +1,7 @@
 using System;
 using NUnit.Framework;
 using Sandspire.Editor;
+using CharacterTextureMeasurement = Sandspire.Editor.CharacterTextureBudgetAudit.CharacterTextureMeasurement;
 
 namespace Sandspire.Tests.Editor
 {
