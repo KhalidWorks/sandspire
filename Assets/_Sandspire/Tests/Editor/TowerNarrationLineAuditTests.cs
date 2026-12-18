@@ -2,6 +2,8 @@ using System;
 using NUnit.Framework;
 using Sandspire.Editor;
 using Sandspire.Foundation;
+using NarrationCue = Sandspire.Editor.TowerNarrationLineAudit.NarrationCue;
+using NarrationCueGroup = Sandspire.Editor.TowerNarrationLineAudit.NarrationCueGroup;
 
 namespace Sandspire.Tests.Editor
 {
