@@ -1090,7 +1090,7 @@
     "PLAN-INTEGRATED.md": "0968098fe5c261ec52627f2e6e6a838c68cc9dbbb5b9ebeb3b6f80e3271f6696",
     "plan-meta.json": "0af59a42ca088344e365a54350d1d336ff185a4c8c78c2a7d05b32cd98f6c6cc"
   },
-  "markdown_sha256": "56bcf93a97497f802087051e88a2aa0b6558bff1789480f036c8f3d9866a656d",
+  "markdown_sha256": "64c57278d52aa98fc0ab736556e63154735b82bec056289ee839d6af551de08d",
   "owner_gates": {
     "android-audit-tools": {
       "decision_stage": "pre_merge_owner",
@@ -3832,6 +3832,39 @@
       "spec_allowance": 20,
       "status": "pending",
       "test_lines": 110,
+      "visual": false,
+      "writer": "Terra 6.2"
+    },
+    {
+      "cap": 800,
+      "category": "foundation",
+      "code_lines": 145,
+      "content": "Add an Editor-only static room preflight for GDD §14.5. Check directed start-to-exit reachability over supplied walk links and dash links filtered by configured baseline range. Test range bounds, cycles and disconnected exits. Reuse Tests.Editor and UTF; add standard two-line .meta companions with fresh GUIDs; do not require Unity to generate them.",
+      "deps": [
+        "PR-006EC"
+      ],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts"
+      ],
+      "id": "PR-014N",
+      "libraries": [
+        "C#",
+        "UTF"
+      ],
+      "merge_gate_keys": [],
+      "module": "Rooms / Editor",
+      "paths": [
+        "Assets/_Sandspire/Editor/DashRouteReachability.cs",
+        "Assets/_Sandspire/Editor/DashRouteReachability.cs.meta",
+        "Assets/_Sandspire/Tests/Editor/DashRouteReachabilityTests.cs",
+        "Assets/_Sandspire/Tests/Editor/DashRouteReachabilityTests.cs.meta"
+      ],
+      "phase": "foundation",
+      "source_line": null,
+      "spec_allowance": 20,
+      "status": "pending",
+      "test_lines": 145,
       "visual": false,
       "writer": "Terra 6.2"
     },
@@ -11265,13 +11298,14 @@
       "cap": 800,
       "category": "tools",
       "code_lines": 355,
-      "content": "`ValidateTowerRooms.cs` 125، `validate_rooms.py` 110، `run_all.py` 30، `room_validation_report.py` 90. كل القوالب والتشكيلات والطرق الأربع بشاهد مرتبط ببصمات المحتوى والتوازن والبناء. `test_validate_rooms.py` 120. بعد PR-054A وPR-055 وPR-074B وPR-074J وPR-005B",
+      "content": "`ValidateTowerRooms.cs` 125، `validate_rooms.py` 110، `run_all.py` 30، `room_validation_report.py` 90. كل القوالب والتشكيلات والطرق الأربع بشاهد مرتبط ببصمات المحتوى والتوازن والبناء. `test_validate_rooms.py` 120. بعد PR-054A وPR-055 وPR-074B وPR-074J وPR-005B Within the ValidateTowerRooms.cs budget, invoke DashRouteReachability on supplied directed room links with baseline range from balance data before the dynamic witness. Preserve the dynamic proof for acceptance.",
       "deps": [
         "PR-054A",
         "PR-055B",
         "PR-074B",
         "PR-074J",
-        "PR-005B"
+        "PR-005B",
+        "PR-014N"
       ],
       "evidence_for": [],
       "gate_keys": [
