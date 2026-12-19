@@ -14,6 +14,63 @@ GitHub-hosted Windows runner and the main-only `Unity ID` environment.
 Sonnet and Codex review the exact head. Hosted authority additionally binds local
 evidence and the hosted result to the candidate, base, controller attempt and run.
 
+## Path 2 candidate execution and merge
+
+On 2026-12-19 at 03:25Z Khalid chose Path 2 («الطريق الثاني، نفحصها بالعادي وأجرب على جوالي»).
+At approximately 11:15Z he approved expanding ordinary hosted checks («وافقت، وسّع الفحص العادي وكمل»).
+
+The controller may dispatch ordinary hosted EditMode for a candidate that adds
+or modifies regular runtime C#, Editor C# or EditMode test files when the
+installed qualification covers the actual diff. The existing qualified
+inert-input scope still applies. The expansion for retirement, relocation and
+package changes is limited to the following cases.
+
+- PR-008ACAA may retire fixtures at these six exact paths, subject to qualification
+  covering the deletions and the resulting active suite.
+  - `Assets/Tests/EditMode/BuiltInOracleInputTests.cs`
+  - `Assets/Tests/EditMode/BuiltInOracleInputTests.cs.meta`
+  - `Assets/Tests/EditMode/BuiltInOracleObservationTests.cs`
+  - `Assets/Tests/EditMode/BuiltInOracleObservationTests.cs.meta`
+  - `Assets/Tests/EditMode/BuiltInTraceTests.cs`
+  - `Assets/Tests/EditMode/BuiltInTraceTests.cs.meta`
+- PR-008B may relocate assets atomically with their companion `.meta` files and
+  preserve the GUIDs. Declare every exact source and destination pair, including
+  the metadata paths, in the candidate scope. The installed qualification must
+  cover those pairs and verify the moves and GUID preservation in the actual
+  diff. Treat each move as a unit.
+- The approved PR-007A URP transition of `Packages/manifest.json` and
+  `Packages/packages-lock.json`, and any PR-007B package transition, are
+  ineligible until a qualified candidate-package workflow is delivered through
+  protected approval. The installed qualification must cover the actual package
+  diff before dispatch and merge. The ordinary protected-main package cache
+  procedure alone provides no authority for candidate package transitions.
+
+Before dispatch and again before merge, the controller verifies that the
+installed qualification covers the entire actual diff between the exact head
+and base. The hosted receipt must report the passing count, zero failures and
+zero skips for the full active EditMode suite on those exact SHAs. Sonnet and
+Codex review the test sources at the exact head to establish suite membership.
+The qualified workflow reports aggregate counters only. Individually named case
+results are unnecessary.
+
+The controller may merge under the existing protected merge procedures only
+after the exact-head reviews, required local checks and hosted receipts are
+verified, including the independent seat receipt and the binding to the
+candidate, base, controller attempt and run. Khalid's merge approval still
+applies. Any change of head or base invalidates that evidence for merge. Under
+remote-only routing, hold any ineligible or unproven candidate, including when
+the hosted route is unavailable.
+
+For PR-008ACAA, PR-008ACA, PR-007A, PR-007B, PR-008B and PR-008C, Path 2 removes
+sealed Built-in reference comparisons from movement acceptance. That acceptance
+has no dependency on reference extraction, recorded-input replay, the five-case
+comparison, `Compare_*` cases or `Baseline_MatchesPinnedBuiltIn`.
+
+After the chain through PR-008C has merged, Khalid compares the pre-extraction
+0.2 APK with the SHA-stamped post-chain APK on his phone. Record his single
+verdict on whether movement feels the same under `phase.foundation`, with the
+identity of both APKs.
+
 ## Licensing and isolation
 
 The verified Editor-bundled Licensing Client uses a dedicated disposable Personal
@@ -48,10 +105,11 @@ disable that account and sweep its remaining processes before invoking the
 license client. Qualify the runner-bound grant and residual grant exposure.
 
 The Editor and tests share a process. An artifact can bind a report to a run,
-but the process supplies the counters. Trust depends on the qualified base,
-unchanged executable and test closure, and the tested inert-input allowlist
-relative to that base. This includes project configuration and importers.
-Hold candidates that have no authorized hosted route.
+but the process supplies the counters. Trust depends on the qualified base and
+the installed qualification for the actual candidate diff, including its
+effects on executable and test closure, project configuration and importers.
+Inert-input eligibility still depends on the tested allowlist relative to the
+qualified base.
 
 ## Seat and budget
 
@@ -99,8 +157,9 @@ with no activation or Unity execution.
 
 ## Qualification record
 
-Run 46313705135 is the single observed experiment, with 14 passing tests in about
-14 minutes on 6000.6.10f1. Keep hosted mode disabled pending qualification.
+Bootstrap experiment 46313705135 recorded 14 passing tests in about 14 minutes
+on 6000.6.10f1. Keep hosted mode disabled in the absence of an installed
+qualification. Path 2 defines the eligible scope subject to that qualification.
 
 - Independent hosted entitlement, qualified post-return Licensing Client query,
   occupied control and candidate-free activation and return receipt — pending.
