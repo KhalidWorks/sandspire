@@ -21,5 +21,23 @@ Every line is a real mistake with a clear fix (owner rule: repeated escalations 
     Writer PRs may never change .github/. All other cloud CI files stay deferred. This overrides the
     GitHub Actions part of PR-005 in docs/PR_PLAN.md. Drop that part and keep the local non-Unity checks.
 13. Never delete or weaken existing tests when changing a file that has them; keep every existing test and add new cases beside them. When a rule must keep existing behavior, keep or add a test for each existing path (e.g. the legacy `Assets/Tests/EditMode` path).
+
+    **One-time exception for PR-008ACAA.** On 2026-12-19, Khalid chose Path 2 at 03:25Z («الطريق الثاني، نفحصها بالعادي وأجرب على جوالي»)
+    and approved the expanded scope at approximately 11:15Z («وافقت، وسّع الفحص العادي وكمل»).
+    The exception applies only to the qualified six-path deletion diff for these files:
+
+    - `Assets/Tests/EditMode/BuiltInOracleInputTests.cs`
+    - `Assets/Tests/EditMode/BuiltInOracleInputTests.cs.meta`
+    - `Assets/Tests/EditMode/BuiltInOracleObservationTests.cs`
+    - `Assets/Tests/EditMode/BuiltInOracleObservationTests.cs.meta`
+    - `Assets/Tests/EditMode/BuiltInTraceTests.cs`
+    - `Assets/Tests/EditMode/BuiltInTraceTests.cs.meta`
+
+    Revision `55c01c955362eec1a6fc6d98180367cda163a023` archives the original fixtures, recipe, oracle and capture tooling.
+    ADR-0006 must account for every one of the 29 retired cases (12 input, 6 observation and 11 trace), including `Capture_RejectsMissingOrInvalidSha`.
+    PR-008ACAA must retain the recipe, audit and capture sources and preserve all other active tests and their discovery,
+    including movement tests, DashModel tests and `FoundationGateTests`. The full remaining active suite must pass on the exact hosted candidate.
+    The general rule in lesson 13 continues to apply to all other changes.
+
 14. Tests must not depend on the current contents of live policy or config files that later tasks may extend: build a self-contained fixture with exactly the entries the test needs instead of appending to a copy of the live file.
 15. When the task spec's Acceptance table or Tests section names a test, check or method identifier as the assertion or evidence pointer, implement it under exactly that name (same spelling and casing) so every evidence pointer resolves to a real test; do not rename, merge or split named tests. Extra tests beside them are fine.
