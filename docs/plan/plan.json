@@ -1090,7 +1090,7 @@
     "PLAN-INTEGRATED.md": "0968098fe5c261ec52627f2e6e6a838c68cc9dbbb5b9ebeb3b6f80e3271f6696",
     "plan-meta.json": "0af59a42ca088344e365a54350d1d336ff185a4c8c78c2a7d05b32cd98f6c6cc"
   },
-  "markdown_sha256": "698ebdf37e25cb73cd7db6e4efad21dc38e97ff0df9bf3a2503bbf873de6724c",
+  "markdown_sha256": "4be9b374daa2990f104809f92963ec8f852c99295022dd695d5bf54b4b2149ba",
   "owner_gates": {
     "android-audit-tools": {
       "decision_stage": "pre_merge_owner",
@@ -4018,6 +4018,138 @@
         "Assets/_Sandspire/Editor/LocalizedDigitAudit.cs.meta",
         "Assets/_Sandspire/Tests/Editor/LocalizedDigitAuditTests.cs",
         "Assets/_Sandspire/Tests/Editor/LocalizedDigitAuditTests.cs.meta"
+      ],
+      "phase": "foundation",
+      "source_line": null,
+      "spec_allowance": 20,
+      "status": "pending",
+      "test_lines": 105,
+      "visual": false,
+      "writer": "Terra 6.2"
+    },
+    {
+      "cap": 800,
+      "category": "foundation",
+      "code_lines": 105,
+      "content": "Audit supplied repeating SFX cue groups for distinct clip coverage per GDD 12.7. Take the minimum from the caller and report cue IDs below it. Test repeated clip IDs and the exact minimum. Reuse Tests.Editor and UTF; add standard two-line .meta companions with fresh GUIDs; do not require Unity to generate them.",
+      "deps": [
+        "PR-006EC"
+      ],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts"
+      ],
+      "id": "PR-014T",
+      "libraries": [
+        "C#",
+        "UTF"
+      ],
+      "merge_gate_keys": [],
+      "module": "Audio / Editor",
+      "paths": [
+        "Assets/_Sandspire/Editor/SfxVariantCoverageAudit.cs",
+        "Assets/_Sandspire/Editor/SfxVariantCoverageAudit.cs.meta",
+        "Assets/_Sandspire/Tests/Editor/SfxVariantCoverageAuditTests.cs",
+        "Assets/_Sandspire/Tests/Editor/SfxVariantCoverageAuditTests.cs.meta"
+      ],
+      "phase": "foundation",
+      "source_line": null,
+      "spec_allowance": 20,
+      "status": "pending",
+      "test_lines": 100,
+      "visual": false,
+      "writer": "Terra 6.2"
+    },
+    {
+      "cap": 800,
+      "category": "foundation",
+      "code_lines": 105,
+      "content": "Compare supplied voice clip durations with caller-supplied inclusive bounds by narration role per GDD 12.7. Report out-of-range clip IDs and missing role bounds. Test exact endpoints and independent roles. Reuse Tests.Editor and UTF; add standard two-line .meta companions with fresh GUIDs; do not require Unity to generate them.",
+      "deps": [
+        "PR-006EC"
+      ],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts"
+      ],
+      "id": "PR-014U",
+      "libraries": [
+        "C#",
+        "UTF"
+      ],
+      "merge_gate_keys": [],
+      "module": "Story / Editor",
+      "paths": [
+        "Assets/_Sandspire/Editor/NarrationClipDurationAudit.cs",
+        "Assets/_Sandspire/Editor/NarrationClipDurationAudit.cs.meta",
+        "Assets/_Sandspire/Tests/Editor/NarrationClipDurationAuditTests.cs",
+        "Assets/_Sandspire/Tests/Editor/NarrationClipDurationAuditTests.cs.meta"
+      ],
+      "phase": "foundation",
+      "source_line": null,
+      "spec_allowance": 20,
+      "status": "pending",
+      "test_lines": 105,
+      "visual": false,
+      "writer": "Terra 6.2"
+    },
+    {
+      "cap": 800,
+      "category": "foundation",
+      "code_lines": 100,
+      "content": "Audit supplied Android texture format reports for ASTC usage per GDD 12.3. Report unmeasured textures and measured non-ASTC formats by asset ID. Test ASTC variants, non-ASTC and missing measurements. Reuse Tests.Editor and UTF; add standard two-line .meta companions with fresh GUIDs; do not require Unity to generate them.",
+      "deps": [
+        "PR-006EC"
+      ],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts"
+      ],
+      "id": "PR-014V",
+      "libraries": [
+        "C#",
+        "UTF"
+      ],
+      "merge_gate_keys": [],
+      "module": "Art / Editor",
+      "paths": [
+        "Assets/_Sandspire/Editor/TextureCompressionAudit.cs",
+        "Assets/_Sandspire/Editor/TextureCompressionAudit.cs.meta",
+        "Assets/_Sandspire/Tests/Editor/TextureCompressionAuditTests.cs",
+        "Assets/_Sandspire/Tests/Editor/TextureCompressionAuditTests.cs.meta"
+      ],
+      "phase": "foundation",
+      "source_line": null,
+      "spec_allowance": 20,
+      "status": "pending",
+      "test_lines": 100,
+      "visual": false,
+      "writer": "Terra 6.2"
+    },
+    {
+      "cap": 800,
+      "category": "foundation",
+      "code_lines": 105,
+      "content": "Audit supplied mesh triangle counts across LOD0, LOD1 and LOD2 per GDD 12.3–12.4. Report missing tiers and adjacent tiers that fail to reduce geometry. Test equal, inverted and decreasing counts. Reuse Tests.Editor and UTF; add standard two-line .meta companions with fresh GUIDs; do not require Unity to generate them.",
+      "deps": [
+        "PR-006EC"
+      ],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts"
+      ],
+      "id": "PR-014W",
+      "libraries": [
+        "C#",
+        "UTF"
+      ],
+      "merge_gate_keys": [],
+      "module": "Art / Editor",
+      "paths": [
+        "Assets/_Sandspire/Editor/MeshLodOrderAudit.cs",
+        "Assets/_Sandspire/Editor/MeshLodOrderAudit.cs.meta",
+        "Assets/_Sandspire/Tests/Editor/MeshLodOrderAuditTests.cs",
+        "Assets/_Sandspire/Tests/Editor/MeshLodOrderAuditTests.cs.meta"
       ],
       "phase": "foundation",
       "source_line": null,
