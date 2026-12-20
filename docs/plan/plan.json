@@ -1090,7 +1090,7 @@
     "PLAN-INTEGRATED.md": "0968098fe5c261ec52627f2e6e6a838c68cc9dbbb5b9ebeb3b6f80e3271f6696",
     "plan-meta.json": "0af59a42ca088344e365a54350d1d336ff185a4c8c78c2a7d05b32cd98f6c6cc"
   },
-  "markdown_sha256": "7b2f8b4b38d2ea920bcf60de5f4a4b8e6ca6565a9d8d0a379dae77c27d44e3ca",
+  "markdown_sha256": "fa867da55032d360cc459af64f10b70fdf4d1f5a66c703c2ed962262bffee1ff",
   "owner_gates": {
     "android-audit-tools": {
       "decision_stage": "pre_merge_owner",
@@ -4533,6 +4533,256 @@
       "spec_allowance": 20,
       "status": "pending",
       "test_lines": 105,
+      "visual": false,
+      "writer": "Terra 6.2"
+    },
+    {
+      "cap": 800,
+      "category": "foundation",
+      "code_lines": 120,
+      "content": "Add a pure runtime formatter for whole-number UI labels per GDD 11.11. Format signed counts as ungrouped Western digits regardless of current culture. Add an Editor preview entry point that delegates to the formatter. Test Arabic and English cultures, zero and the signed minimum; restore the original culture in tests. Reuse Tests.Editor and UTF. Add standard two-line .meta companions with fresh GUIDs.",
+      "deps": [],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts"
+      ],
+      "id": "PR-014ZJ",
+      "libraries": [
+        "C#",
+        "UTF"
+      ],
+      "merge_gate_keys": [],
+      "module": "UI / Localization",
+      "paths": [
+        "Assets/_Sandspire/Runtime/UI/Localization/WesternNumberFormatter.cs",
+        "Assets/_Sandspire/Runtime/UI/Localization/WesternNumberFormatter.cs.meta",
+        "Assets/_Sandspire/Editor/WesternNumberPreview.cs",
+        "Assets/_Sandspire/Editor/WesternNumberPreview.cs.meta",
+        "Assets/_Sandspire/Tests/Editor/WesternNumberPreviewTests.cs",
+        "Assets/_Sandspire/Tests/Editor/WesternNumberPreviewTests.cs.meta"
+      ],
+      "phase": "foundation",
+      "source_line": null,
+      "spec_allowance": 20,
+      "status": "pending",
+      "test_lines": 105,
+      "visual": false,
+      "writer": "Terra 6.2"
+    },
+    {
+      "cap": 800,
+      "category": "foundation",
+      "code_lines": 120,
+      "content": "Add a read-only runtime projection for the room-record message per GDD 5.6 and 11.7. Accept current and prior best room from the caller and return a typed display case and remaining rooms to tie. Distinguish no prior record, one room short, tie and surpassed. Test these boundaries through an Editor preview entry point that delegates to the projection. Keep record storage and localization in their existing layers. Reuse Tests.Editor and UTF. Add standard two-line .meta companions with fresh GUIDs.",
+      "deps": [],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts"
+      ],
+      "id": "PR-014ZK",
+      "libraries": [
+        "C#",
+        "UTF"
+      ],
+      "merge_gate_keys": [],
+      "module": "UI / Results",
+      "paths": [
+        "Assets/_Sandspire/Runtime/UI/Screens/RoomRecordGap.cs",
+        "Assets/_Sandspire/Runtime/UI/Screens/RoomRecordGap.cs.meta",
+        "Assets/_Sandspire/Editor/RoomRecordGapPreview.cs",
+        "Assets/_Sandspire/Editor/RoomRecordGapPreview.cs.meta",
+        "Assets/_Sandspire/Tests/Editor/RoomRecordGapPreviewTests.cs",
+        "Assets/_Sandspire/Tests/Editor/RoomRecordGapPreviewTests.cs.meta"
+      ],
+      "phase": "foundation",
+      "source_line": null,
+      "spec_allowance": 20,
+      "status": "pending",
+      "test_lines": 105,
+      "visual": false,
+      "writer": "Terra 6.2"
+    },
+    {
+      "cap": 800,
+      "category": "foundation",
+      "code_lines": 120,
+      "content": "Add a pure runtime lookup for the active narrator subtitle key per GDD 11.9 and 12.7. Query caller-supplied ordered, nonoverlapping half-open cue intervals using the supplied playback position. Return no cue during gaps, at or beyond the final cue end, or when subtitles are disabled. Test adjacent intervals, gaps and seeking backward through an Editor preview entry point that delegates to the lookup. Reuse Tests.Editor and UTF. Add standard two-line .meta companions with fresh GUIDs.",
+      "deps": [],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts"
+      ],
+      "id": "PR-014ZL",
+      "libraries": [
+        "C#",
+        "UTF"
+      ],
+      "merge_gate_keys": [],
+      "module": "Presentation / Subtitles",
+      "paths": [
+        "Assets/_Sandspire/Runtime/Presentation/Audio/SubtitleCueLookup.cs",
+        "Assets/_Sandspire/Runtime/Presentation/Audio/SubtitleCueLookup.cs.meta",
+        "Assets/_Sandspire/Editor/SubtitleCuePreview.cs",
+        "Assets/_Sandspire/Editor/SubtitleCuePreview.cs.meta",
+        "Assets/_Sandspire/Tests/Editor/SubtitleCuePreviewTests.cs",
+        "Assets/_Sandspire/Tests/Editor/SubtitleCuePreviewTests.cs.meta"
+      ],
+      "phase": "foundation",
+      "source_line": null,
+      "spec_allowance": 20,
+      "status": "pending",
+      "test_lines": 105,
+      "visual": false,
+      "writer": "Terra 6.2"
+    },
+    {
+      "cap": 800,
+      "category": "foundation",
+      "code_lines": 120,
+      "content": "Implement the runtime conversion from each independent settings percentage to normalized linear gain per GDD 11.9. Clamp integer input to 0–100 and map zero to silence. Test endpoints, midpoint and out-of-range values through an Editor preview entry point that delegates to the converter. Keep mixer routing, channel composition and persisted settings outside this slice. Reuse Tests.Editor and UTF. Add standard two-line .meta companions with fresh GUIDs.",
+      "deps": [],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts"
+      ],
+      "id": "PR-014ZM",
+      "libraries": [
+        "C#",
+        "UTF"
+      ],
+      "merge_gate_keys": [],
+      "module": "Presentation / Audio",
+      "paths": [
+        "Assets/_Sandspire/Runtime/Presentation/Audio/VolumePercentGain.cs",
+        "Assets/_Sandspire/Runtime/Presentation/Audio/VolumePercentGain.cs.meta",
+        "Assets/_Sandspire/Editor/VolumePercentPreview.cs",
+        "Assets/_Sandspire/Editor/VolumePercentPreview.cs.meta",
+        "Assets/_Sandspire/Tests/Editor/VolumePercentPreviewTests.cs",
+        "Assets/_Sandspire/Tests/Editor/VolumePercentPreviewTests.cs.meta"
+      ],
+      "phase": "foundation",
+      "source_line": null,
+      "spec_allowance": 20,
+      "status": "pending",
+      "test_lines": 105,
+      "visual": false,
+      "writer": "Terra 6.2"
+    },
+    {
+      "cap": 800,
+      "category": "foundation",
+      "code_lines": 105,
+      "content": "Build an Editor preview of the current and offered effect values for a supplied skill card per GDD 8.4. Use supplied authored values and rarity keys; distinguish acquisition from upgrade and return no upgrade at the supplied maximum. Test first acquisition, penultimate-to-final upgrade and an already-maxed skill. Leave eligibility and drawing to the skill system. Reuse Tests.Editor and UTF. Add standard two-line .meta companions with fresh GUIDs.",
+      "deps": [],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts"
+      ],
+      "id": "PR-014ZN",
+      "libraries": [
+        "C#",
+        "UTF"
+      ],
+      "merge_gate_keys": [],
+      "module": "Skills / Editor",
+      "paths": [
+        "Assets/_Sandspire/Editor/SkillUpgradeCardPreview.cs",
+        "Assets/_Sandspire/Editor/SkillUpgradeCardPreview.cs.meta",
+        "Assets/_Sandspire/Tests/Editor/SkillUpgradeCardPreviewTests.cs",
+        "Assets/_Sandspire/Tests/Editor/SkillUpgradeCardPreviewTests.cs.meta"
+      ],
+      "phase": "foundation",
+      "source_line": null,
+      "spec_allowance": 20,
+      "status": "pending",
+      "test_lines": 105,
+      "visual": false,
+      "writer": "Terra 6.2"
+    },
+    {
+      "cap": 800,
+      "category": "foundation",
+      "code_lines": 105,
+      "content": "Generate a stable playtest checklist from supplied tower, room-template and enemy-formation IDs per GDD 5.5. Emit one row per authored template-formation pair and an explicit uncovered row for templates without formations. Test input permutations, repeated IDs across templates and an empty formation list. Keep the checklist independent of room generation and device evidence. Reuse Tests.Editor and UTF. Add standard two-line .meta companions with fresh GUIDs.",
+      "deps": [],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts"
+      ],
+      "id": "PR-014ZO",
+      "libraries": [
+        "C#",
+        "UTF"
+      ],
+      "merge_gate_keys": [],
+      "module": "Rooms / Editor",
+      "paths": [
+        "Assets/_Sandspire/Editor/RoomFormationPlaytestMatrix.cs",
+        "Assets/_Sandspire/Editor/RoomFormationPlaytestMatrix.cs.meta",
+        "Assets/_Sandspire/Tests/Editor/RoomFormationPlaytestMatrixTests.cs",
+        "Assets/_Sandspire/Tests/Editor/RoomFormationPlaytestMatrixTests.cs.meta"
+      ],
+      "phase": "foundation",
+      "source_line": null,
+      "spec_allowance": 20,
+      "status": "pending",
+      "test_lines": 105,
+      "visual": false,
+      "writer": "Terra 6.2"
+    },
+    {
+      "cap": 800,
+      "category": "foundation",
+      "code_lines": 105,
+      "content": "Summarize supplied tower playtest samples per GDD 5.2 and 15.9. Compute separate median elapsed times for completed and failed attempts and report noninteractive time separately. Keep counts alongside each median and mark empty groups unavailable. Test odd and even samples, distinct outcomes and absent groups with synthetic inputs. Reuse Tests.Editor and UTF. Add standard two-line .meta companions with fresh GUIDs.",
+      "deps": [],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts"
+      ],
+      "id": "PR-014ZP",
+      "libraries": [
+        "C#",
+        "UTF"
+      ],
+      "merge_gate_keys": [],
+      "module": "QA / Editor",
+      "paths": [
+        "Assets/_Sandspire/Editor/TowerTimingSummary.cs",
+        "Assets/_Sandspire/Editor/TowerTimingSummary.cs.meta",
+        "Assets/_Sandspire/Tests/Editor/TowerTimingSummaryTests.cs",
+        "Assets/_Sandspire/Tests/Editor/TowerTimingSummaryTests.cs.meta"
+      ],
+      "phase": "foundation",
+      "source_line": null,
+      "spec_allowance": 20,
+      "status": "pending",
+      "test_lines": 105,
+      "visual": false,
+      "writer": "Terra 6.2"
+    },
+    {
+      "cap": 400,
+      "category": "docs",
+      "code_lines": 80,
+      "content": "Add a synthetic checkpoint recovery walkthrough per GDD 13.4. Cover closing between rooms, during an encounter, at skill choice and at the fork, plus terminal death or confirmed abandonment. Show which recorded values must agree on reopen. Keep examples illustrative, with no save schema or gameplay changes.",
+      "deps": [],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts"
+      ],
+      "id": "PR-014ZQ",
+      "libraries": [],
+      "merge_gate_keys": [],
+      "module": "Save / Docs",
+      "paths": [
+        "docs/fixtures/checkpoint-recovery-walkthrough.md"
+      ],
+      "phase": "foundation",
+      "source_line": null,
+      "spec_allowance": 20,
+      "status": "pending",
+      "test_lines": 0,
       "visual": false,
       "writer": "Terra 6.2"
     },
