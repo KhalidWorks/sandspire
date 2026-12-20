@@ -1090,7 +1090,7 @@
     "PLAN-INTEGRATED.md": "0968098fe5c261ec52627f2e6e6a838c68cc9dbbb5b9ebeb3b6f80e3271f6696",
     "plan-meta.json": "0af59a42ca088344e365a54350d1d336ff185a4c8c78c2a7d05b32cd98f6c6cc"
   },
-  "markdown_sha256": "adafaeacf3f38b7e74beaa0a27868c4528fdcd69e92b25461d96cceec691c87e",
+  "markdown_sha256": "7b2f8b4b38d2ea920bcf60de5f4a4b8e6ca6565a9d8d0a379dae77c27d44e3ca",
   "owner_gates": {
     "android-audit-tools": {
       "decision_stage": "pre_merge_owner",
@@ -4279,6 +4279,254 @@
         "Assets/_Sandspire/Editor/AssetRightsRecordAudit.cs.meta",
         "Assets/_Sandspire/Tests/Editor/AssetRightsRecordAuditTests.cs",
         "Assets/_Sandspire/Tests/Editor/AssetRightsRecordAuditTests.cs.meta"
+      ],
+      "phase": "foundation",
+      "source_line": null,
+      "spec_allowance": 20,
+      "status": "pending",
+      "test_lines": 105,
+      "visual": false,
+      "writer": "Terra 6.2"
+    },
+    {
+      "cap": 800,
+      "category": "foundation",
+      "code_lines": 105,
+      "content": "Audit supplied Arabic and English UI string inventories per GDD 11.11. Report keys missing from either locale, duplicate keys within a locale and blank translations. Test identical coverage, missing keys and whitespace-only values. Reuse Tests.Editor and UTF. Add standard two-line .meta companions with fresh GUIDs.",
+      "deps": [],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts"
+      ],
+      "id": "PR-014ZB",
+      "libraries": [
+        "C#",
+        "UTF"
+      ],
+      "merge_gate_keys": [],
+      "module": "Localization / Editor",
+      "paths": [
+        "Assets/_Sandspire/Editor/LocaleKeyParityAudit.cs",
+        "Assets/_Sandspire/Editor/LocaleKeyParityAudit.cs.meta",
+        "Assets/_Sandspire/Tests/Editor/LocaleKeyParityAuditTests.cs",
+        "Assets/_Sandspire/Tests/Editor/LocaleKeyParityAuditTests.cs.meta"
+      ],
+      "phase": "foundation",
+      "source_line": null,
+      "spec_allowance": 20,
+      "status": "pending",
+      "test_lines": 105,
+      "visual": false,
+      "writer": "Terra 6.2"
+    },
+    {
+      "cap": 800,
+      "category": "foundation",
+      "code_lines": 105,
+      "content": "Audit supplied settings visibility and availability records per GDD 11.9. Report unsupported vibration or 60 FPS options presented as enabled and visible unsupported options lacking an unavailable indicator. Test hidden, disabled-and-labeled and incorrectly enabled options. Reuse Tests.Editor and UTF. Add standard two-line .meta companions with fresh GUIDs.",
+      "deps": [],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts"
+      ],
+      "id": "PR-014ZC",
+      "libraries": [
+        "C#",
+        "UTF"
+      ],
+      "merge_gate_keys": [],
+      "module": "UI / Editor",
+      "paths": [
+        "Assets/_Sandspire/Editor/DeviceSettingAvailabilityAudit.cs",
+        "Assets/_Sandspire/Editor/DeviceSettingAvailabilityAudit.cs.meta",
+        "Assets/_Sandspire/Tests/Editor/DeviceSettingAvailabilityAuditTests.cs",
+        "Assets/_Sandspire/Tests/Editor/DeviceSettingAvailabilityAuditTests.cs.meta"
+      ],
+      "phase": "foundation",
+      "source_line": null,
+      "spec_allowance": 20,
+      "status": "pending",
+      "test_lines": 105,
+      "visual": false,
+      "writer": "Terra 6.2"
+    },
+    {
+      "cap": 800,
+      "category": "foundation",
+      "code_lines": 105,
+      "content": "Audit supplied incoming-attack, active-attack and safe-zone cue records per GDD 12.6. Report missing shape identifiers and reused shape identifiers across those states within a tower. Test shared cues across different towers, ambiguous cues within a tower and missing shapes. Reuse Tests.Editor and UTF. Add standard two-line .meta companions with fresh GUIDs.",
+      "deps": [],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts"
+      ],
+      "id": "PR-014ZD",
+      "libraries": [
+        "C#",
+        "UTF"
+      ],
+      "merge_gate_keys": [],
+      "module": "VFX / Editor",
+      "paths": [
+        "Assets/_Sandspire/Editor/HazardCueShapeAudit.cs",
+        "Assets/_Sandspire/Editor/HazardCueShapeAudit.cs.meta",
+        "Assets/_Sandspire/Tests/Editor/HazardCueShapeAuditTests.cs",
+        "Assets/_Sandspire/Tests/Editor/HazardCueShapeAuditTests.cs.meta"
+      ],
+      "phase": "foundation",
+      "source_line": null,
+      "spec_allowance": 20,
+      "status": "pending",
+      "test_lines": 105,
+      "visual": false,
+      "writer": "Terra 6.2"
+    },
+    {
+      "cap": 800,
+      "category": "foundation",
+      "code_lines": 105,
+      "content": "Audit supplied timestamps for consecutive emitted combat haptic effects per GDD 12.8. Report gaps below 50 ms within each capture. Use one timestamp per emitted effect, including authored multi-pulse effects. Test 49 ms, exactly 50 ms and separate captures. Reuse Tests.Editor and UTF. Add standard two-line .meta companions with fresh GUIDs.",
+      "deps": [],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts"
+      ],
+      "id": "PR-014ZE",
+      "libraries": [
+        "C#",
+        "UTF"
+      ],
+      "merge_gate_keys": [],
+      "module": "Haptics / Editor",
+      "paths": [
+        "Assets/_Sandspire/Editor/CombatHapticSpacingAudit.cs",
+        "Assets/_Sandspire/Editor/CombatHapticSpacingAudit.cs.meta",
+        "Assets/_Sandspire/Tests/Editor/CombatHapticSpacingAuditTests.cs",
+        "Assets/_Sandspire/Tests/Editor/CombatHapticSpacingAuditTests.cs.meta"
+      ],
+      "phase": "foundation",
+      "source_line": null,
+      "spec_allowance": 20,
+      "status": "pending",
+      "test_lines": 105,
+      "visual": false,
+      "writer": "Terra 6.2"
+    },
+    {
+      "cap": 800,
+      "category": "foundation",
+      "code_lines": 105,
+      "content": "Audit supplied physical-device QA session summaries against GDD 15.4 counts for tower transitions, menu cycles, language switches and resume after unexpected closure. Report per-device shortfalls by scenario. Test exact counts and that emulator results and other devices cannot fill a shortfall. Reuse Tests.Editor and UTF. Add standard two-line .meta companions with fresh GUIDs.",
+      "deps": [],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts"
+      ],
+      "id": "PR-014ZF",
+      "libraries": [
+        "C#",
+        "UTF"
+      ],
+      "merge_gate_keys": [],
+      "module": "QA / Editor",
+      "paths": [
+        "Assets/_Sandspire/Editor/DeviceScenarioCoverageAudit.cs",
+        "Assets/_Sandspire/Editor/DeviceScenarioCoverageAudit.cs.meta",
+        "Assets/_Sandspire/Tests/Editor/DeviceScenarioCoverageAuditTests.cs",
+        "Assets/_Sandspire/Tests/Editor/DeviceScenarioCoverageAuditTests.cs.meta"
+      ],
+      "phase": "foundation",
+      "source_line": null,
+      "spec_allowance": 20,
+      "status": "pending",
+      "test_lines": 105,
+      "visual": false,
+      "writer": "Terra 6.2"
+    },
+    {
+      "cap": 800,
+      "category": "foundation",
+      "code_lines": 105,
+      "content": "Audit supplied APK report status and required-suite results per GDD 15.9. Flag a PASS report when any required test suite is missing, marked NOT RUN or failed. Test all required suites passed, absent suite, NOT RUN and FAIL. Inspect report metadata only. Reuse Tests.Editor and UTF. Add standard two-line .meta companions with fresh GUIDs.",
+      "deps": [],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts"
+      ],
+      "id": "PR-014ZG",
+      "libraries": [
+        "C#",
+        "UTF"
+      ],
+      "merge_gate_keys": [],
+      "module": "QA / Editor",
+      "paths": [
+        "Assets/_Sandspire/Editor/ReleaseReportTestStatusAudit.cs",
+        "Assets/_Sandspire/Editor/ReleaseReportTestStatusAudit.cs.meta",
+        "Assets/_Sandspire/Tests/Editor/ReleaseReportTestStatusAuditTests.cs",
+        "Assets/_Sandspire/Tests/Editor/ReleaseReportTestStatusAuditTests.cs.meta"
+      ],
+      "phase": "foundation",
+      "source_line": null,
+      "spec_allowance": 20,
+      "status": "pending",
+      "test_lines": 105,
+      "visual": false,
+      "writer": "Terra 6.2"
+    },
+    {
+      "cap": 800,
+      "category": "foundation",
+      "code_lines": 105,
+      "content": "Audit supplied route opportunity counts for the T03 thread, T04 thermal-room, T06 conductor and T08 machinery mastery challenges per GDD 10.2. Report routes with insufficient or missing opportunities. Test exact targets and separate route counts. Inspect authored opportunities only. Reuse Tests.Editor and UTF. Add standard two-line .meta companions with fresh GUIDs.",
+      "deps": [],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts"
+      ],
+      "id": "PR-014ZH",
+      "libraries": [
+        "C#",
+        "UTF"
+      ],
+      "merge_gate_keys": [],
+      "module": "Rooms / Editor",
+      "paths": [
+        "Assets/_Sandspire/Editor/MasteryOpportunityAudit.cs",
+        "Assets/_Sandspire/Editor/MasteryOpportunityAudit.cs.meta",
+        "Assets/_Sandspire/Tests/Editor/MasteryOpportunityAuditTests.cs",
+        "Assets/_Sandspire/Tests/Editor/MasteryOpportunityAuditTests.cs.meta"
+      ],
+      "phase": "foundation",
+      "source_line": null,
+      "spec_allowance": 20,
+      "status": "pending",
+      "test_lines": 105,
+      "visual": false,
+      "writer": "Terra 6.2"
+    },
+    {
+      "cap": 800,
+      "category": "foundation",
+      "code_lines": 105,
+      "content": "Audit supplied gameplay event field-name inventories per GDD 13.8. Flag caller-mapped field names for email, phone and precise location by event type. Test forbidden fields, approved coarse device-tier metadata and explicit aliases. Use synthetic field names and inspect no event values. Reuse Tests.Editor and UTF. Add standard two-line .meta companions with fresh GUIDs.",
+      "deps": [],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts"
+      ],
+      "id": "PR-014ZI",
+      "libraries": [
+        "C#",
+        "UTF"
+      ],
+      "merge_gate_keys": [],
+      "module": "Analytics / Editor",
+      "paths": [
+        "Assets/_Sandspire/Editor/GameplayTelemetryFieldAudit.cs",
+        "Assets/_Sandspire/Editor/GameplayTelemetryFieldAudit.cs.meta",
+        "Assets/_Sandspire/Tests/Editor/GameplayTelemetryFieldAuditTests.cs",
+        "Assets/_Sandspire/Tests/Editor/GameplayTelemetryFieldAuditTests.cs.meta"
       ],
       "phase": "foundation",
       "source_line": null,
