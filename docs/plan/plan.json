@@ -1090,7 +1090,7 @@
     "PLAN-INTEGRATED.md": "0968098fe5c261ec52627f2e6e6a838c68cc9dbbb5b9ebeb3b6f80e3271f6696",
     "plan-meta.json": "0af59a42ca088344e365a54350d1d336ff185a4c8c78c2a7d05b32cd98f6c6cc"
   },
-  "markdown_sha256": "fa867da55032d360cc459af64f10b70fdf4d1f5a66c703c2ed962262bffee1ff",
+  "markdown_sha256": "8b790a603c2fc32d3be84c7227c9d8d23a6fdaffdfe36a5854ad140a5e1666f3",
   "owner_gates": {
     "android-audit-tools": {
       "decision_stage": "pre_merge_owner",
@@ -4783,6 +4783,237 @@
       "spec_allowance": 20,
       "status": "pending",
       "test_lines": 0,
+      "visual": false,
+      "writer": "Terra 6.2"
+    },
+    {
+      "cap": 800,
+      "category": "foundation",
+      "code_lines": 120,
+      "content": "Project the main-menu primary action per GDD 11.1 and 11.2. Select Resume for a caller-supplied resumable attempt and Start Tower for the supplied last available tower otherwise. Return the action and its target ID. Test resume precedence and the start fallback. Read supplied IDs and leave save validation to its owner. Exercise the runtime logic through a thin Editor preview with EditMode tests. Reuse Tests.Editor and UTF. Add standard two-line .meta companions with fresh GUIDs.",
+      "deps": [],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts"
+      ],
+      "id": "PR-014ZR",
+      "libraries": [
+        "C#",
+        "UTF"
+      ],
+      "merge_gate_keys": [],
+      "module": "UI / Home",
+      "paths": [
+        "Assets/_Sandspire/Runtime/UI/Screens/HomePrimaryAction.cs",
+        "Assets/_Sandspire/Runtime/UI/Screens/HomePrimaryAction.cs.meta",
+        "Assets/_Sandspire/Editor/HomePrimaryActionPreview.cs",
+        "Assets/_Sandspire/Editor/HomePrimaryActionPreview.cs.meta",
+        "Assets/_Sandspire/Tests/Editor/HomePrimaryActionPreviewTests.cs",
+        "Assets/_Sandspire/Tests/Editor/HomePrimaryActionPreviewTests.cs.meta"
+      ],
+      "phase": "foundation",
+      "source_line": null,
+      "spec_allowance": 20,
+      "status": "pending",
+      "test_lines": 105,
+      "visual": false,
+      "writer": "Terra 6.2"
+    },
+    {
+      "cap": 800,
+      "category": "foundation",
+      "code_lines": 120,
+      "content": "Project tower-card actions per GDD 10.6 and 11.3. From caller-supplied authoritative availability and first boss win facts, select Locked with the supplied prerequisite text key, Start, or Echo. Test all three branches and locked precedence over a stale win fact. Exercise the runtime logic through a thin Editor preview with EditMode tests. Reuse Tests.Editor and UTF. Add standard two-line .meta companions with fresh GUIDs.",
+      "deps": [],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts"
+      ],
+      "id": "PR-014ZS",
+      "libraries": [
+        "C#",
+        "UTF"
+      ],
+      "merge_gate_keys": [],
+      "module": "UI / Towers",
+      "paths": [
+        "Assets/_Sandspire/Runtime/UI/Screens/TowerCardAction.cs",
+        "Assets/_Sandspire/Runtime/UI/Screens/TowerCardAction.cs.meta",
+        "Assets/_Sandspire/Editor/TowerCardActionPreview.cs",
+        "Assets/_Sandspire/Editor/TowerCardActionPreview.cs.meta",
+        "Assets/_Sandspire/Tests/Editor/TowerCardActionPreviewTests.cs",
+        "Assets/_Sandspire/Tests/Editor/TowerCardActionPreviewTests.cs.meta"
+      ],
+      "phase": "foundation",
+      "source_line": null,
+      "spec_allowance": 20,
+      "status": "pending",
+      "test_lines": 105,
+      "visual": false,
+      "writer": "Terra 6.2"
+    },
+    {
+      "cap": 800,
+      "category": "foundation",
+      "code_lines": 120,
+      "content": "Implement the skill-choice tap gate per GDD 11.5. Compare touch start time with panel-open time using caller-supplied unscaled elapsed time. Accept new touches from 350 ms onward and reject touches begun before then even if released later. Test 349 ms, 350 ms, a touch already down on open, and reopening. Exercise the runtime logic through a thin Editor preview with EditMode tests. Reuse Tests.Editor and UTF. Add standard two-line .meta companions with fresh GUIDs.",
+      "deps": [],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts"
+      ],
+      "id": "PR-014ZT",
+      "libraries": [
+        "C#",
+        "UTF"
+      ],
+      "merge_gate_keys": [],
+      "module": "UI / Skills",
+      "paths": [
+        "Assets/_Sandspire/Runtime/UI/Screens/SkillChoiceTouchGate.cs",
+        "Assets/_Sandspire/Runtime/UI/Screens/SkillChoiceTouchGate.cs.meta",
+        "Assets/_Sandspire/Editor/SkillChoiceTouchGatePreview.cs",
+        "Assets/_Sandspire/Editor/SkillChoiceTouchGatePreview.cs.meta",
+        "Assets/_Sandspire/Tests/Editor/SkillChoiceTouchGatePreviewTests.cs",
+        "Assets/_Sandspire/Tests/Editor/SkillChoiceTouchGatePreviewTests.cs.meta"
+      ],
+      "phase": "foundation",
+      "source_line": null,
+      "spec_allowance": 20,
+      "status": "pending",
+      "test_lines": 105,
+      "visual": false,
+      "writer": "Terra 6.2"
+    },
+    {
+      "cap": 800,
+      "category": "foundation",
+      "code_lines": 120,
+      "content": "Implement local result ordering per GDD 10.5. Compare supplied completed rooms descending, points descending, active play duration ascending, then result ID in ordinal ascending order. Test every tie-break and extreme numeric values. Leave recording and rewards to their owners. Exercise the runtime logic through a thin Editor preview with EditMode tests. Reuse Tests.Editor and UTF. Add standard two-line .meta companions with fresh GUIDs.",
+      "deps": [],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts"
+      ],
+      "id": "PR-014ZU",
+      "libraries": [
+        "C#",
+        "UTF"
+      ],
+      "merge_gate_keys": [],
+      "module": "UI / Challenges",
+      "paths": [
+        "Assets/_Sandspire/Runtime/UI/Screens/DailyChallengeResultOrder.cs",
+        "Assets/_Sandspire/Runtime/UI/Screens/DailyChallengeResultOrder.cs.meta",
+        "Assets/_Sandspire/Editor/DailyChallengeResultOrderPreview.cs",
+        "Assets/_Sandspire/Editor/DailyChallengeResultOrderPreview.cs.meta",
+        "Assets/_Sandspire/Tests/Editor/DailyChallengeResultOrderPreviewTests.cs",
+        "Assets/_Sandspire/Tests/Editor/DailyChallengeResultOrderPreviewTests.cs.meta"
+      ],
+      "phase": "foundation",
+      "source_line": null,
+      "spec_allowance": 20,
+      "status": "pending",
+      "test_lines": 105,
+      "visual": false,
+      "writer": "Terra 6.2"
+    },
+    {
+      "cap": 800,
+      "category": "foundation",
+      "code_lines": 120,
+      "content": "Compute the next daily and weekly reset instants shown on mission screens per GDD 10.4. Use a caller-supplied DateTimeOffset, midnight UTC daily and Monday midnight UTC weekly. Return strictly future resets and test exact rollover, Sunday to Monday and equivalent instants supplied with different offsets. Exercise the runtime logic through a thin Editor preview with EditMode tests. Reuse Tests.Editor and UTF. Add standard two-line .meta companions with fresh GUIDs.",
+      "deps": [],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts"
+      ],
+      "id": "PR-014ZV",
+      "libraries": [
+        "C#",
+        "UTF"
+      ],
+      "merge_gate_keys": [],
+      "module": "UI / Missions",
+      "paths": [
+        "Assets/_Sandspire/Runtime/UI/Screens/MissionResetSchedule.cs",
+        "Assets/_Sandspire/Runtime/UI/Screens/MissionResetSchedule.cs.meta",
+        "Assets/_Sandspire/Editor/MissionResetSchedulePreview.cs",
+        "Assets/_Sandspire/Editor/MissionResetSchedulePreview.cs.meta",
+        "Assets/_Sandspire/Tests/Editor/MissionResetSchedulePreviewTests.cs",
+        "Assets/_Sandspire/Tests/Editor/MissionResetSchedulePreviewTests.cs.meta"
+      ],
+      "phase": "foundation",
+      "source_line": null,
+      "spec_allowance": 20,
+      "status": "pending",
+      "test_lines": 105,
+      "visual": false,
+      "writer": "Terra 6.2"
+    },
+    {
+      "cap": 800,
+      "category": "foundation",
+      "code_lines": 120,
+      "content": "Compute the music ducking multiplier per GDD 12.7 using caller-supplied narration activity and a configured normalized duck gain. Return unity gain without narration and the clamped duck gain while narration plays. Test start, skip or finish, and gain boundaries. Apply the multiplier to music only at the presentation boundary. Exercise the runtime logic through a thin Editor preview with EditMode tests. Reuse Tests.Editor and UTF. Add standard two-line .meta companions with fresh GUIDs.",
+      "deps": [],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts"
+      ],
+      "id": "PR-014ZW",
+      "libraries": [
+        "C#",
+        "UTF"
+      ],
+      "merge_gate_keys": [],
+      "module": "Presentation / Audio",
+      "paths": [
+        "Assets/_Sandspire/Runtime/Presentation/Audio/NarrationMusicDuck.cs",
+        "Assets/_Sandspire/Runtime/Presentation/Audio/NarrationMusicDuck.cs.meta",
+        "Assets/_Sandspire/Editor/NarrationMusicDuckPreview.cs",
+        "Assets/_Sandspire/Editor/NarrationMusicDuckPreview.cs.meta",
+        "Assets/_Sandspire/Tests/Editor/NarrationMusicDuckPreviewTests.cs",
+        "Assets/_Sandspire/Tests/Editor/NarrationMusicDuckPreviewTests.cs.meta"
+      ],
+      "phase": "foundation",
+      "source_line": null,
+      "spec_allowance": 20,
+      "status": "pending",
+      "test_lines": 105,
+      "visual": false,
+      "writer": "Terra 6.2"
+    },
+    {
+      "cap": 800,
+      "category": "foundation",
+      "code_lines": 120,
+      "content": "Map normalized HUD anchors into the caller-supplied safe rectangle per GDD 11.4 and 11.11. Preserve bottom-origin coordinates and screen-side placement in Arabic and English. Test inset rectangles, corners, midpoint and identical placement across locale. Keep this calculation in the HUD presentation layer. Exercise the runtime logic through a thin Editor preview with EditMode tests. Reuse Tests.Editor and UTF. Add standard two-line .meta companions with fresh GUIDs.",
+      "deps": [],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts"
+      ],
+      "id": "PR-014ZY",
+      "libraries": [
+        "C#",
+        "UTF"
+      ],
+      "merge_gate_keys": [],
+      "module": "UI / HUD",
+      "paths": [
+        "Assets/_Sandspire/Runtime/UI/HUD/HudSafeAreaAnchor.cs",
+        "Assets/_Sandspire/Runtime/UI/HUD/HudSafeAreaAnchor.cs.meta",
+        "Assets/_Sandspire/Editor/HudSafeAreaAnchorPreview.cs",
+        "Assets/_Sandspire/Editor/HudSafeAreaAnchorPreview.cs.meta",
+        "Assets/_Sandspire/Tests/Editor/HudSafeAreaAnchorPreviewTests.cs",
+        "Assets/_Sandspire/Tests/Editor/HudSafeAreaAnchorPreviewTests.cs.meta"
+      ],
+      "phase": "foundation",
+      "source_line": null,
+      "spec_allowance": 20,
+      "status": "pending",
+      "test_lines": 105,
       "visual": false,
       "writer": "Terra 6.2"
     },
