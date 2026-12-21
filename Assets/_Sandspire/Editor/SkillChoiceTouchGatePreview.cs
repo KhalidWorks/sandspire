@@ -4,16 +4,16 @@ namespace Sandspire.Editor
 {
     public sealed class SkillChoiceTouchGatePreview
     {
-        private readonly SkillChoiceTouchGate gate = new SkillChoiceTouchGate();
+        private readonly SkillChoiceTouchGate _gate = new SkillChoiceTouchGate();
 
         public void Open(long elapsedMilliseconds)
         {
-            gate.Open(elapsedMilliseconds);
+            _gate.Open(elapsedMilliseconds);
         }
 
         public bool Evaluate(long touchStartedAt)
         {
-            return gate.Accepts(touchStartedAt);
+            return _gate.Accepts(touchStartedAt);
         }
     }
 }

@@ -11,8 +11,7 @@ namespace Sandspire.Tests.Editor
             var gate = new SkillChoiceTouchGatePreview();
             gate.Open(1000);
             long touchStartedAt = 1349;
-            long releasedAt = 1400;
-            Assert.That(releasedAt > 1350, Is.True);
+            // The caller evaluates the original start on release at 1400 ms.
             Assert.That(gate.Evaluate(touchStartedAt), Is.False);
         }
 
@@ -30,8 +29,7 @@ namespace Sandspire.Tests.Editor
             var gate = new SkillChoiceTouchGatePreview();
             long touchStartedAt = 999;
             gate.Open(1000);
-            long releasedAt = 1400;
-            Assert.That(releasedAt > 1350, Is.True);
+            // The caller evaluates the original start on release at 1400 ms.
             Assert.That(gate.Evaluate(touchStartedAt), Is.False);
         }
 
