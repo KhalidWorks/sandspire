@@ -1090,7 +1090,7 @@
     "PLAN-INTEGRATED.md": "0968098fe5c261ec52627f2e6e6a838c68cc9dbbb5b9ebeb3b6f80e3271f6696",
     "plan-meta.json": "0af59a42ca088344e365a54350d1d336ff185a4c8c78c2a7d05b32cd98f6c6cc"
   },
-  "markdown_sha256": "8b790a603c2fc32d3be84c7227c9d8d23a6fdaffdfe36a5854ad140a5e1666f3",
+  "markdown_sha256": "460957597d44364fe7f16a297d88034d299b82d1359a9f8acea4047744c8b249",
   "owner_gates": {
     "android-audit-tools": {
       "decision_stage": "pre_merge_owner",
@@ -5008,6 +5008,266 @@
         "Assets/_Sandspire/Editor/HudSafeAreaAnchorPreview.cs.meta",
         "Assets/_Sandspire/Tests/Editor/HudSafeAreaAnchorPreviewTests.cs",
         "Assets/_Sandspire/Tests/Editor/HudSafeAreaAnchorPreviewTests.cs.meta"
+      ],
+      "phase": "foundation",
+      "source_line": null,
+      "spec_allowance": 20,
+      "status": "pending",
+      "test_lines": 105,
+      "visual": false,
+      "writer": "Terra 6.2"
+    },
+    {
+      "cap": 800,
+      "category": "foundation",
+      "code_lines": 120,
+      "content": "Implement the T04 mastery check from GDD 10.1, 10.2 and 13.1.1. Count distinct completed thermal-hazard rooms with zero environmental damage from supplied facts for one attempt. Require three qualifying rooms, a tower win and no rewarded revive. Test the threshold, repeated room facts and the revive veto. Leave recording and award issuance to their owners. Exercise the runtime logic through a thin Editor preview with EditMode tests. Reuse Tests.Editor and UTF. Add standard two-line .meta companions with fresh GUIDs.",
+      "deps": [],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts"
+      ],
+      "id": "PR-014ZZ",
+      "libraries": [
+        "C#",
+        "UTF"
+      ],
+      "merge_gate_keys": [],
+      "module": "Progression / Mastery",
+      "paths": [
+        "Assets/_Sandspire/Runtime/Features/Progression/Core/ThermalMasteryQualification.cs",
+        "Assets/_Sandspire/Runtime/Features/Progression/Core/ThermalMasteryQualification.cs.meta",
+        "Assets/_Sandspire/Editor/ThermalMasteryQualificationPreview.cs",
+        "Assets/_Sandspire/Editor/ThermalMasteryQualificationPreview.cs.meta",
+        "Assets/_Sandspire/Tests/Editor/ThermalMasteryQualificationPreviewTests.cs",
+        "Assets/_Sandspire/Tests/Editor/ThermalMasteryQualificationPreviewTests.cs.meta"
+      ],
+      "phase": "foundation",
+      "source_line": null,
+      "spec_allowance": 20,
+      "status": "pending",
+      "test_lines": 105,
+      "visual": false,
+      "writer": "Terra 6.2"
+    },
+    {
+      "cap": 800,
+      "category": "foundation",
+      "code_lines": 120,
+      "content": "Implement the A24 progress calculation per GDD 10.3. Count distinct tower IDs among caller-supplied confirmed risky miniboss victories and report whether five towers qualify. Test duplicate wins, ordinary victories and the four-to-five boundary. Leave event recording and reward claims to their owners. Exercise the runtime logic through a thin Editor preview with EditMode tests. Reuse Tests.Editor and UTF. Add standard two-line .meta companions with fresh GUIDs.",
+      "deps": [],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts"
+      ],
+      "id": "PR-014ZAA",
+      "libraries": [
+        "C#",
+        "UTF"
+      ],
+      "merge_gate_keys": [],
+      "module": "Progression / Achievements",
+      "paths": [
+        "Assets/_Sandspire/Runtime/Features/Progression/Core/RiskyMinibossTowerCount.cs",
+        "Assets/_Sandspire/Runtime/Features/Progression/Core/RiskyMinibossTowerCount.cs.meta",
+        "Assets/_Sandspire/Editor/RiskyMinibossTowerCountPreview.cs",
+        "Assets/_Sandspire/Editor/RiskyMinibossTowerCountPreview.cs.meta",
+        "Assets/_Sandspire/Tests/Editor/RiskyMinibossTowerCountPreviewTests.cs",
+        "Assets/_Sandspire/Tests/Editor/RiskyMinibossTowerCountPreviewTests.cs.meta"
+      ],
+      "phase": "foundation",
+      "source_line": null,
+      "spec_allowance": 20,
+      "status": "pending",
+      "test_lines": 105,
+      "visual": false,
+      "writer": "Terra 6.2"
+    },
+    {
+      "cap": 800,
+      "category": "foundation",
+      "code_lines": 120,
+      "content": "Implement the equip request check per GDD 9.7. Given the requested slot, the supplied catalog slot and authoritative ownership, permit an owned item only in its matching weapon, armor or amulet slot. Deny unknown items and invalid slots. Test all valid slots, cross-slot requests and unowned items. Return a decision for the inventory owner to apply. Exercise the runtime logic through a thin Editor preview with EditMode tests. Reuse Tests.Editor and UTF. Add standard two-line .meta companions with fresh GUIDs.",
+      "deps": [],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts"
+      ],
+      "id": "PR-014ZAB",
+      "libraries": [
+        "C#",
+        "UTF"
+      ],
+      "merge_gate_keys": [],
+      "module": "Economy / Equipment",
+      "paths": [
+        "Assets/_Sandspire/Runtime/Features/Economy/Core/EquipmentSlotAdmission.cs",
+        "Assets/_Sandspire/Runtime/Features/Economy/Core/EquipmentSlotAdmission.cs.meta",
+        "Assets/_Sandspire/Editor/EquipmentSlotAdmissionPreview.cs",
+        "Assets/_Sandspire/Editor/EquipmentSlotAdmissionPreview.cs.meta",
+        "Assets/_Sandspire/Tests/Editor/EquipmentSlotAdmissionPreviewTests.cs",
+        "Assets/_Sandspire/Tests/Editor/EquipmentSlotAdmissionPreviewTests.cs.meta"
+      ],
+      "phase": "foundation",
+      "source_line": null,
+      "spec_allowance": 20,
+      "status": "pending",
+      "test_lines": 105,
+      "visual": false,
+      "writer": "Terra 6.2"
+    },
+    {
+      "cap": 800,
+      "category": "foundation",
+      "code_lines": 120,
+      "content": "Implement a pure pre-write version check per GDD 13.2. Given the stored and writer schema versions, return whether writing may proceed, migration is required, the stored schema is newer, or either version is invalid. Test matching, older, newer and malformed version inputs. Leave disk access, atomic writes and migrations to the save owner. Exercise the runtime logic through a thin Editor preview with EditMode tests. Reuse Tests.Editor and UTF. Add standard two-line .meta companions with fresh GUIDs.",
+      "deps": [],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts"
+      ],
+      "id": "PR-014ZAC",
+      "libraries": [
+        "C#",
+        "UTF"
+      ],
+      "merge_gate_keys": [],
+      "module": "Infrastructure / Save",
+      "paths": [
+        "Assets/_Sandspire/Runtime/Infrastructure/Save/SaveSchemaWriteGuard.cs",
+        "Assets/_Sandspire/Runtime/Infrastructure/Save/SaveSchemaWriteGuard.cs.meta",
+        "Assets/_Sandspire/Editor/SaveSchemaWriteGuardPreview.cs",
+        "Assets/_Sandspire/Editor/SaveSchemaWriteGuardPreview.cs.meta",
+        "Assets/_Sandspire/Tests/Editor/SaveSchemaWriteGuardPreviewTests.cs",
+        "Assets/_Sandspire/Tests/Editor/SaveSchemaWriteGuardPreviewTests.cs.meta"
+      ],
+      "phase": "foundation",
+      "source_line": null,
+      "spec_allowance": 20,
+      "status": "pending",
+      "test_lines": 105,
+      "visual": false,
+      "writer": "Terra 6.2"
+    },
+    {
+      "cap": 800,
+      "category": "foundation",
+      "code_lines": 120,
+      "content": "Implement the endless-mode skill milestone rule per GDD 5.7. From the caller's previous and current completed-room totals, detect a newly crossed multiple of three on a single room completion. Test the first and second milestones, unchanged totals and invalid transitions. Return eligibility to RunManager for offer handling. Exercise the runtime logic through a thin Editor preview with EditMode tests. Reuse Tests.Editor and UTF. Add standard two-line .meta companions with fresh GUIDs.",
+      "deps": [],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts"
+      ],
+      "id": "PR-014ZAD",
+      "libraries": [
+        "C#",
+        "UTF"
+      ],
+      "merge_gate_keys": [],
+      "module": "Runs / Endless",
+      "paths": [
+        "Assets/_Sandspire/Runtime/Features/Runs/Core/EndlessSkillMilestone.cs",
+        "Assets/_Sandspire/Runtime/Features/Runs/Core/EndlessSkillMilestone.cs.meta",
+        "Assets/_Sandspire/Editor/EndlessSkillMilestonePreview.cs",
+        "Assets/_Sandspire/Editor/EndlessSkillMilestonePreview.cs.meta",
+        "Assets/_Sandspire/Tests/Editor/EndlessSkillMilestonePreviewTests.cs",
+        "Assets/_Sandspire/Tests/Editor/EndlessSkillMilestonePreviewTests.cs.meta"
+      ],
+      "phase": "foundation",
+      "source_line": null,
+      "spec_allowance": 20,
+      "status": "pending",
+      "test_lines": 105,
+      "visual": false,
+      "writer": "Terra 6.2"
+    },
+    {
+      "cap": 800,
+      "category": "foundation",
+      "code_lines": 120,
+      "content": "Implement the persistent-in-attempt skill level advance rule per GDD 8.1. Given the current level for a stackable skill, return the next level for an accepted repeat pick until level three. Reject capped or invalid levels and preserve the supplied rarity on valid upgrades. Test both upgrades, cap rejection and rarity preservation. Leave offers, instant effects and writes to the skill owner. Exercise the runtime logic through a thin Editor preview with EditMode tests. Reuse Tests.Editor and UTF. Add standard two-line .meta companions with fresh GUIDs.",
+      "deps": [],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts"
+      ],
+      "id": "PR-014ZAE",
+      "libraries": [
+        "C#",
+        "UTF"
+      ],
+      "merge_gate_keys": [],
+      "module": "Skills / Progression",
+      "paths": [
+        "Assets/_Sandspire/Runtime/Features/Skills/Core/SkillLevelAdvance.cs",
+        "Assets/_Sandspire/Runtime/Features/Skills/Core/SkillLevelAdvance.cs.meta",
+        "Assets/_Sandspire/Editor/SkillLevelAdvancePreview.cs",
+        "Assets/_Sandspire/Editor/SkillLevelAdvancePreview.cs.meta",
+        "Assets/_Sandspire/Tests/Editor/SkillLevelAdvancePreviewTests.cs",
+        "Assets/_Sandspire/Tests/Editor/SkillLevelAdvancePreviewTests.cs.meta"
+      ],
+      "phase": "foundation",
+      "source_line": null,
+      "spec_allowance": 20,
+      "status": "pending",
+      "test_lines": 105,
+      "visual": false,
+      "writer": "Terra 6.2"
+    },
+    {
+      "cap": 800,
+      "category": "foundation",
+      "code_lines": 120,
+      "content": "Audit the authored wave count of each supplied ordinary room per GDD 2.5. Report room IDs whose declared wave count is missing or outside the inclusive one-to-three range. Test missing counts and both range boundaries with synthetic records. Keep the audit independent of scene assets and generator wiring. Use ordinary EditMode tests. Reuse Tests.Editor and UTF. Add standard two-line .meta companions with fresh GUIDs.",
+      "deps": [],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts"
+      ],
+      "id": "PR-014ZAF",
+      "libraries": [
+        "C#",
+        "UTF"
+      ],
+      "merge_gate_keys": [],
+      "module": "Rooms / Editor",
+      "paths": [
+        "Assets/_Sandspire/Editor/OrdinaryRoomWaveCountAudit.cs",
+        "Assets/_Sandspire/Editor/OrdinaryRoomWaveCountAudit.cs.meta",
+        "Assets/_Sandspire/Tests/Editor/OrdinaryRoomWaveCountAuditTests.cs",
+        "Assets/_Sandspire/Tests/Editor/OrdinaryRoomWaveCountAuditTests.cs.meta"
+      ],
+      "phase": "foundation",
+      "source_line": null,
+      "spec_allowance": 20,
+      "status": "pending",
+      "test_lines": 105,
+      "visual": false,
+      "writer": "Terra 6.2"
+    },
+    {
+      "cap": 800,
+      "category": "foundation",
+      "code_lines": 120,
+      "content": "Audit the reachability of story shards on the two post-fork routes per GDD 5.4. Given the story shard IDs required by a segment and the obtainable IDs on each route, return the required IDs missing from the Oasis route. Test a shard obtainable on both routes, a required shard exclusive to the risky route and an optional risky-only collectible. Evaluate supplied progression facts in memory. Use ordinary EditMode tests. Reuse Tests.Editor and UTF. Add standard two-line .meta companions with fresh GUIDs.",
+      "deps": [],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts"
+      ],
+      "id": "PR-014ZAG",
+      "libraries": [
+        "C#",
+        "UTF"
+      ],
+      "merge_gate_keys": [],
+      "module": "Rooms / Editor",
+      "paths": [
+        "Assets/_Sandspire/Editor/StoryShardRouteAudit.cs",
+        "Assets/_Sandspire/Editor/StoryShardRouteAudit.cs.meta",
+        "Assets/_Sandspire/Tests/Editor/StoryShardRouteAuditTests.cs",
+        "Assets/_Sandspire/Tests/Editor/StoryShardRouteAuditTests.cs.meta"
       ],
       "phase": "foundation",
       "source_line": null,
