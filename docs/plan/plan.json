@@ -1090,7 +1090,7 @@
     "PLAN-INTEGRATED.md": "0968098fe5c261ec52627f2e6e6a838c68cc9dbbb5b9ebeb3b6f80e3271f6696",
     "plan-meta.json": "0af59a42ca088344e365a54350d1d336ff185a4c8c78c2a7d05b32cd98f6c6cc"
   },
-  "markdown_sha256": "5594f4dea67f70e422317a62a1c2b4210564859f4bef767a7c9d379293e47a3e",
+  "markdown_sha256": "6d37753e70258a75f097bc71540c67697efd4b675e165031e967c46071321a9f",
   "owner_gates": {
     "android-audit-tools": {
       "decision_stage": "pre_merge_owner",
@@ -3625,7 +3625,7 @@
       "cap": 800,
       "category": "foundation",
       "code_lines": 360,
-      "content": "حوّل 0.2 إلى URP واقفل الحزم وحدّث اختيار المواد في `ProjectSetup` وقارن اللقطات وابنِ Android. أضف مراجع URP اللازمة في المولد لـGameplay.Unity وPresentation حسب الاستخدام وحدّث البصمات. طابق حل Unity الفعلي مع كامل القائمة المعتمدة والمقفلة، وأوقف إدخال الحزمة عند أي اختلاف `NEEDS_LIBRARY`. بعد PR-008ACA وPR-006EC. شغّل EditMode العادي المستضاف. احتفظ بقبول Ascent المرئي وإحساس السحب والاندفاع والانزلاق والهبوط واستعادة التحكم بعد الضربة؛ وثّق APK ARM64 المثبّت وبدء Ascent ومطابقة ختم SHA وسجل الجهاز مع اللقطة أو الفيديو. Use the full active suite after the PR-008ACAA retirement. The archived Built-in fixtures and their preflight are outside URP acceptance. The URP Packages/manifest.json and packages-lock.json transition is admissible only after the qualified candidate-package workflow is delivered through protected approval. Hosted evidence is the aggregate receipt of workflow 436444862 (passing count, zero failures, zero skips) for the full active EditMode suite on the exact head and base; exact-head review of the test sources establishes suite membership. No sealed-reference comparison applies.",
+      "content": "حوّل 0.2 إلى URP واقفل الحزم وحدّث اختيار المواد في `ProjectSetup`. أضف مراجع URP اللازمة في المولد لـGameplay.Unity وPresentation حسب الاستخدام وحدّث البصمات. طابق حل Unity الفعلي مع كامل القائمة المعتمدة والمقفلة، وأوقف إدخال الحزمة عند أي اختلاف `NEEDS_LIBRARY`. بعد PR-008ACA وPR-006EC. شغّل EditMode العادي المستضاف. انقل بناء APK Android ARM64 المختوم، وقبول تشغيل Ascent على هاتف خالد، والمقارنة المرئية بين Built-in وURP، وقبول إحساس الحركة إلى Gate 0 (PR-026F). تبقى مراجعات الدمج مطلوبة. Use the full active suite after the PR-008ACAA retirement. The archived Built-in fixtures and their preflight are outside URP acceptance. The URP Packages/manifest.json and packages-lock.json transition is admissible only after the qualified candidate-package workflow is delivered through protected approval. Hosted evidence is the aggregate receipt of workflow 436444862 (passing count, zero failures, zero skips) for the full active EditMode suite on the exact head and base; exact-head review of the test sources establishes suite membership. No sealed-reference comparison applies.",
       "deps": [
         "PR-008ACA",
         "PR-006EC"
@@ -7319,7 +7319,7 @@
       "cap": 1000,
       "category": "gameplay",
       "code_lines": 185,
-      "content": "Gate 0 وفق GDD §§4.2 و4.8 و15.3 و15.7–15.8. سلّم APK Android ARM64 قابلًا للتثبيت مع SHA ونجاح حالات الحركة الثماني ودليل المشاهد الثلاثة والانزلاق والاصطدام والهبوط والإعادة بالسقوط والزر بعد تصفية الأهداف. أثبت الصعود بلا أعداء وثلاث ضربات متتالية واستعادة التحكم بعد اندفاعتين فاشلتين. على هاتف خالد قارن 12%/15% أولًا بإبطاء ثابت، ثم ×0.35/×0.6 بالحجم المختار، ببذور ثابتة وترتيب موزع وسرعة 26 ثابتة. قارن الشحنتين المتجددتين بالاندفاع غير المحدود وسجّل قرار خالد. أرفق الإعداد الفعلي وملخص القياس وصلاحية العينات لكل تجربة مع دليل لزمني التصويب والاندفاع من الالتقاط إلى المحاكاة والعرض. طابق SHA في التقرير المحلي مع ختم APK. أثبت عزل سحب الزر والإذن والنبضتين مع تشغيل الاهتزاز وإيقافه. بعد PR-007CC وPR-025C وPR-026B وPR-026E",
+      "content": "Gate 0 وفق GDD §§4.2 و4.8 و15.3 و15.7–15.8. سلّم APK Android ARM64 قابلًا للتثبيت مع SHA ونجاح حالات الحركة الثماني ودليل المشاهد الثلاثة والانزلاق والاصطدام والهبوط والإعادة بالسقوط والزر بعد تصفية الأهداف. أثبت الصعود بلا أعداء وثلاث ضربات متتالية واستعادة التحكم بعد اندفاعتين فاشلتين. على هاتف خالد قارن 12%/15% أولًا بإبطاء ثابت، ثم ×0.35/×0.6 بالحجم المختار، ببذور ثابتة وترتيب موزع وسرعة 26 ثابتة. قارن الشحنتين المتجددتين بالاندفاع غير المحدود وسجّل قرار خالد. أرفق الإعداد الفعلي وملخص القياس وصلاحية العينات لكل تجربة مع دليل لزمني التصويب والاندفاع من الالتقاط إلى المحاكاة والعرض. طابق SHA في التقرير المحلي مع ختم APK. أثبت عزل سحب الزر والإذن والنبضتين مع تشغيل الاهتزاز وإيقافه. بعد PR-007CC وPR-025C وPR-026B وPR-026E. لقبول URP المؤجل من PR-007A، ثبّت APK Android ARM64 المختوم الخاص بـ Gate 0 على هاتف خالد وشغّل Ascent دون أخطاء بدء. طابق SHA المرشح مع ختم APK وسجل Unity من جلسة التشغيل نفسها، وأرفق لقطة أو فيديو مرتبطًا بالجلسة. قارن على الهاتف نسخة 0.2 السابقة للاستخراج (Built-in) مع نسخة URP في Ascent بإطار كاميرا وحالات لعب متطابقة، وراجع وضوح البطل والمنصات والأهداف والإضاءة والمؤثرات وواجهة HUD وسلامة المواد. سجّل هويتي APK وحكم خالد على المظهر وإحساس السحب والاندفاع والانزلاق والهبوط واستعادة التحكم بعد الضربة.",
       "deps": [
         "PR-007CC",
         "PR-025C",
