@@ -7,7 +7,7 @@ on:
     inputs:
       purpose:
         type: choice
-        options: [test, recovery]
+        options: [test, recovery, resolver]
         required: true
       attempt_id:
         type: string
@@ -18,6 +18,16 @@ on:
       candidate_sha:
         type: string
       base_sha:
+        type: string
+      resolver_binding:
+        type: string
+      resolver_installer:
+        type: string
+      resolver_registry:
+        type: string
+      resolver_manifest:
+        type: string
+      resolver_inputs:
         type: string
 permissions:
   contents: read
@@ -51,6 +61,10 @@ jobs:
               throw 'Invalid test inputs'
             }
             if ($env:BASE -cne $env:GITHUB_SHA) { throw 'Dispatch base differs from protected main' }
+          } elseif ($env:PURPOSE -ceq 'resolver') {
+            if ($env:BASE -cne $env:GITHUB_SHA -or $env:CANDIDATE -cne $env:BASE) {
+              throw 'Resolver requires its approved protected base'
+            }
           } elseif ($env:PURPOSE -cne 'recovery' -or $env:CANDIDATE -or $env:BASE) {
             throw 'Invalid recovery inputs'
           }
@@ -81,6 +95,7 @@ jobs:
       - name: Install pinned standalone Unity Editor
         env:
           EXPECTED_INSTALLER: ${{ vars.UNITY_REMOTE_EDITOR_INSTALLER_SHA256 }}
+          RESOLVER_INSTALLER: ${{ inputs.resolver_installer }}
           EXPECTED_CLIENT: ${{ vars.UNITY_REMOTE_LICENSE_CLIENT_SHA256 }}
           EXPECTED_EMPTY_SEAT: ${{ vars.UNITY_REMOTE_EMPTY_SEAT_SHA256 }}
         run: |
@@ -88,6 +103,9 @@ jobs:
               $env:EXPECTED_CLIENT -notmatch '\A[0-9a-f]{64}\z' -or
               $env:EXPECTED_EMPTY_SEAT -cnotmatch '\A[0-9a-f]{64}\z') {
             throw 'Missing approved installer, client or empty-seat digest'
+          }
+          if ($env:PURPOSE -ceq 'resolver' -and $env:EXPECTED_INSTALLER -ine $env:RESOLVER_INSTALLER) {
+            throw 'Installer differs from the resolver approval'
           }
           $install = Join-Path $env:ProgramFiles 'SandspireUnity'
           $installer = Join-Path $env:RUNNER_TEMP 'UnitySetup64.exe'
@@ -168,6 +186,473 @@ jobs:
               if (Test-Path -LiteralPath $root) { throw 'Activation login material remains' }
             }
           }
+      - name: Checkout resolver base package inputs
+        if: inputs.purpose == 'resolver'
+        env:
+          GIT_CONFIG_COUNT: 1
+          GIT_CONFIG_KEY_0: core.autocrlf
+          GIT_CONFIG_VALUE_0: 'false'
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ inputs.base_sha }}
+          path: resolver-base
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /Packages/manifest.json
+            /Packages/packages-lock.json
+            /ProjectSettings/ProjectVersion.txt
+      - name: Stage pinned resolver replay
+        if: inputs.purpose == 'resolver'
+        run: |
+          $replay = @'
+          # Package-only replay. The hosted harness supplies the pinned cache and starts the editor.
+          function Assert-PlainDirectory([string]$Directory) {
+              $item = Get-Item -LiteralPath $Directory
+              if (!$item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+                  throw "Resolver directory was redirected: $Directory"
+              }
+          }
+
+          function Read-ResolverBase($Trusted, $BaseHashes, $files) {
+              foreach ($directory in @($Trusted, (Join-Path $Trusted 'Packages'), (Join-Path $Trusted 'ProjectSettings'))) {
+                  Assert-PlainDirectory $directory
+              }
+              $baseBytes = @{}
+              foreach ($file in $files) {
+                  $path = Join-Path $Trusted $file
+                  $item = Get-Item -LiteralPath $path
+                  if ($item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+                      throw "Expected a regular trusted input: $file"
+                  }
+                  $bytes = [IO.File]::ReadAllBytes($path)
+                  $hash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes))
+                  if ($hash.ToLowerInvariant() -cne $BaseHashes[$file]) {
+                      throw "Trusted input differs from the approved raw bytes: $file"
+                  }
+                  $baseBytes[$file] = $bytes
+              }
+              $version = [Text.Encoding]::UTF8.GetString($baseBytes['ProjectSettings/ProjectVersion.txt'])
+              $expectedVersion = '^m_EditorVersion: 6000\.6\.10f1\r?\n' +
+                  'm_EditorVersionWithRevision: 6000\.6\.10f1 \(40e81493c67d\)(?:\r?\n)?\z'
+              if ($version -cnotmatch $expectedVersion) {
+                  throw 'Unexpected Unity editor revision'
+              }
+              return $baseBytes
+          }
+
+          function Read-ResolverDependencies($ManifestBytes) {
+              $manifest = [Text.Encoding]::UTF8.GetString($ManifestBytes) | ConvertFrom-Json -AsHashtable
+              if ($manifest -isnot [System.Collections.IDictionary] -or
+                  $manifest.dependencies -isnot [System.Collections.IDictionary] -or
+                  $manifest.Contains('registry') -or $manifest.Contains('scopedRegistries')) {
+                  throw 'Unexpected resolver manifest'
+              }
+              foreach ($dependency in $manifest.dependencies.GetEnumerator()) {
+                  if ($dependency.Key -cnotmatch '\Acom\.unity\.[a-z0-9]+(?:[.-][a-z0-9]+)*\z' -or
+                      $dependency.Value -isnot [string] -or
+                      $dependency.Value -cnotmatch '\A[0-9]+\.[0-9]+\.[0-9]+(?:-[a-zA-Z0-9.-]+)?\z') {
+                      throw 'Unexpected resolver manifest dependency'
+                  }
+              }
+              return $manifest.dependencies
+          }
+
+          function Confirm-ResolverManifest($BaseManifest, $ApprovedManifest, $ApprovedManifestSHA256) {
+              $hash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($ApprovedManifest))
+              if ($hash.ToLowerInvariant() -cne $ApprovedManifestSHA256) {
+                  throw 'Proposed manifest differs from the approved raw bytes'
+              }
+              $before = Read-ResolverDependencies $BaseManifest
+              $after = Read-ResolverDependencies $ApprovedManifest
+              $package = 'com.unity.render-pipelines.universal'
+              if ($before.Contains($package) -or $after[$package] -cne '17.6.0' -or $after.Count -ne ($before.Count + 1)) {
+                  throw 'Expected the sole authorized direct request'
+              }
+              foreach ($dependency in $before.GetEnumerator()) {
+                  if ($after[$dependency.Key] -cne $dependency.Value) {
+                      throw 'Proposed manifest changes an existing dependency'
+                  }
+              }
+          }
+
+          function Confirm-ResolverLock($LockBytes) {
+              $baselineLock = [Text.Encoding]::UTF8.GetString($LockBytes) | ConvertFrom-Json -AsHashtable
+              if ($baselineLock.dependencies -isnot [System.Collections.IDictionary]) {
+                  throw 'Unexpected base lock'
+              }
+              foreach ($entry in $baselineLock.dependencies.Values) {
+                  if ($entry.source -cne 'builtin' -and
+                      ($entry.source -cne 'registry' -or $entry.url -cne 'https://packages.unity.com')) {
+                      throw 'Unexpected base lock source'
+                  }
+              }
+          }
+
+          function Confirm-ResolverRegistry($Snapshot, $SHA256, $Payloads) {
+              $hash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($Snapshot))
+              if ($hash.ToLowerInvariant() -cne $SHA256) { throw 'Registry snapshot differs from the approved bytes' }
+              $pins = [Text.Encoding]::UTF8.GetString($Snapshot) | ConvertFrom-Json -AsHashtable
+              if ($pins -isnot [System.Collections.IDictionary] -or $pins.Count -ne $Payloads.Count) {
+                  throw 'Registry payloads differ from the approved inventory'
+              }
+              foreach ($pin in $pins.GetEnumerator()) {
+                  $identity = $pin.Key
+                  $pattern = '\Acom\.unity\.[a-z0-9]+(?:[.-][a-z0-9]+)*@[0-9]+\.[0-9]+\.[0-9]+(?:-[a-zA-Z0-9.-]+)?\z'
+                  if ($identity -cnotmatch $pattern -or $Payloads[$identity] -isnot [byte[]] -or
+                      !$Payloads[$identity].Length -or $pin.Value.manifest_sha256 -cnotmatch '\A[0-9a-f]{64}\z') {
+                      throw 'Invalid approved registry identity or payload'
+                  }
+                  $actual = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($Payloads[$identity]))
+                  if ($actual.ToLowerInvariant() -cne $pin.Value.payload_sha256) {
+                      throw 'Registry payload differs from the approved bytes'
+                  }
+              }
+              return $pins
+          }
+
+          function Stage-ResolverRegistry($Attempt, $Registry) {
+              $folder = Join-Path $Attempt 'registry'
+              New-Item -ItemType Directory -Path $folder | Out-Null
+              [IO.File]::WriteAllBytes((Join-Path $folder 'snapshot.json'), $Registry.Snapshot)
+              foreach ($identity in $Registry.Pins.Keys) {
+                  [IO.File]::WriteAllBytes((Join-Path $folder "$identity.tgz"), $Registry.Payloads[$identity])
+              }
+              return $folder
+          }
+
+          function Confirm-StagedRegistry($Folder, $Registry) {
+              Assert-PlainDirectory $Folder
+              $expected = @{ 'snapshot.json' = $Registry.Snapshot }
+              foreach ($identity in $Registry.Pins.Keys) {
+                  $expected["$identity.tgz"] = $Registry.Payloads[$identity]
+              }
+              $actual = @(Get-ChildItem -LiteralPath $Folder -Force)
+              if ($actual.Count -ne $expected.Count) { throw 'Resolver changed the staged registry inventory' }
+              foreach ($item in $actual) {
+                  if ($item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
+                      $item.Name -cnotin $expected.Keys -or
+                      ![Linq.Enumerable]::SequenceEqual[byte]($expected[$item.Name], [IO.File]::ReadAllBytes($item.FullName))) {
+                      throw 'Resolver changed the staged registry bytes'
+                  }
+              }
+          }
+
+          function Invoke-ResolverPass($Scratch, $index, $files, $BaseBytes, $Proposed, $Registry, $Resolve) {
+              $manifestPath, $lockPath = $files[0..1]
+              $attempt = Join-Path $Scratch "pass-$index"
+              $project = Join-Path $attempt 'project'
+              $cache = Join-Path $attempt 'cache'
+              $log = Join-Path $attempt 'Editor.log'
+              New-Item -ItemType Directory -Path "$project/Assets","$project/Packages","$project/ProjectSettings",$cache |
+                  Out-Null
+              foreach ($file in $files) {
+                  $bytes = if ($file -ceq $manifestPath) { $proposed } else { $baseBytes[$file] }
+                  [IO.File]::WriteAllBytes((Join-Path $project $file), $bytes)
+              }
+              $registryFolder = Stage-ResolverRegistry $attempt $Registry
+              & $Resolve $project $cache $log $registryFolder | Out-Null
+              foreach ($directory in @($Scratch, $attempt, $project, (Join-Path $project 'Packages'))) {
+                  Assert-PlainDirectory $directory
+              }
+              Confirm-StagedRegistry $registryFolder $Registry
+              $packageFiles = @(Get-ChildItem -LiteralPath "$project/Packages" -Force | Sort-Object Name)
+              if (($packageFiles.Name -join ':') -cne 'manifest.json:packages-lock.json') {
+                  throw 'Unexpected resolver output package tree'
+              }
+              $output = @{}
+              foreach ($file in @($manifestPath, $lockPath, 'Editor.log')) {
+                  $path = if ($file -ceq 'Editor.log') { $log } else { Join-Path $project $file }
+                  $item = Get-Item -LiteralPath $path
+                  if ($item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
+                      $item.Length -le 0) {
+                      throw "Expected a nonempty regular resolution output: $file"
+                  }
+                  $output[$file] = [IO.File]::ReadAllBytes($path)
+              }
+              if (![Linq.Enumerable]::SequenceEqual[byte]($proposed, $output[$manifestPath])) {
+                  throw 'Unity rewrote the requested manifest'
+              }
+              return $output
+          }
+
+          function Invoke-PackageReplay {
+              [CmdletBinding()]
+              param(
+                  [Parameter(Mandatory)][string]$Trusted,
+                  [Parameter(Mandatory)][string]$Scratch,
+                  [Parameter(Mandatory)][hashtable]$BaseHashes,
+                  [Parameter(Mandatory)][byte[]]$ApprovedManifest,
+                  [Parameter(Mandatory)][string]$ApprovedManifestSHA256,
+                  [Parameter(Mandatory)][byte[]]$RegistrySnapshot,
+                  [Parameter(Mandatory)][string]$RegistrySHA256,
+                  [Parameter(Mandatory)][hashtable]$RegistryPayloads,
+                  [Parameter(Mandatory)][scriptblock]$Resolve
+              )
+
+              $ErrorActionPreference = 'Stop'
+              $files = @('Packages/manifest.json', 'Packages/packages-lock.json', 'ProjectSettings/ProjectVersion.txt')
+              $baseBytes = Read-ResolverBase $Trusted $BaseHashes $files
+              $manifestPath, $lockPath = $files[0..1]
+              Confirm-ResolverManifest $baseBytes[$manifestPath] $ApprovedManifest $ApprovedManifestSHA256
+              Confirm-ResolverLock $baseBytes[$lockPath]
+              $pins = Confirm-ResolverRegistry $RegistrySnapshot $RegistrySHA256 $RegistryPayloads
+              $registry = @{ Snapshot = $RegistrySnapshot; Payloads = $RegistryPayloads; Pins = $pins }
+              return Invoke-IsolatedResolverPasses $Scratch $files $baseBytes $ApprovedManifest $registry $Resolve
+          }
+
+          function Invoke-IsolatedResolverPasses($Scratch, $files, $baseBytes, $ApprovedManifest, $Registry, $Resolve) {
+              if (Test-Path -LiteralPath $Scratch) { throw 'Resolver scratch must be fresh' }
+              New-Item -ItemType Directory -Path $Scratch | Out-Null
+              $results = @()
+              try {
+                  foreach ($index in 1, 2) {
+                      $results += Invoke-ResolverPass $Scratch $index $files $baseBytes $ApprovedManifest $Registry $Resolve
+                  }
+                  foreach ($file in $files[0..1]) {
+                      if (![Linq.Enumerable]::SequenceEqual[byte]($results[0][$file], $results[1][$file])) {
+                          throw "Independent Unity resolutions differ: $file"
+                      }
+                  }
+              } finally {
+                  Remove-Item -LiteralPath $Scratch -Recurse -Force
+                  if (Test-Path -LiteralPath $Scratch) { throw 'Resolver cleanup could not be verified' }
+              }
+              return @{ baseline = $baseBytes; passes = $results }
+          }
+          '@
+          $target = Join-Path $env:RUNNER_TEMP "unity-resolver-replay-$env:ATTEMPT.ps1"
+          [IO.File]::WriteAllText($target, ($replay.Replace("`r`n", "`n") + "`n"))
+      - name: Resolve approved packages twice
+        if: inputs.purpose == 'resolver'
+        env:
+          EXPECTED_INSTALLER: ${{ vars.UNITY_REMOTE_EDITOR_INSTALLER_SHA256 }}
+          RESOLVER_REGISTRY: ${{ vars.UNITY_RESOLVER_REGISTRY_BASE64 }}
+          RESOLVER_REGISTRY_SHA256: ${{ inputs.resolver_registry }}
+          RESOLVER_MANIFEST: ${{ inputs.resolver_manifest }}
+          RESOLVER_BINDING: ${{ inputs.resolver_binding }}
+          RESOLVER_INPUTS: ${{ inputs.resolver_inputs }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $hashes = $env:RESOLVER_INPUTS.Split(',')
+          if ($hashes.Count -ne 3 -or ($hashes | Where-Object { $_ -cnotmatch '\A[0-9a-f]{64}\z' }) -or
+              $env:RESOLVER_BINDING -cnotmatch '\A[0-9a-f]{64}\z') { throw 'Invalid resolver binding' }
+          $env:RESOLVER_BASE_MANIFEST, $env:RESOLVER_BASE_LOCK, $env:RESOLVER_BASE_EDITOR = $hashes
+          if ((git -C resolver-base rev-parse HEAD) -cne $env:BASE -or $LASTEXITCODE) {
+            throw 'Wrong resolver checkout'
+          }
+          $replay = Join-Path $env:RUNNER_TEMP "unity-resolver-replay-$env:ATTEMPT.ps1"
+          if ((Get-FileHash -LiteralPath $replay).Hash -ine '40bff9901d12fcb0d08887f29cb1931627d83549bf4c6ce24c5ce74bbd5c61c5') {
+            throw 'Pinned resolver replay changed before execution'
+          }
+          . $replay
+          # The protected workflow runs this driver after loading the pinned replay functions.
+          function Encode-ResolverBytes([byte[]]$Bytes) {
+              return [Convert]::ToBase64String($Bytes)
+          }
+
+          function Get-ResolverHash([byte[]]$Bytes) {
+              return [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($Bytes)).ToLowerInvariant()
+          }
+
+          function Read-ResolverPackage($Folder) {
+              $evidence = @{}
+              foreach ($file in Get-ChildItem -LiteralPath $Folder -File -Recurse) {
+                  $path = [IO.Path]::GetRelativePath($Folder, $file.FullName).Replace('\', '/')
+                  if ($file.Name -match '^(LICENSE|LICENCE|COPYING|NOTICE|THIRD[-_ ]PARTY[-_ ]NOTICES)(\.(md|txt|rst))?$' -or
+                      $file.Extension -ceq '.asmdef') {
+                      $evidence[$path] = Encode-ResolverBytes ([IO.File]::ReadAllBytes($file.FullName))
+                  } elseif ($file.Extension -ieq '.dll') {
+                      try { $assembly = [Reflection.AssemblyName]::GetAssemblyName($file.FullName) }
+                      catch { $assembly = $null }
+                      if ($assembly) {
+                          $item = @{ name = $assembly.Name; sha256 = (Get-FileHash -LiteralPath $file.FullName).Hash.ToLowerInvariant() }
+                          $evidence["$path.json"] = Encode-ResolverBytes ([Text.Encoding]::UTF8.GetBytes(
+                              ($item | ConvertTo-Json -Compress)))
+                      }
+                  }
+              }
+              return $evidence
+          }
+
+          function Assert-RegistryPackage($Folder, $Payload, $Temporary) {
+              $target = New-Item -ItemType Directory -Path $Temporary
+              # The tarball is from the fixed Unity registry and checked against the owner-approved digest.
+              $tar = "$env:SystemRoot/System32/tar.exe"
+              $names = @(& $tar -tzf $Payload)
+              if ($LASTEXITCODE -or !$names.Count -or ($names | Where-Object {
+                  $_ -cnotmatch '^package(?:/|$)' -or $_ -match '(^|/)\.\.?(/|$)|[:\\]'
+              })) { throw 'Invalid registry archive paths' }
+              $entries = @(& $tar -tvzf $Payload)
+              if ($LASTEXITCODE -or $entries.Count -ne $names.Count -or ($entries | Where-Object { $_ -notmatch '^[-d]' })) {
+                  throw 'Registry archive contains redirected or special files'
+              }
+              & $tar -xzf $Payload -C $target.FullName
+              if ($LASTEXITCODE) { throw 'Unable to inspect approved registry payload' }
+              $expected = Join-Path $target.FullName 'package'
+              Assert-PlainDirectory $expected
+              $approved = @(Get-ChildItem -LiteralPath $expected -File -Recurse)
+              $actual = @(Get-ChildItem -LiteralPath $Folder -File -Recurse)
+              if ($approved.Count -ne $actual.Count -or !$approved.Count) { throw 'Registry package inventory differs' }
+              foreach ($file in $approved) {
+                  $relative = [IO.Path]::GetRelativePath($expected, $file.FullName)
+                  $installed = Join-Path $Folder $relative
+                  if (!(Test-Path -LiteralPath $installed -PathType Leaf) -or
+                      (Get-FileHash -LiteralPath $installed).Hash -cne (Get-FileHash -LiteralPath $file.FullName).Hash) {
+                      throw 'Installed package differs from approved registry payload'
+                  }
+              }
+              Remove-Item -LiteralPath $target.FullName -Recurse -Force
+          }
+
+          function Read-ResolverInventory($Project, $RegistryFolder, $Index) {
+              $lock = Get-Content -LiteralPath "$Project/Packages/packages-lock.json" -Raw | ConvertFrom-Json -AsHashtable
+              $builtIn = Join-Path (Split-Path $env:UNITY_EDITOR_PATH) 'Data/Resources/PackageManager/BuiltInPackages'
+              $manifests = @{}
+              $evidence = @{}
+              $observed = @{}
+              foreach ($id in $lock.dependencies.Keys) {
+                  $entry = $lock.dependencies[$id]
+                  if ($id -cnotmatch '\Acom\.unity\.[a-z0-9]+(?:[.-][a-z0-9]+)*\z' -or
+                      $entry.version -cnotmatch '\A[0-9]+\.[0-9]+\.[0-9]+(?:-[a-zA-Z0-9.-]+)?\z') {
+                      throw 'Invalid installed package identity'
+                  }
+                  if ($entry.source -ceq 'builtin') {
+                      $folder = Join-Path $builtIn $id
+                  } elseif ($entry.source -ceq 'registry' -and $entry.url -ceq 'https://packages.unity.com') {
+                      $identity = "$id@$($entry.version)"
+                      $payload = Join-Path $RegistryFolder "$identity.tgz"
+                      $matches = @(Get-ChildItem -LiteralPath "$Project/Library/PackageCache" -Directory |
+                          Where-Object { $_.Name -clike "$id@*" })
+                      if ($matches.Count -ne 1) { throw 'Missing or ambiguous installed registry package' }
+                      $folder = $matches[0].FullName
+                      Assert-PlainDirectory $folder
+                      Assert-RegistryPackage $folder $payload (Join-Path (Split-Path $Project) "approved-$Index")
+                      $observed[$identity] = (Get-FileHash -LiteralPath $payload).Hash.ToLowerInvariant()
+                  } else { throw 'Unexpected installed package source' }
+                  Assert-PlainDirectory $folder
+                  $manifests[$id] = Encode-ResolverBytes ([IO.File]::ReadAllBytes((Join-Path $folder 'package.json')))
+                  $evidence[$id] = Read-ResolverPackage $folder
+              }
+              return @{ manifests = $manifests; evidence = $evidence; observed_registry = $observed }
+          }
+
+          function Invoke-ResolverEditor($Project, $Cache, $Log) {
+              $start = [Diagnostics.ProcessStartInfo]::new($env:UNITY_EDITOR_PATH)
+              foreach ($arg in @('-batchmode','-nographics','-quit','-projectPath',$Project,'-logFile',$Log)) {
+                  $start.ArgumentList.Add($arg)
+              }
+              $start.Environment['UPM_CACHE_ROOT'] = $Cache
+              $start.Environment['UPM_NPM_CACHE_PATH'] = Join-Path $Cache 'npm'
+              $start.Environment['UPM_CACHE_PATH'] = Join-Path $Cache 'packages'
+              $start.Environment['UPM_GIT_LFS_CACHE_PATH'] = Join-Path $Cache 'git-lfs'
+              $profile = Join-Path $Cache 'profile'
+              foreach ($entry in @{ USERPROFILE = $profile; APPDATA = "$profile/roaming"; LOCALAPPDATA = "$profile/local"
+                                   TEMP = "$profile/temp"; TMP = "$profile/temp" }.GetEnumerator()) {
+                  New-Item -ItemType Directory -Path $entry.Value -Force | Out-Null
+                  $start.Environment[$entry.Key] = $entry.Value
+              }
+              $process = [Diagnostics.Process]::Start($start)
+              try {
+                  $remaining = [long]$env:EDITOR_DEADLINE - [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+                  if ($remaining -le 0 -or !$process.WaitForExit([int]($remaining * 1000))) {
+                      $process.Kill($true)
+                      if (!$process.WaitForExit(5000)) { throw 'Resolver editor remained running' }
+                      throw 'Resolver editor deadline expired'
+                  }
+                  if ($process.ExitCode) { throw 'Resolver editor failed' }
+              } finally {
+                  $process.Dispose()
+                  Get-Process UnityPackageManager -ErrorAction SilentlyContinue | ForEach-Object {
+                      Stop-Process -InputObject $_ -Force
+                      if (!$_.WaitForExit(5000)) { throw 'Resolver package manager remained running' }
+                  }
+              }
+          }
+
+          function Read-ApprovedRegistry {
+              $snapshot = [Convert]::FromBase64String($env:RESOLVER_REGISTRY)
+              if ((Get-ResolverHash $snapshot) -cne $env:RESOLVER_REGISTRY_SHA256) { throw 'Registry snapshot changed' }
+              $pins = [Text.Encoding]::UTF8.GetString($snapshot) | ConvertFrom-Json -AsHashtable
+              $payloads = @{}
+              foreach ($identity in $pins.Keys) {
+                  if ($identity -cnotmatch '\A(com\.unity\.[a-z0-9]+(?:[.-][a-z0-9]+)*)@([0-9]+\.[0-9]+\.[0-9]+(?:-[a-zA-Z0-9.-]+)?)\z') {
+                      throw 'Invalid registry snapshot identity'
+                  }
+                  $id, $version = $Matches[1], $Matches[2]
+                  $url = "https://packages.unity.com/$id/-/$id-$version.tgz"
+                  # PowerShell reports a blocked redirect as a nonterminating error even with SkipHttpErrorCheck.
+                  $requestOptions = @{ MaximumRedirection = 0; TimeoutSec = 45; SkipHttpErrorCheck = $true
+                                       ErrorAction = 'Ignore' }
+                  $response = Invoke-WebRequest $url @requestOptions
+                  if ($response.StatusCode -eq 302) {
+                      $headers = $response.BaseResponse.Headers
+                      $location = $headers.Location
+                      $path = [regex]::Escape("/tarballs/$id/$version/")
+                      # Validate the original URL so URI normalization cannot hide an explicit port or path change.
+                      if (!$location -or @($headers.NonValidated['Location']).Count -ne 1 -or
+                          $location.OriginalString -cnotmatch "\A(?i:https://cdn\.packages\.unity\.com)${path}[0-9a-fA-F]{40}\.tgz\z") {
+                          throw 'Invalid registry CDN redirect'
+                      }
+                      $response = Invoke-WebRequest $location @requestOptions
+                  }
+                  if ($response.StatusCode -ne 200) { throw "Unexpected registry HTTP status: $($response.StatusCode)" }
+                  $payloads[$identity] = $response.RawContentStream.ToArray()
+              }
+              return @{ snapshot = $snapshot; payloads = $payloads }
+          }
+
+          function Invoke-HostedResolver {
+              $ErrorActionPreference = 'Stop'
+              $requested = [Convert]::FromBase64String($env:RESOLVER_MANIFEST)
+              $approvedRegistry = Read-ApprovedRegistry
+              $inventories = [Collections.Generic.List[hashtable]]::new()
+              $resolve = {
+                  param($project, $cache, $log, $registry)
+                  Invoke-ResolverEditor $project $cache $log
+                  $inventories.Add((Read-ResolverInventory $project $registry $inventories.Count))
+              }
+              $hashes = @{
+                  'Packages/manifest.json' = $env:RESOLVER_BASE_MANIFEST
+                  'Packages/packages-lock.json' = $env:RESOLVER_BASE_LOCK
+                  'ProjectSettings/ProjectVersion.txt' = $env:RESOLVER_BASE_EDITOR
+              }
+              $scratch = Join-Path $env:RUNNER_TEMP "unity-resolver-scratch-$env:ATTEMPT"
+              $result = Invoke-PackageReplay -Trusted "$env:GITHUB_WORKSPACE/resolver-base" -Scratch $scratch `
+                  -BaseHashes $hashes -ApprovedManifest $requested -ApprovedManifestSHA256 (Get-ResolverHash $requested) `
+                  -RegistrySnapshot $approvedRegistry.snapshot -RegistrySHA256 $env:RESOLVER_REGISTRY_SHA256 `
+                  -RegistryPayloads $approvedRegistry.payloads -Resolve $resolve
+              $baseline = @{}
+              foreach ($key in $result.baseline.Keys) { $baseline[$key] = Encode-ResolverBytes $result.baseline[$key] }
+              $passes = foreach ($index in 0, 1) {
+                  $replay = $result.passes[$index]
+                  @{
+                      packages = @{
+                          'manifest.json' = Encode-ResolverBytes $replay['Packages/manifest.json']
+                          'packages-lock.json' = Encode-ResolverBytes $replay['Packages/packages-lock.json']
+                      }
+                      log = Encode-ResolverBytes $replay['Editor.log']
+                      manifests = $inventories[$index].manifests
+                      evidence = $inventories[$index].evidence
+                      observed_registry = $inventories[$index].observed_registry
+                  }
+              }
+              $rawPayloads = @{}
+              foreach ($key in $approvedRegistry.payloads.Keys) {
+                  $rawPayloads[$key] = Encode-ResolverBytes $approvedRegistry.payloads[$key]
+              }
+              $target = New-Item -ItemType Directory -Path "$env:RUNNER_TEMP/unity-resolver-$env:ATTEMPT"
+              @{
+                  schema = 'unity-resolver-artifact-v1'; cleanup = $true
+                  repository = $env:GITHUB_REPOSITORY; run_id = [long]$env:GITHUB_RUN_ID
+                  run_attempt = [int]$env:GITHUB_RUN_ATTEMPT; controller_attempt = $env:ATTEMPT
+                  base = $env:BASE; binding_sha256 = $env:RESOLVER_BINDING
+                  editor = '6000.6.10f1 (40e81493c67d)'; installer_sha256 = $env:EXPECTED_INSTALLER.ToLowerInvariant()
+                  baseline = $baseline; passes = @($passes); registry = $env:RESOLVER_REGISTRY; payloads = $rawPayloads
+              } | ConvertTo-Json -Depth 30 -Compress |
+                  Set-Content -LiteralPath (Join-Path $target.FullName 'resolver.json') -Encoding utf8NoBOM
+          }
+          Invoke-HostedResolver
       - name: Allocate fresh test workspace
         if: inputs.purpose == 'test'
         run: |
@@ -770,3 +1255,11 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           throw 'Unity EditMode reported a candidate failure'
+      - name: Upload resolver evidence
+        if: inputs.purpose == 'resolver' && steps.verify-seat.outcome == 'success' && success()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: unity-resolver-${{ inputs.attempt_id }}
+          path: ${{ runner.temp }}/unity-resolver-${{ inputs.attempt_id }}/resolver.json
+          if-no-files-found: error
+          retention-days: 7
