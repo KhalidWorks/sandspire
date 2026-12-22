@@ -1090,7 +1090,7 @@
     "PLAN-INTEGRATED.md": "0968098fe5c261ec52627f2e6e6a838c68cc9dbbb5b9ebeb3b6f80e3271f6696",
     "plan-meta.json": "0af59a42ca088344e365a54350d1d336ff185a4c8c78c2a7d05b32cd98f6c6cc"
   },
-  "markdown_sha256": "460957597d44364fe7f16a297d88034d299b82d1359a9f8acea4047744c8b249",
+  "markdown_sha256": "5594f4dea67f70e422317a62a1c2b4210564859f4bef767a7c9d379293e47a3e",
   "owner_gates": {
     "android-audit-tools": {
       "decision_stage": "pre_merge_owner",
@@ -5268,6 +5268,268 @@
         "Assets/_Sandspire/Editor/StoryShardRouteAudit.cs.meta",
         "Assets/_Sandspire/Tests/Editor/StoryShardRouteAuditTests.cs",
         "Assets/_Sandspire/Tests/Editor/StoryShardRouteAuditTests.cs.meta"
+      ],
+      "phase": "foundation",
+      "source_line": null,
+      "spec_allowance": 20,
+      "status": "pending",
+      "test_lines": 105,
+      "visual": false,
+      "writer": "Terra 6.2"
+    },
+    {
+      "cap": 800,
+      "category": "foundation",
+      "code_lines": 120,
+      "content": "Implement A21 eligibility per GDD 10.3 from one authoritative attempt snapshot. Require a tower win and a confirmed risky choice at both the room 4 and room 8 forks. Test two risky choices with a win, a mixed route and a loss. Leave attempt recording and reward issuance to their owners. Exercise the runtime rule through a thin Editor preview with EditMode tests. Reuse Tests.Editor and UTF. Add standard two-line .meta companions with fresh GUIDs.",
+      "deps": [],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts"
+      ],
+      "id": "PR-014ZAH",
+      "libraries": [
+        "C#",
+        "UTF"
+      ],
+      "merge_gate_keys": [],
+      "module": "Progression / Achievements",
+      "paths": [
+        "Assets/_Sandspire/Runtime/Features/Progression/Core/DoubleRiskTowerWin.cs",
+        "Assets/_Sandspire/Runtime/Features/Progression/Core/DoubleRiskTowerWin.cs.meta",
+        "Assets/_Sandspire/Editor/DoubleRiskTowerWinPreview.cs",
+        "Assets/_Sandspire/Editor/DoubleRiskTowerWinPreview.cs.meta",
+        "Assets/_Sandspire/Tests/Editor/DoubleRiskTowerWinPreviewTests.cs",
+        "Assets/_Sandspire/Tests/Editor/DoubleRiskTowerWinPreviewTests.cs.meta"
+      ],
+      "phase": "foundation",
+      "source_line": null,
+      "spec_allowance": 20,
+      "status": "pending",
+      "test_lines": 105,
+      "visual": false,
+      "writer": "Terra 6.2"
+    },
+    {
+      "cap": 800,
+      "category": "foundation",
+      "code_lines": 120,
+      "content": "Implement daily mission candidate eligibility per GDD 10.4. Accept candidates whose optional tower and weapon requirements are satisfied by caller-supplied unlocked tower and owned weapon IDs. Test an unrestricted candidate, each unmet requirement and a candidate with both requirements satisfied. Leave mission selection, progress and rewards to their owners. Exercise the runtime rule through a thin Editor preview with EditMode tests. Reuse Tests.Editor and UTF. Add standard two-line .meta companions with fresh GUIDs.",
+      "deps": [],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts"
+      ],
+      "id": "PR-014ZAI",
+      "libraries": [
+        "C#",
+        "UTF"
+      ],
+      "merge_gate_keys": [],
+      "module": "Progression / Missions",
+      "paths": [
+        "Assets/_Sandspire/Runtime/Features/Progression/Core/DailyMissionCandidateEligibility.cs",
+        "Assets/_Sandspire/Runtime/Features/Progression/Core/DailyMissionCandidateEligibility.cs.meta",
+        "Assets/_Sandspire/Editor/DailyMissionCandidateEligibilityPreview.cs",
+        "Assets/_Sandspire/Editor/DailyMissionCandidateEligibilityPreview.cs.meta",
+        "Assets/_Sandspire/Tests/Editor/DailyMissionCandidateEligibilityPreviewTests.cs",
+        "Assets/_Sandspire/Tests/Editor/DailyMissionCandidateEligibilityPreviewTests.cs.meta"
+      ],
+      "phase": "foundation",
+      "source_line": null,
+      "spec_allowance": 20,
+      "status": "pending",
+      "test_lines": 105,
+      "visual": false,
+      "writer": "Terra 6.2"
+    },
+    {
+      "cap": 800,
+      "category": "foundation",
+      "code_lines": 120,
+      "content": "Implement the recorded-result admission rule per GDD 10.5. For a caller-resolved challenge day, allow a confirmed result from its authoritative ranked attempt only when no recorded result exists. Reject practice results, mismatched attempt IDs and replacement of an existing result. Test these decisions with supplied facts. Leave attempt consumption, ranking and writes to their owners. Exercise the runtime rule through a thin Editor preview with EditMode tests. Reuse Tests.Editor and UTF. Add standard two-line .meta companions with fresh GUIDs.",
+      "deps": [],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts"
+      ],
+      "id": "PR-014ZAJ",
+      "libraries": [
+        "C#",
+        "UTF"
+      ],
+      "merge_gate_keys": [],
+      "module": "Runs / Daily Challenge",
+      "paths": [
+        "Assets/_Sandspire/Runtime/Features/Runs/Core/DailyRecordedResultAdmission.cs",
+        "Assets/_Sandspire/Runtime/Features/Runs/Core/DailyRecordedResultAdmission.cs.meta",
+        "Assets/_Sandspire/Editor/DailyRecordedResultAdmissionPreview.cs",
+        "Assets/_Sandspire/Editor/DailyRecordedResultAdmissionPreview.cs.meta",
+        "Assets/_Sandspire/Tests/Editor/DailyRecordedResultAdmissionPreviewTests.cs",
+        "Assets/_Sandspire/Tests/Editor/DailyRecordedResultAdmissionPreviewTests.cs.meta"
+      ],
+      "phase": "foundation",
+      "source_line": null,
+      "spec_allowance": 20,
+      "status": "pending",
+      "test_lines": 105,
+      "visual": false,
+      "writer": "Terra 6.2"
+    },
+    {
+      "cap": 800,
+      "category": "foundation",
+      "code_lines": 120,
+      "content": "Implement recovery candidate selection per GDD 13.2. Given caller-validated primary, recent backup and emergency backup candidates in that priority order, select the first usable slot or return no candidate. Test a usable primary, fallback across invalid or missing slots and exhaustion. Leave validation, migration and storage writes to the save owner. Exercise the runtime rule through a thin Editor preview with EditMode tests. Reuse Tests.Editor and UTF. Add standard two-line .meta companions with fresh GUIDs.",
+      "deps": [],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts"
+      ],
+      "id": "PR-014ZAK",
+      "libraries": [
+        "C#",
+        "UTF"
+      ],
+      "merge_gate_keys": [],
+      "module": "Infrastructure / Save",
+      "paths": [
+        "Assets/_Sandspire/Runtime/Infrastructure/Save/BackupRestoreCandidate.cs",
+        "Assets/_Sandspire/Runtime/Infrastructure/Save/BackupRestoreCandidate.cs.meta",
+        "Assets/_Sandspire/Editor/BackupRestoreCandidatePreview.cs",
+        "Assets/_Sandspire/Editor/BackupRestoreCandidatePreview.cs.meta",
+        "Assets/_Sandspire/Tests/Editor/BackupRestoreCandidatePreviewTests.cs",
+        "Assets/_Sandspire/Tests/Editor/BackupRestoreCandidatePreviewTests.cs.meta"
+      ],
+      "phase": "foundation",
+      "source_line": null,
+      "spec_allowance": 20,
+      "status": "pending",
+      "test_lines": 105,
+      "visual": false,
+      "writer": "Terra 6.2"
+    },
+    {
+      "cap": 800,
+      "category": "foundation",
+      "code_lines": 120,
+      "content": "Implement the summoned-defeat gold guard per GDD 9.4. Given the authoritative defeat source and whether a proposed award is standalone or already budgeted for the room, reject standalone gold attributed to a summoned enemy. Test a summoned standalone proposal, a room-budgeted proposal and an ordinary defeat. Return this guard decision to EconomyService and leave all amount calculation and commitment to EconomyService and RewardLedger. Exercise the runtime rule through a thin Editor preview with EditMode tests. Reuse Tests.Editor and UTF. Add standard two-line .meta companions with fresh GUIDs.",
+      "deps": [],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts"
+      ],
+      "id": "PR-014ZAL",
+      "libraries": [
+        "C#",
+        "UTF"
+      ],
+      "merge_gate_keys": [],
+      "module": "Economy / Rewards",
+      "paths": [
+        "Assets/_Sandspire/Runtime/Features/Economy/Core/SummonedDefeatGoldAdmission.cs",
+        "Assets/_Sandspire/Runtime/Features/Economy/Core/SummonedDefeatGoldAdmission.cs.meta",
+        "Assets/_Sandspire/Editor/SummonedDefeatGoldAdmissionPreview.cs",
+        "Assets/_Sandspire/Editor/SummonedDefeatGoldAdmissionPreview.cs.meta",
+        "Assets/_Sandspire/Tests/Editor/SummonedDefeatGoldAdmissionPreviewTests.cs",
+        "Assets/_Sandspire/Tests/Editor/SummonedDefeatGoldAdmissionPreviewTests.cs.meta"
+      ],
+      "phase": "foundation",
+      "source_line": null,
+      "spec_allowance": 20,
+      "status": "pending",
+      "test_lines": 105,
+      "visual": false,
+      "writer": "Terra 6.2"
+    },
+    {
+      "cap": 800,
+      "category": "foundation",
+      "code_lines": 120,
+      "content": "Implement active summon capacity per GDD 2.5. Given the authoritative active summoned count and requested spawn count, return the number that fits under the six-active-summons cap. Reject invalid counts using a zero admission and test partial admission, exactly full and invalid counts. Leave counting, spawn execution and lifetime to their owners. Exercise the runtime rule through a thin Editor preview with EditMode tests. Reuse Tests.Editor and UTF. Add standard two-line .meta companions with fresh GUIDs.",
+      "deps": [],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts"
+      ],
+      "id": "PR-014ZAM",
+      "libraries": [
+        "C#",
+        "UTF"
+      ],
+      "merge_gate_keys": [],
+      "module": "Rooms / Encounters",
+      "paths": [
+        "Assets/_Sandspire/Runtime/Features/Rooms/Core/ActiveSummonCapacity.cs",
+        "Assets/_Sandspire/Runtime/Features/Rooms/Core/ActiveSummonCapacity.cs.meta",
+        "Assets/_Sandspire/Editor/ActiveSummonCapacityPreview.cs",
+        "Assets/_Sandspire/Editor/ActiveSummonCapacityPreview.cs.meta",
+        "Assets/_Sandspire/Tests/Editor/ActiveSummonCapacityPreviewTests.cs",
+        "Assets/_Sandspire/Tests/Editor/ActiveSummonCapacityPreviewTests.cs.meta"
+      ],
+      "phase": "foundation",
+      "source_line": null,
+      "spec_allowance": 20,
+      "status": "pending",
+      "test_lines": 105,
+      "visual": false,
+      "writer": "Terra 6.2"
+    },
+    {
+      "cap": 800,
+      "category": "foundation",
+      "code_lines": 120,
+      "content": "Implement the Caravan Gold bonus scope per GDD 9.5. From a caller-supplied reward category and currency, identify room gold as eligible and exclude first-clear rewards and gems. Test each of those cases and an unrelated reward category. Leave upgrade rates, reward amounts and transactions to their owners. Exercise the runtime rule through a thin Editor preview with EditMode tests. Reuse Tests.Editor and UTF. Add standard two-line .meta companions with fresh GUIDs.",
+      "deps": [],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts"
+      ],
+      "id": "PR-014ZAN",
+      "libraries": [
+        "C#",
+        "UTF"
+      ],
+      "merge_gate_keys": [],
+      "module": "Economy / Upgrades",
+      "paths": [
+        "Assets/_Sandspire/Runtime/Features/Economy/Core/CaravanGoldBonusScope.cs",
+        "Assets/_Sandspire/Runtime/Features/Economy/Core/CaravanGoldBonusScope.cs.meta",
+        "Assets/_Sandspire/Editor/CaravanGoldBonusScopePreview.cs",
+        "Assets/_Sandspire/Editor/CaravanGoldBonusScopePreview.cs.meta",
+        "Assets/_Sandspire/Tests/Editor/CaravanGoldBonusScopePreviewTests.cs",
+        "Assets/_Sandspire/Tests/Editor/CaravanGoldBonusScopePreviewTests.cs.meta"
+      ],
+      "phase": "foundation",
+      "source_line": null,
+      "spec_allowance": 20,
+      "status": "pending",
+      "test_lines": 105,
+      "visual": false,
+      "writer": "Terra 6.2"
+    },
+    {
+      "cap": 800,
+      "category": "foundation",
+      "code_lines": 120,
+      "content": "Implement an Editor audit of room objective compatibility per GDD 6.5. Given a supplied objective allowlist per tower and supplied room objective IDs, report room and objective IDs outside their tower allowlist and identify rooms whose tower lacks an allowlist. Test cross-tower isolation and unknown tower handling with synthetic gameplay metadata. Use ordinary EditMode tests. Reuse Tests.Editor and UTF. Add standard two-line .meta companions with fresh GUIDs.",
+      "deps": [],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts"
+      ],
+      "id": "PR-014ZAO",
+      "libraries": [
+        "C#",
+        "UTF"
+      ],
+      "merge_gate_keys": [],
+      "module": "Rooms / Editor",
+      "paths": [
+        "Assets/_Sandspire/Editor/TowerObjectiveAllowlistAudit.cs",
+        "Assets/_Sandspire/Editor/TowerObjectiveAllowlistAudit.cs.meta",
+        "Assets/_Sandspire/Tests/Editor/TowerObjectiveAllowlistAuditTests.cs",
+        "Assets/_Sandspire/Tests/Editor/TowerObjectiveAllowlistAuditTests.cs.meta"
       ],
       "phase": "foundation",
       "source_line": null,
