@@ -1543,44 +1543,43 @@ jobs:
           $file = Join-Path $env:RUNNER_TEMP 'resolver-validator.py'
           [IO.File]::WriteAllBytes($file, $bytes)
           if ((Get-FileHash -LiteralPath $file).Hash -ine '61ce71b14152ffaff2630fd39f8f152215def9682a0f0c86cfd4faa21908ee37') { throw 'Staged resolver bytes changed' }
-      - name: Extract hash-verified installer data
+      - name: Install hash-verified rehearsal editor
         run: |
           $ErrorActionPreference = 'Stop'
           $installer = Join-Path $env:RUNNER_TEMP 'rehearsal-installer.exe'
-          $extract = Join-Path $env:RUNNER_TEMP 'rehearsal-distribution-data'
-          $destination = Join-Path $env:RUNNER_TEMP 'Resolver stub editor'
+          $install = Join-Path $env:RUNNER_TEMP 'Resolver rehearsal installation'
           $uri = 'https://download.unity3d.com/download_unity/40e81493c67d/Windows64EditorInstaller/UnitySetup64-6000.6.10f1.exe'
+          if ((Test-Path -LiteralPath $install) -or (Test-Path -LiteralPath $installer)) {
+              throw 'Rehearsal installation paths must be fresh'
+          }
           Invoke-WebRequest -Uri $uri -OutFile $installer -MaximumRedirection 0
           if ((Get-FileHash -LiteralPath $installer).Hash -ine $env:EXPECTED_INSTALLER) {
               throw 'Rehearsal installer digest mismatch'
           }
-          $sevenZip = Join-Path $env:ProgramFiles '7-Zip/7z.exe'
-          $contract = Get-Content -LiteralPath "$env:RUNNER_TEMP/resolver-evidence-v2.json" -Raw | ConvertFrom-Json -AsHashtable
-          $listing = @(& $sevenZip l -slt $installer)
-          if ($LASTEXITCODE) { throw 'Unable to list verified editor distribution data' }
-          $packageRoots = @($listing | ForEach-Object {
-              $entry = $_.Replace('\', '/')
-              if ($entry -cmatch '^Path = ((?:\$INSTDIR/)?Editor)/Data/Resources/PackageManager/BuiltInPackages(?:/|$)') {
-                  $Matches[1]
-              }
-          } | Sort-Object -Unique)
-          if ($packageRoots.Count -ne 1) { throw 'Missing or ambiguous installer package data path' }
-          $editor = $packageRoots[0]
-          $includes = @("$editor/Data/Resources/PackageManager/BuiltInPackages/*")
-          $distributionPaths = @($contract.distribution_licenses | ForEach-Object { $_.path; $_.notices.Keys })
-          $includes += @($distributionPaths | ForEach-Object { "$editor/$_" })
-          & $sevenZip x $installer "-o$extract" -y @($includes | ForEach-Object { '-i!' + $_ })
-          if ($LASTEXITCODE) { throw 'Unable to extract verified editor distribution data' }
-          $tree = Join-Path $extract "$editor/Data/Resources/PackageManager/BuiltInPackages"
-          if (!(Test-Path -LiteralPath $tree -PathType Container)) { throw 'Installer package data is missing' }
-          $parent = New-Item -ItemType Directory -Path "$destination/Data/Resources/PackageManager" -Force
-          Move-Item -LiteralPath $tree -Destination $parent.FullName
-          foreach ($path in $distributionPaths) {
-              $file = Join-Path $destination $path
-              New-Item -ItemType Directory -Path (Split-Path $file) -Force | Out-Null
-              Copy-Item -LiteralPath (Join-Path "$extract/$editor" $path) -Destination $file
+          $setup = Start-Process -FilePath $installer -ArgumentList "/S /D=$install" -Wait -PassThru
+          if ($setup.ExitCode -ne 0) { throw "Standalone rehearsal installation failed ($($setup.ExitCode))" }
+          $editor = Join-Path $install 'Editor'
+          if (!(Test-Path -LiteralPath (Join-Path $editor 'Unity.exe') -PathType Leaf)) {
+              throw 'Rehearsal installation lacks the editor'
           }
-          Remove-Item -LiteralPath $installer,$extract -Recurse -Force
+          $destination = Join-Path $env:RUNNER_TEMP 'Resolver stub editor'
+          Move-Item -LiteralPath (Join-Path $editor 'Data') -Destination $destination
+          Remove-Item -LiteralPath $installer -Force
+      - name: Stage verified editor package data
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $destination = Join-Path $env:RUNNER_TEMP 'Resolver stub editor'
+          $tree = Join-Path $destination 'Data/Resources/PackageManager/BuiltInPackages'
+          if (!(Test-Path -LiteralPath $tree -PathType Container)) { throw 'Installer package data is missing' }
+          $contract = Get-Content -LiteralPath "$env:RUNNER_TEMP/resolver-evidence-v2.json" -Raw | ConvertFrom-Json -AsHashtable
+          foreach ($row in $contract.distribution_licenses) {
+              foreach ($path in @($row.path; $row.notices.Keys)) {
+                  $expected = if ($path -ceq $row.path) { $row.sha256 } else { $row.notices[$path] }
+                  if ((Get-FileHash -LiteralPath (Join-Path $destination $path)).Hash -ine $expected) {
+                      throw "Verified editor distribution bytes changed: $path"
+                  }
+              }
+          }
       - name: Run unlicensed rehearsal and rejection cases
         run: |
           $ErrorActionPreference = 'Stop'
@@ -1622,12 +1621,12 @@ jobs:
               }
           }
           try {
-              Read-ResolverBase 'resolver-crlf' $hashes $paths | Out-Null
+              Read-ResolverBase "$env:GITHUB_WORKSPACE/resolver-crlf" $hashes $paths | Out-Null
               throw 'CRLF checkout unexpectedly accepted'
           } catch {
               if ($_.Exception.Message -notlike '*differs from the approved*') { throw }
           }
-          Read-ResolverBase 'resolver-base' $hashes $paths | Out-Null
+          Read-ResolverBase "$env:GITHUB_WORKSPACE/resolver-base" $hashes $paths | Out-Null
           $env:RESOLVER_BINDING = & python "$env:RUNNER_TEMP/resolver-validator.py" prepare
           if ($LASTEXITCODE -or $env:RESOLVER_BINDING -cnotmatch '\A[0-9a-f]{64}\z') { throw 'Fixture binding failed' }
           $inputs = Join-Path $env:RUNNER_TEMP 'resolver-rehearsal-inputs'
