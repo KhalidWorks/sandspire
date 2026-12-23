@@ -1986,7 +1986,7 @@ jobs:
           $env:REHEARSAL_MANIFESTS = Join-Path $env:RUNNER_TEMP 'resolver-installed-fixtures'
           $compiler = "$env:SystemRoot/Microsoft.NET/Framework64/v4.0.30319/csc.exe"
           $stubFolder = Join-Path $env:RUNNER_TEMP 'Resolver stub editor'
-          & $compiler /nologo /target:exe "/out:$stubFolder/RehearsalEditor.exe" "$env:RUNNER_TEMP/RehearsalEditor.cs"
+          & $compiler /nologo /target:exe "/out:$(Join-Path $stubFolder 'RehearsalEditor.exe')" (Join-Path $env:RUNNER_TEMP 'RehearsalEditor.cs')
           if ($LASTEXITCODE) { throw 'Rehearsal stub build failed' }
           $env:REHEARSAL_CWD = [Environment]::CurrentDirectory
           $env:REHEARSAL_HOLDER = Join-Path $inputs 'holder.txt'
