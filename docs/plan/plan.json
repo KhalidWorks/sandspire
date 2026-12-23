@@ -1090,7 +1090,7 @@
     "PLAN-INTEGRATED.md": "0968098fe5c261ec52627f2e6e6a838c68cc9dbbb5b9ebeb3b6f80e3271f6696",
     "plan-meta.json": "0af59a42ca088344e365a54350d1d336ff185a4c8c78c2a7d05b32cd98f6c6cc"
   },
-  "markdown_sha256": "db9b4707904bfffa85f8a101dc4d7d4422670f3cd110cc9a9ebe2b53f0aac8fe",
+  "markdown_sha256": "9e7c799613a772979df823749cad5f8f8143893b0ce9f916dc3fa6122fff25c7",
   "owner_gates": {
     "android-audit-tools": {
       "decision_stage": "pre_merge_owner",
@@ -2359,6 +2359,33 @@
       "test_lines": 0,
       "visual": false,
       "writer": "Terra 6.2"
+    },
+    {
+      "cap": 2500,
+      "category": "json",
+      "code_lines": 1345,
+      "content": "Deliver the corrected protected PR-007A package resolver and its isolated Windows rehearsal.",
+      "deps": [
+        "PR-005R"
+      ],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts"
+      ],
+      "id": "PR-005V",
+      "libraries": [],
+      "merge_gate_keys": [],
+      "module": "CI",
+      "paths": [
+        ".github/workflows/unity-editmode.yml"
+      ],
+      "phase": "foundation",
+      "source_line": null,
+      "spec_allowance": 0,
+      "status": "pending",
+      "test_lines": 0,
+      "visual": false,
+      "writer": "Controller"
     },
     {
       "cap": 800,
