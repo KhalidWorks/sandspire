@@ -484,6 +484,66 @@ jobs:
           if ((Get-FileHash -LiteralPath $contract).Hash -ine '6cbe40bdcc7f75ece568bc418450f1035c4145f49b19c92b20e1ac0b1a5916a5') { throw 'Resolver contract changed' }
           $resolverContract = Get-Content -LiteralPath $contract -Raw | ConvertFrom-Json -AsHashtable
           Invoke-HostedResolver "$env:RUNNER_TEMP/resolver-preflight-payloads"
+      - name: Stage reviewed package transition helpers
+        if: inputs.purpose == 'test'
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $file = Join-Path $env:RUNNER_TEMP "reviewed-package-transition.ps1"
+          $bytes = [Convert]::FromBase64String(@'
+          ZnVuY3Rpb24gQXNzZXJ0LVJlZ3VsYXJEaXJlY3RvcnkoW3N0cmluZ10kUGF0aCkgewogICRmdWxsUGF0aCA9ICRFeGVjdXRpb25D
+          b250ZXh0LlNlc3Npb25TdGF0ZS5QYXRoLkdldFVucmVzb2x2ZWRQcm92aWRlclBhdGhGcm9tUFNQYXRoKCRQYXRoKQogIGZvciAo
+          JGRpciA9IFtJTy5EaXJlY3RvcnlJbmZvXTo6bmV3KCRmdWxsUGF0aCk7ICRkaXI7ICRkaXIgPSAkZGlyLlBhcmVudCkgewogICAg
+          aWYgKCEkZGlyLkV4aXN0cyAtb3IgKCRkaXIuQXR0cmlidXRlcyAtYmFuZCBbSU8uRmlsZUF0dHJpYnV0ZXNdOjpSZXBhcnNlUG9p
+          bnQpKSB7CiAgICAgIHRocm93ICdVbnNhZmUgcGFja2FnZSBkaXJlY3RvcnknCiAgICB9CiAgfQp9CgpmdW5jdGlvbiBHZXQtUGFj
+          a2FnZVBhaXIoW3N0cmluZ10kUGF0aCkgewogICRQYXRoID0gJEV4ZWN1dGlvbkNvbnRleHQuU2Vzc2lvblN0YXRlLlBhdGguR2V0
+          VW5yZXNvbHZlZFByb3ZpZGVyUGF0aEZyb21QU1BhdGgoJFBhdGgpCiAgQXNzZXJ0LVJlZ3VsYXJEaXJlY3RvcnkgJFBhdGgKICAk
+          ZmlsZXMgPSBAKEdldC1DaGlsZEl0ZW0gLUxpdGVyYWxQYXRoICRQYXRoIC1Gb3JjZSB8IFNvcnQtT2JqZWN0IE5hbWUpCiAgaWYg
+          KCgkZmlsZXMuTmFtZSAtam9pbiAnOicpIC1jbmUgJ21hbmlmZXN0Lmpzb246cGFja2FnZXMtbG9jay5qc29uJykgewogICAgdGhy
+          b3cgJ1VuZXhwZWN0ZWQgcGFja2FnZSBwYXRocycKICB9CiAgJGhhc2hlcyA9IGZvcmVhY2ggKCRmaWxlIGluICRmaWxlcykgewog
+          ICAgaWYgKCRmaWxlLlBTSXNDb250YWluZXIgLW9yICRmaWxlLkxpbmtUeXBlIC1vciAoJGZpbGUuQXR0cmlidXRlcyAtYmFuZCBb
+          SU8uRmlsZUF0dHJpYnV0ZXNdOjpSZXBhcnNlUG9pbnQpKSB7CiAgICAgIHRocm93ICdQYWNrYWdlIGlucHV0IGlzIG5vdCBhIHJl
+          Z3VsYXIgZmlsZScKICAgIH0KICAgIGlmICgkSXNXaW5kb3dzIC1hbmQgKEdldC1JdGVtIC1MaXRlcmFsUGF0aCAkZmlsZS5GdWxs
+          TmFtZSAtU3RyZWFtICogfCBXaGVyZS1PYmplY3QgU3RyZWFtIC1ORSAnOiREQVRBJykpIHsKICAgICAgdGhyb3cgJ1VuZXhwZWN0
+          ZWQgcGFja2FnZSBpbnB1dCBzdHJlYW0nCiAgICB9CiAgICAoR2V0LUZpbGVIYXNoIC1MaXRlcmFsUGF0aCAkZmlsZS5GdWxsTmFt
+          ZSAtQWxnb3JpdGhtIFNIQTI1NikuSGFzaC5Ub0xvd2VySW52YXJpYW50KCkKICB9CiAgcmV0dXJuICgkaGFzaGVzIC1qb2luICc6
+          JykKfQoKZnVuY3Rpb24gR2V0LUNvbW1pdHRlZFBhY2thZ2VQYWlyKFtzdHJpbmddJENoZWNrb3V0LCBbc3RyaW5nXSRDb21taXQp
+          IHsKICAkcGF0aHMgPSBAKCdQYWNrYWdlcy9tYW5pZmVzdC5qc29uJywgJ1BhY2thZ2VzL3BhY2thZ2VzLWxvY2suanNvbicpCiAg
+          QXNzZXJ0LVJlZ3VsYXJEaXJlY3RvcnkgIiRDaGVja291dC9QYWNrYWdlcyIKICAkaGVhZCA9IGdpdCAtQyAkQ2hlY2tvdXQgcmV2
+          LXBhcnNlIEhFQUQKICBpZiAoJExBU1RFWElUQ09ERSAtb3IgJGhlYWQgLWNuZSAkQ29tbWl0KSB7IHRocm93ICdQYWNrYWdlIGNo
+          ZWNrb3V0IGlzIGF0IHRoZSB3cm9uZyBjb21taXQnIH0KICAkdHJlZSA9IEAoZ2l0IC1DICRDaGVja291dCBscy10cmVlIC1yIC0t
+          ZnVsbC10cmVlIEhFQUQpCiAgaWYgKCRMQVNURVhJVENPREUpIHsgdGhyb3cgJ0Nhbm5vdCBpbnNwZWN0IHBhY2thZ2UgdHJlZScg
+          fQogICRlbnRyaWVzID0gQCgkdHJlZSB8IFdoZXJlLU9iamVjdCB7ICRfIC1tYXRjaCAiYHQiIC1hbmQgKCRfIC1zcGxpdCAiYHQi
+          LCAyKVsxXSAtbWF0Y2ggJ14iP3BhY2thZ2VzKD86Wy8gLl18JCknIH0pCiAgaWYgKCRlbnRyaWVzLkNvdW50IC1uZSAkcGF0aHMu
+          Q291bnQpIHsgdGhyb3cgJ1VuZXhwZWN0ZWQgY29tbWl0dGVkIHBhY2thZ2UgcGF0aHMnIH0KICAjIENoZWNrIHRoZSBwaHlzaWNh
+          bCB0cmVlIGJlZm9yZSBjaGVja291dC1pbmRleCBjYW4gd3JpdGUgdGhyb3VnaCBhbiBhbGlhcy4KICAkbnVsbCA9IEdldC1QYWNr
+          YWdlUGFpciAiJENoZWNrb3V0L1BhY2thZ2VzIgogIGZvciAoJGluZGV4ID0gMDsgJGluZGV4IC1sdCAkcGF0aHMuQ291bnQ7ICRp
+          bmRleCsrKSB7CiAgICAkbmFtZSA9IFtyZWdleF06OkVzY2FwZSgkcGF0aHNbJGluZGV4XSkKICAgIGlmICgkZW50cmllc1skaW5k
+          ZXhdIC1jbm90bWF0Y2ggIl4xMDA2NDQgYmxvYiAoWzAtOWEtZl17NDB9KWB0JG5hbWUkIikgewogICAgICB0aHJvdyAnVW5leHBl
+          Y3RlZCBjb21taXR0ZWQgcGFja2FnZSBlbnRyeScKICAgIH0KICB9CiAgZ2l0IC1DICRDaGVja291dCAtYyBjb3JlLmF1dG9jcmxm
+          PWZhbHNlIC1jIGNvcmUuZW9sPWxmIGNoZWNrb3V0LWluZGV4IC0tZm9yY2UgLS0gQHBhdGhzCiAgaWYgKCRMQVNURVhJVENPREUp
+          IHsgdGhyb3cgJ0Nhbm5vdCBtYXRlcmlhbGl6ZSBwYWNrYWdlIGlucHV0cycgfQogICRwYWlyID0gR2V0LVBhY2thZ2VQYWlyICIk
+          Q2hlY2tvdXQvUGFja2FnZXMiCiAgZm9yICgkaW5kZXggPSAwOyAkaW5kZXggLWx0ICRwYXRocy5Db3VudDsgJGluZGV4KyspIHsK
+          ICAgICRhY3R1YWwgPSBnaXQgLUMgJENoZWNrb3V0IGhhc2gtb2JqZWN0IC0tbm8tZmlsdGVycyAtLSAkcGF0aHNbJGluZGV4XQog
+          ICAgaWYgKCRMQVNURVhJVENPREUgLW9yICRhY3R1YWwgLWNuZSAkZW50cmllc1skaW5kZXhdLlN1YnN0cmluZygxMiwgNDApKSB7
+          CiAgICAgIHRocm93ICdQYWNrYWdlIGJ5dGVzIGRpZmZlciBmcm9tIHRoZSBjb21taXR0ZWQgYmxvYicKICAgIH0KICB9CiAgcmV0
+          dXJuICRwYWlyCn0KCmZ1bmN0aW9uIEFzc2VydC1QYWNrYWdlVHJhbnNpdGlvbigkQmVmb3JlLCAkQWZ0ZXIsICRBcHByb3ZlZEJl
+          Zm9yZSwgJEFwcHJvdmVkQWZ0ZXIpIHsKICBpZiAoJEJlZm9yZSAtY25lICRBZnRlciAtYW5kICgkQmVmb3JlIC1jbmUgJEFwcHJv
+          dmVkQmVmb3JlIC1vciAkQWZ0ZXIgLWNuZSAkQXBwcm92ZWRBZnRlcikpIHsKICAgIHRocm93ICdQYWNrYWdlIGlucHV0cyBkaWZm
+          ZXIgZnJvbSB0aGUgYXBwcm92ZWQgdHJhbnNpdGlvbicKICB9Cn0KCmZ1bmN0aW9uIEFzc2VydC1QYWNrYWdlUGFpcigkUGF0aCwg
+          JEV4cGVjdGVkKSB7CiAgaWYgKChHZXQtUGFja2FnZVBhaXIgJFBhdGgpIC1jbmUgJEV4cGVjdGVkKSB7IHRocm93ICdQYWNrYWdl
+          IGlucHV0cyBjaGFuZ2VkJyB9Cn0KCmZ1bmN0aW9uIEluaXRpYWxpemUtUGFja2FnZVdhcm11cCgkVHJ1c3RlZCwgJENhbmRpZGF0
+          ZSwgJFdhcm11cCwgJEJlZm9yZSwgJEFmdGVyKSB7CiAgQXNzZXJ0LVBhY2thZ2VQYWlyICIkVHJ1c3RlZC9QYWNrYWdlcyIgJEJl
+          Zm9yZQogIEFzc2VydC1QYWNrYWdlUGFpciAiJENhbmRpZGF0ZS9QYWNrYWdlcyIgJEFmdGVyCiAgQ29weS1JdGVtICIkQ2FuZGlk
+          YXRlL1BhY2thZ2VzIiwiJFRydXN0ZWQvUHJvamVjdFNldHRpbmdzIiAkV2FybXVwIC1SZWN1cnNlCiAgQXNzZXJ0LVBhY2thZ2VQ
+          YWlyICIkV2FybXVwL1BhY2thZ2VzIiAkQWZ0ZXIKfQoKZnVuY3Rpb24gUmVtb3ZlLVBhY2thZ2VXb3Jrc3BhY2UoW3N0cmluZ10k
+          UGF0aCkgewogIGlmICghKFRlc3QtUGF0aCAtTGl0ZXJhbFBhdGggJFBhdGgpKSB7IHJldHVybiB9CiAgQXNzZXJ0LVJlZ3VsYXJE
+          aXJlY3RvcnkgJFBhdGgKICAkYWxpYXNlcyA9IEdldC1DaGlsZEl0ZW0gLUxpdGVyYWxQYXRoICRQYXRoIC1Gb3JjZSAtUmVjdXJz
+          ZSB8CiAgICBXaGVyZS1PYmplY3QgeyAkXy5BdHRyaWJ1dGVzIC1iYW5kIFtJTy5GaWxlQXR0cmlidXRlc106OlJlcGFyc2VQb2lu
+          dCB9CiAgaWYgKCRhbGlhc2VzKSB7IHRocm93ICdVbmV4cGVjdGVkIHJlZGlyZWN0IGluIHBhY2thZ2Ugd29ya3NwYWNlIGR1cmlu
+          ZyBjbGVhbnVwJyB9CiAgUmVtb3ZlLUl0ZW0gLUxpdGVyYWxQYXRoICRQYXRoIC1SZWN1cnNlIC1Gb3JjZQogIGlmIChUZXN0LVBh
+          dGggLUxpdGVyYWxQYXRoICRQYXRoKSB7IHRocm93ICdQYWNrYWdlIHdvcmtzcGFjZSBjbGVhbnVwIGZhaWxlZCcgfQp9Cg==
+          '@)
+          [IO.File]::WriteAllBytes($file, $bytes)
       - name: Allocate fresh test workspace
         if: inputs.purpose == 'test'
         run: |
@@ -677,7 +737,16 @@ jobs:
           $roaming = Join-Path $profile 'AppData/Roaming'
           $local = Join-Path $profile 'AppData/Local'
           New-Item -Type Directory -Path $packageCache,$temp,$roaming,$local,"$warmup/Assets" -Force | Out-Null
-          Copy-Item trusted/Packages,trusted/ProjectSettings $warmup -Recurse
+          $helper = [IO.File]::ReadAllBytes((Join-Path $env:RUNNER_TEMP "reviewed-package-transition.ps1"))
+          $helperHash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($helper)).ToLowerInvariant()
+          if ($helperHash -cne 'bd80259fe105d72dd5f3d6110a7ac6eaa1c268ddbf20ecaf1c3521347b7f3de5') { throw 'Package transition helper bytes changed' }
+          . ([scriptblock]::Create([Text.Encoding]::UTF8.GetString($helper)))
+          $baseInputs = Get-CommittedPackagePair 'trusted' $env:BASE
+          $candidateInputs = Get-CommittedPackagePair 'candidate' $env:CANDIDATE
+          $approvedBefore = '746d45b77b664da5d9ab76360e4cffb9ccfe76ecf4c5a4ac3ec608696e59ad7b:4543b917ad067e09291bc8013e406d93e07cb215ea3d14d012422729a4a1a1f4'
+          $approvedAfter = 'ebe0653c1096c23f75d765263b8bdeeb9d062c68eb34d9e1ad4025fa91cd09cb:f24cfa4001fbc018ee1cbb12e0cfded5fe1c99a806fd2f11d9806b7f3e6baabf'
+          Assert-PackageTransition $baseInputs $candidateInputs $approvedBefore $approvedAfter
+          Initialize-PackageWarmup 'trusted' 'candidate' $warmup $baseInputs $candidateInputs
           $manifest = Get-Content (Join-Path $warmup 'Packages/manifest.json') -Raw | ConvertFrom-Json
           $locked = Get-Content (Join-Path $warmup 'Packages/packages-lock.json') -Raw | ConvertFrom-Json
           if ($manifest.scopedRegistries -or $manifest.registry -or !$locked.dependencies) {
@@ -706,6 +775,7 @@ jobs:
           } finally {
             Stop-Candidate $user.SID.Value
           }
+          Assert-PackagePair "$warmup/Packages" $candidateInputs
           Set-NetFirewallProfile -Profile Domain,Private,Public -Enabled True
           $profiles = @(Get-NetFirewallProfile -PolicyStore ActiveStore)
           if ($profiles.Count -ne 3 -or ($profiles | Where-Object { $_.Enabled -ne 'True' })) {
@@ -755,6 +825,7 @@ jobs:
             & "$env:SystemRoot/System32/robocopy.exe" "$env:GITHUB_WORKSPACE/candidate" $project @copyFlags |
               Out-Null
             if ($LASTEXITCODE -notin @(0,1)) { throw 'Candidate staging failed' }
+            Assert-PackagePair "$project/Packages" $candidateInputs
             Grant-Directory $project $identity
             Grant-Directory $outputs $identity
             & "$env:SystemRoot/System32/icacls.exe" $outputs /deny "${identity}:(DE)" /Q | Out-Null
@@ -774,6 +845,7 @@ jobs:
             Stop-Candidate $user.SID.Value
             Remove-NetFirewallRule -Name $name
           }
+          Assert-PackagePair "$project/Packages" $candidateInputs
           for ($dir = [IO.DirectoryInfo]::new($outputs); $dir; $dir = $dir.Parent) {
             if (!$dir.Exists -or ($dir.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
               throw 'Unsafe NUnit result directory'
@@ -948,6 +1020,31 @@ jobs:
           $null = $evidence.AppendChild($element)
           $target = New-Item -ItemType Directory -Path "$env:RUNNER_TEMP/unity-$env:ATTEMPT"
           $evidence.Save((Join-Path $target.FullName 'results.xml'))
+      - name: Clean isolated package workspace
+        if: always() && inputs.purpose == 'test' && env.ISOLATION != ''
+        working-directory: ${{ runner.temp }}
+        shell: >-
+          C:\PROGRA~1\PowerShell\7\pwsh.exe -NoLogo -NoProfile -NonInteractive
+          -Command "& ([scriptblock]::Create([IO.File]::ReadAllText('{0}')))"
+        run: |
+          $helper = [IO.File]::ReadAllBytes((Join-Path $env:RUNNER_TEMP "reviewed-package-transition.ps1"))
+          $helperHash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($helper)).ToLowerInvariant()
+          if ($helperHash -cne 'bd80259fe105d72dd5f3d6110a7ac6eaa1c268ddbf20ecaf1c3521347b7f3de5') { throw 'Package transition helper bytes changed' }
+          . ([scriptblock]::Create([Text.Encoding]::UTF8.GetString($helper)))
+          $ErrorActionPreference = 'Stop'
+          $env:PSModulePath = "$PSHOME/Modules;$env:SystemRoot/System32/WindowsPowerShell/v1.0/Modules"
+          $name = Split-Path $env:ISOLATION -Leaf
+          $account = Get-LocalUser | Where-Object Name -CEQ $name
+          if ($account) {
+            Disable-LocalUser -SID $account.SID
+            . (Join-Path $env:RUNNER_TEMP 'stop-candidate.ps1')
+            Stop-Candidate $account.SID.Value
+            Remove-LocalUser -SID $account.SID
+          }
+          if (Get-NetFirewallRule -PolicyStore PersistentStore -ErrorAction Stop | Where-Object Name -CEQ $name) {
+            Remove-NetFirewallRule -Name $name -ErrorAction Stop
+          }
+          Remove-PackageWorkspace $env:ISOLATION
       - name: Return Personal license
         id: license-return
         if: >-
