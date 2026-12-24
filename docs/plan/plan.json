@@ -1090,7 +1090,7 @@
     "PLAN-INTEGRATED.md": "0968098fe5c261ec52627f2e6e6a838c68cc9dbbb5b9ebeb3b6f80e3271f6696",
     "plan-meta.json": "0af59a42ca088344e365a54350d1d336ff185a4c8c78c2a7d05b32cd98f6c6cc"
   },
-  "markdown_sha256": "ea5b7232b828df15dc1bebcac05244d712bd28ff0816223d59aa27bf8e74637c",
+  "markdown_sha256": "875fd0771d2ed4e2f5179bfaf19d3610c939233f057e4623ca3fcb783af1aede",
   "owner_gates": {
     "android-audit-tools": {
       "decision_stage": "pre_merge_owner",
@@ -2400,6 +2400,33 @@
         "phase.contracts"
       ],
       "id": "PR-005W",
+      "libraries": [],
+      "merge_gate_keys": [],
+      "module": "CI",
+      "paths": [
+        ".github/workflows/unity-editmode.yml"
+      ],
+      "phase": "foundation",
+      "source_line": null,
+      "spec_allowance": 0,
+      "status": "pending",
+      "test_lines": 0,
+      "visual": false,
+      "writer": "Controller"
+    },
+    {
+      "cap": 800,
+      "category": "tools",
+      "code_lines": 110,
+      "content": "Deliver the protected package-aware Unity workflow.",
+      "deps": [
+        "PR-005W"
+      ],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts"
+      ],
+      "id": "PR-005Q",
       "libraries": [],
       "merge_gate_keys": [],
       "module": "CI",
