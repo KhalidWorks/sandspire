@@ -39,6 +39,12 @@
     "transitive": ["hierarchycore", "subsystems"]
   },
   "packages": {
+    "com.unity.graph-authoring": {"source": "builtin", "version": "1.0.0"},
+    "com.unity.render-pipelines.core": {"source": "builtin", "version": "17.6.0"},
+    "com.unity.render-pipelines.universal": {"source": "builtin", "version": "17.6.0", "request": "17.6.0"},
+    "com.unity.render-pipelines.universal-config": {"source": "builtin", "version": "17.6.0"},
+    "com.unity.searcher": {"source": "registry", "version": "4.9.5"},
+    "com.unity.shadergraph": {"source": "builtin", "version": "17.6.0"},
     "com.unity.addressables": {"source": "registry", "version": "2.11.2"},
     "com.unity.burst": {"source": "builtin", "version": "2.0.0"},
     "com.unity.cinemachine": {"source": "builtin", "version": "6.6.0", "request": "3.1.8"},
@@ -60,6 +66,21 @@
     "com.unity.test-framework.performance": {"source": "builtin", "version": "6.6.0"}
   },
   "edges": {
+    "com.unity.render-pipelines.core": {
+      "com.unity.burst": "1.8.14", "com.unity.collections": "2.4.3",
+      "com.unity.modules.jsonserialize": "1.0.0", "com.unity.profiling.core": "1.0.3"
+    },
+    "com.unity.render-pipelines.universal": {
+      "com.unity.render-pipelines.core": "17.6.0", "com.unity.shadergraph": "17.6.0",
+      "com.unity.render-pipelines.universal-config": "17.6.0"
+    },
+    "com.unity.render-pipelines.universal-config": {
+      "com.unity.render-pipelines.core": "17.6.0"
+    },
+    "com.unity.shadergraph": {
+      "com.unity.render-pipelines.core": "17.6.0", "com.unity.searcher": "4.9.5",
+      "com.unity.graph-authoring": "1.0.0"
+    },
     "com.unity.addressables": {
       "com.unity.modules.assetbundle": "1.0.0", "com.unity.modules.imageconversion": "1.0.0",
       "com.unity.modules.jsonserialize": "1.0.0", "com.unity.modules.unitywebrequest": "1.0.0",

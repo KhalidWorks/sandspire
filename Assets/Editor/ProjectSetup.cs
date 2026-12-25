@@ -5,7 +5,7 @@ using UnityEditor.Build;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Rendering;
-
+using UnityEngine.Rendering.Universal;
 /// <summary>Builds the "Ascent" prototype room from code so the whole project is reproducible.</summary>
 public static class ProjectSetup
 {
@@ -16,6 +16,7 @@ public static class ProjectSetup
     [MenuItem("Sandspire/Setup Hero Import")]
     public static void SetupHeroImport()
     {
+        ConfigureRendering();
         var imp = AssetImporter.GetAtPath(HeroGlb);
         if (imp == null) { Debug.LogError("SANDSPIRE: hero glb missing"); return; }
         var so = new SerializedObject(imp);
@@ -44,7 +45,6 @@ public static class ProjectSetup
         SetupHeroImport();
         foreach (var d in new[] { "Assets/Settings", "Assets/Materials", "Assets/Scenes" })
             if (!AssetDatabase.IsValidFolder(d)) AssetDatabase.CreateFolder("Assets", Path.GetFileName(d));
-
         var settings = AssetDatabase.LoadAssetAtPath<DashSettings>(SettingsPath);
         if (settings == null)
         {
@@ -54,16 +54,13 @@ public static class ProjectSetup
         // the generator owns the defaults for now; feel tests are switched in-game (Settings panel)
         settings.tuning = new Sandspire.Core.DashTuning();
         EditorUtility.SetDirty(settings);
-
         var stone = Mat("Stone", new Color(0.23f, 0.2f, 0.27f));
         var stoneLight = Mat("StoneLight", new Color(0.36f, 0.31f, 0.38f));
         var back = Mat("BackWall", new Color(0.13f, 0.12f, 0.2f));
         var shard = Mat("Shard", new Color(0.35f, 0.95f, 1f), new Color(0.2f, 0.9f, 1.2f) * 1.6f);
         var gold = Mat("Gold", new Color(1f, 0.78f, 0.35f), new Color(1f, 0.6f, 0.2f) * 0.8f);
         var fx = FxMat("FxUnlit");
-
         var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-
         // lighting
         RenderSettings.ambientMode = AmbientMode.Trilight;
         RenderSettings.ambientSkyColor = new Color(0.55f, 0.5f, 0.7f);
@@ -81,7 +78,6 @@ public static class ProjectSetup
         rim.intensity = 0.7f;
         rim.shadows = LightShadows.None;
         rim.transform.rotation = Quaternion.Euler(20f, 150f, 0f);
-
         // room
         var room = new GameObject("Room").transform;
         Box(room, "Floor", new Vector3(0, -6f, 0), new Vector3(12, 12, 4), stoneLight);
@@ -96,7 +92,6 @@ public static class ProjectSetup
             var col = Box(room, "Column" + i, new Vector3(i % 2 == 0 ? -3.4f : 3.4f, 2.5f + i * 4.5f, 2.1f), new Vector3(0.7f, 3.2f, 0.6f), stone);
             Object.DestroyImmediate(col.GetComponent<Collider>());
         }
-
         // hero
         var heroGo = new GameObject("Hero");
         heroGo.transform.position = Vector3.zero;
@@ -124,12 +119,10 @@ public static class ProjectSetup
             AddSwordTrail(model.transform, fx);
         }
         else Debug.LogError("SANDSPIRE: hero asset failed to load");
-
         // targets: two on an up-right line, third above the ledge (reverse in the air)
         MakeTarget("Target1", new Vector3(1.5f, 4.0f, 0), shard, gold, fx);
         MakeTarget("Target2", new Vector3(3.1f, 7.0f, 0), shard, gold, fx);
         MakeTarget("Target3", new Vector3(-2.3f, 11.9f, 0), shard, gold, fx);
-
         // camera
         var camGo = new GameObject("Main Camera");
         camGo.tag = "MainCamera";
@@ -141,7 +134,6 @@ public static class ProjectSetup
         cam.nearClipPlane = 0.1f; cam.farClipPlane = 100f;
         camGo.transform.position = new Vector3(0, 4, -20);
         camGo.AddComponent<CinemachineBrain>();
-
         var vGo = new GameObject("CM Hero");
         vGo.transform.position = new Vector3(0, 4, -20);
         var vcam = vGo.AddComponent<CinemachineCamera>();
@@ -160,11 +152,9 @@ public static class ProjectSetup
         var comp = pc.Composition;
         comp.ScreenPosition = settings.heroScreenPos;
         pc.Composition = comp;
-
         var hud = new GameObject("HUD");
         hud.AddComponent<Metrics>();
         hud.AddComponent<HudOverlay>();
-
         EditorSceneManager.SaveScene(scene, ScenePath);
         EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
         ConfigurePlayer();
@@ -226,21 +216,30 @@ public static class ProjectSetup
         st.trail = tr;
         Debug.Log($"SANDSPIRE: sword trail on {sword.name} axis {axis} tip {tip.localPosition}");
     }
+    internal static void ConfigureRendering()
+    {
+        const string path = "Assets/Settings/AscentURP.asset";
+        var pipeline = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(path);
+        if (!pipeline) throw new System.InvalidOperationException("Missing Ascent URP pipeline: " + path);
+        GraphicsSettings.defaultRenderPipeline = pipeline;
+        var quality = AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/QualitySettings.asset")[0];
+        using var settings = new SerializedObject(quality);
+        var levels = settings.FindProperty("m_QualitySettings");
+        for (int i = 0; i < levels.arraySize; i++)
+            levels.GetArrayElementAtIndex(i)
+                .FindPropertyRelative("customRenderPipeline").objectReferenceValue = pipeline;
+        settings.ApplyModifiedPropertiesWithoutUndo();
+    }
 
-    static Material Mat(string name, Color c, Color? emission = null)
+    internal static Material Mat(string name, Color c, Color? emission = null)
     {
         string path = $"Assets/Materials/{name}.mat";
         var m = AssetDatabase.LoadAssetAtPath<Material>(path);
-        if (m == null)
-        {
-            var sh = GraphicsSettings.defaultRenderPipeline != null ? Shader.Find("Universal Render Pipeline/Lit") : Shader.Find("Standard");
-            m = new Material(sh);
-            AssetDatabase.CreateAsset(m, path);
-        }
-        m.color = c;
-        if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", c);
-        if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", 0.25f);
-        if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0.25f);
+        var shader = Shader.Find("Universal Render Pipeline/Lit");
+        if (!m) AssetDatabase.CreateAsset(m = new Material(shader), path);
+        if (m.shader != shader) m.shader = shader;
+        m.SetColor("_BaseColor", c);
+        m.SetFloat("_Smoothness", 0.25f);
         if (emission.HasValue)
         {
             m.EnableKeyword("_EMISSION");
@@ -251,15 +250,19 @@ public static class ProjectSetup
         return m;
     }
 
-    static Material FxMat(string name)
+    internal static Material FxMat(string name)
     {
         string path = $"Assets/Materials/{name}.mat";
         var m = AssetDatabase.LoadAssetAtPath<Material>(path);
-        if (m == null)
-        {
-            m = new Material(Shader.Find("Sprites/Default"));
-            AssetDatabase.CreateAsset(m, path);
-        }
+        var shader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
+        var color = m ? m.color : Color.white;
+        if (!m) AssetDatabase.CreateAsset(m = new Material(shader), path);
+        if (m.shader != shader) m.shader = shader;
+        m.SetColor("_BaseColor", color);
+        m.SetFloat("_Surface", 1);
+        m.SetFloat("_Cull", (float)CullMode.Off);
+        BaseShaderGUI.SetupMaterialBlendMode(m);
+        EditorUtility.SetDirty(m);
         return m;
     }
 
@@ -297,7 +300,6 @@ public static class ProjectSetup
         t.radius = 0.6f;
         t.shardMat = shard;
         t.streakMat = fx;
-
         var body = GameObject.CreatePrimitive(PrimitiveType.Cube);
         body.name = "Body";
         Object.DestroyImmediate(body.GetComponent<Collider>());
@@ -306,14 +308,12 @@ public static class ProjectSetup
         body.transform.localScale = new Vector3(0.7f, 0.7f, 0.7f);
         body.GetComponent<Renderer>().sharedMaterial = shard;
         t.body = body.GetComponent<Renderer>();
-
         var ring = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
         ring.name = "Base";
         Object.DestroyImmediate(ring.GetComponent<Collider>());
         ring.transform.SetParent(body.transform, false);
         ring.transform.localScale = new Vector3(1.25f, 0.08f, 1.25f);
         ring.GetComponent<Renderer>().sharedMaterial = gold;
-
         var psGo = new GameObject("Burst");
         psGo.transform.SetParent(go.transform, false);
         var ps = psGo.AddComponent<ParticleSystem>();
