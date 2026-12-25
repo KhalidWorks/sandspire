@@ -14,8 +14,8 @@ jobs:
         include:
           - {case: current-default, base: 36e3e1cc226d04118a27be349b60bd02ea83a043, candidate: bb909799a3b5b69b9fd691d8bc5a689f903c2ce0, force: 'no', expect: failure}
           - {case: current-autocrlf, base: 36e3e1cc226d04118a27be349b60bd02ea83a043, candidate: bb909799a3b5b69b9fd691d8bc5a689f903c2ce0, force: 'yes', expect: failure}
-          - {case: fixed-default, base: 8271688b2e1f677f3a0675654f22ffaec64614df, candidate: 864bb59f394a61bb5657f5377baee16cd415bb33, force: 'no', expect: success}
-          - {case: fixed-autocrlf, base: 8271688b2e1f677f3a0675654f22ffaec64614df, candidate: 864bb59f394a61bb5657f5377baee16cd415bb33, force: 'yes', expect: success}
+          - {case: fixed-default, base: 60d988343644e6255f6c93fbf0c8b7c241b333e7, candidate: 7f40288ff87daeb013a54c288d099019b8563445, force: 'no', expect: success}
+          - {case: fixed-autocrlf, base: 60d988343644e6255f6c93fbf0c8b7c241b333e7, candidate: 7f40288ff87daeb013a54c288d099019b8563445, force: 'yes', expect: success}
     name: ${{ matrix.case }}
     env:
       ATTEMPT: rehearsal-${{ matrix.case }}
