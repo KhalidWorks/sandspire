@@ -80,16 +80,11 @@ same and movement feels the same across swipe, dash, slide, landing and control 
 or video for visual changes in the chain.
 
 ## Owner-authorized deferral
-The Foundation comparison remains a single owner verdict on the original
-pre-extraction APK and the SHA-stamped post-PR-008C Ascent APK. Bind both
-APK identities, the reconciled build SHA, hosted receipts and the owner's
-device observations. Record the same-look and same-feel verdict only after
-the comparison. Preserve existing exact-head EditMode and seat requirements.
-
-While that verdict is pending, the owner may approve the controller's keyed
-Foundation deferral for the exact computed prerequisite rows and the current
-trusted plan receipt. Each affected claim and merge records that the verdict
-is pending. The deferral never records the verdict or opens the phase.
-PR-018A, PR-026F, PR-026G, PR-026I and successors gated by the controller
-remain outside this exception. Walking and shadow acceptance belong to ADR-0007
-and the later Gate 0 Gameplay device run.
+The owner-authorized Foundation deferral recorded in [PR-008D scope](../tasks/PR-008D.md) moves the pending
+phone comparison to Gate 0; it does not grant a PASS or open `phase.foundation`. The exact computed prerequisite
+rows and current trusted plan receipt are subject to the controller's keyed deferral; affected claims and merges
+record the pending verdict. PR-018A, PR-026F, PR-026G, PR-026I and controller-gated successors remain outside it.
+The single Ascent verdict above still compares the pre-extraction 0.2 APK and SHA-stamped post-PR-008C APK.
+Retain both APK identities, reconciled build SHA, hosted receipts, exact-candidate qualification, full active suite,
+seat receipt and the retired 29-case audit above. The separate [URP deferral](ADR-urp-acceptance-at-gate-0.md)
+remains traceable to Gate 0; its obligations are not replaced by this deferral.

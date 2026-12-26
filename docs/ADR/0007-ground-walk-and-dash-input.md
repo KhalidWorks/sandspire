@@ -1,110 +1,76 @@
-# ADR-0007 Ground walk and dash input
+# ADR-0007: Ground walk and dash input
 
-The owner approved charge-free ground walking for Gate 0 Gameplay. Tuning and phone acceptance remain pending.
-Use the fixed-step input and collision contracts below. DashModel continues to own aim, charge and dash release.
+Gate 0 contract for GDD §§4.1–4.3, 4.7–4.9, 11.4, 11.10–11.11, 14.2 and 15.4, 15.7–15.9.
+Implementation and tuning are deferred to downstream rows; appearance and feel await phone acceptance.
 
-## 1. Touch contract
+## Movement
 
-Use the portrait **safe area** as the input rectangle and normalize it to `x,y ∈ [0,1]`, with `y=0`
-at the bottom. The left walk zone is `x < 0.5` and `y ≤ 0.28`. The right zone is `x ≥ 0.5` and `y ≤
-0.28`. Both zones reach the center so either thumb can reach both directions from a one-handed grip.
-Direction is fixed at touch-down, including across the centerline. Arabic and English use the same
-physical directions. Test bottom-band heights of 24%, 28%, and 32% with the same drag threshold.
+PlayerMotor owns horizontal ground motion, acceleration, braking, ledge departure and configured airborne carry.
+Walking works with zero charges; it cannot initiate a sword hit, spend or refund a charge, or activate aim slowdown.
+Walk intent cannot steer in air or override dash, wall response or hit-stop. At support loss preserve the resolved
+horizontal departure velocity and any configured carry; no further walk acceleration applies in air. On release,
+brake at the configured rate; collision blocks walls. Existing dash, hit and recharge rules remain unchanged.
+PR-017B stores defaults and units in versioned balance settings: speed 4 units/s, acceleration 32 units/s² and
+braking 48 units/s², initial values for device tuning, not hard-coded behavior. Any carry settings are versioned too.
 
-### First gameplay touch down
+## Gesture transitions
 
-An interactive UI hit at touch-down owns that finger through up or cancel. Otherwise, the first
-touch starting inside the safe area owns gameplay. A low touch requests its side’s walk on the next
-eligible simulation step. Touches higher up wait for drag. There is no hold timer.
+One pointer is captured. At down, use the playable safe rectangle; its midpoint is `(xMin + xMax)/2`.
+Use Unity 6000.6.10f1 `Screen.safeArea` and `Rect.Contains` at the adapter boundary: minimum edges are included,
+maximum edges excluded. An outside or interactive UI down is rejected for that touch's lifetime; passive HUD is eligible.
+Left of midpoint requests world left; midpoint and right request world right, fixed at down. Arabic and English keep
+world directions and HUD positions unchanged. Other fingers cannot acquire or inherit capture until a fresh down.
 
-### Move
+| State and input | Transition |
+| --- | --- |
+| Eligible down | Capture; start stationary hold timer and remember down position and side; no walk yet. |
+| Pending or walking, drift below drag threshold | Remain stationary for hold purposes while within configured drift tolerance of down; beyond tolerance reset the hold timer until stationary again. Active walk retains its side. |
+| Pending, stationary time ≥ configured hold threshold | Enqueue quantized walk `-1` or `+1`; equality qualifies. |
+| Pending or walking, displacement ≥ drag threshold | Enqueue neutral walk first if walking, then aim start; aim takes precedence over hold at the same sample. |
+| Pending or walking, release below drag threshold | Enqueue neutral if walking; release capture, with no dash. |
+| Aim, move | Enqueue quantized aim update; do not generate walk. |
+| Aim, release | Enqueue one aim release and release capture; existing charge, buffering and rejection rules resolve it once. |
+| Any captured state, cancel | Clear capture and walk/aim; never synthesize a dash release. A fresh down is required. |
 
-At the first sample whose straight-line displacement from touch-down is **at least 4% of safe-area
-width**, clear walk and enter aim in the same ordered input transaction. Aim stays latched until up
-or cancel. Use the original down point for direction and length. Check the up sample too, so a fast
-flick can cross the threshold and release between rendered frames. Apply dash sensitivity or
-inversion after gesture classification.
+Evaluate the release sample for drag before release, so a fast flick can promote and resolve once. Drag equality
+qualifies. Thresholds, drift tolerance and their units belong to versioned balance settings and device acceptance.
+Aim wins simultaneous walk/aim transitions; promotion's neutral command precedes aim start in the same sample.
+A capture begun in air, on a wall or during dash may request walk, but motion waits for a grounded eligible step.
 
-### Up
+## Ordered simulation and lifecycle
 
-Below threshold, release clears walk or ends an inert tap. In aim, release submits the existing dash
-command with the quantized final aim. Existing charge, buffering, and rejection rules apply. Up and
-down before the same simulation step produce no walk displacement.
+Submit quantized walk and aim transitions through `ISimCommandSink` before the 120 Hz movement step. Preserve FIFO
+arrival order and `InputSampleId` for all same-step transitions, zero-step frames and hit-stop; never silently discard.
+Record each command's applied, rejected, replaced or dropped outcome, including overflow and lifecycle cleanup.
+Walk is `-1/0/+1`; quantize aim displacement as signed 16-bit components in 1/4096 safe-area widths, rounded to
+nearest with ties away from zero and saturated. `System.Math` supplies explicit quantization and `System.Array`
+supplies bounded ordered buffers. Aim slowdown applies only to actual aim under its existing budget.
 
-### Additional fingers
+Release clears capture and walk, resolving aim once. Cancel, focus loss, pause, layout change, room exit and run
+end clear capture, walk, queued stale input and buffered aim/dash without release; require a fresh touch on resume.
+Room/run entry starts neutral. For training reset by fall or button, reset takes precedence over all same-boundary
+input: drop and record stale commands, clear capture, walk intent and buffered aim/dash, restore entry motion and
+both interpolation snapshots, then create the new `RoomAttemptId` before the first step. Rearm only on a fresh touch.
 
-Later fingers can operate interactive UI. They cannot steer, replace, or inherit gameplay ownership.
-A finger already down must lift and start a new touch to acquire gameplay. A gameplay touch can
-cross passive HUD or interactive controls without transferring ownership or clicking them.
+Downstream references at the task base: `Assets/_Sandspire/Runtime/Foundation/FixedStepClock.cs`
+(`FixedStepClock.Advance`, `RequestHitStop`), `Assets/_Sandspire/Runtime/Gameplay.Unity/Legacy/DashModel.cs`
+(`DashModel.TryDash`, legacy behavior), and `Assets/_Sandspire/Runtime/Gameplay.Unity/Build/BuildSha.cs`
+(`BuildSha.IsValid`, SHA evidence). Preserve the stable-step 0 B and CPU budgets.
 
-### Cancel
+## Replay checklist for PR-026C–E
 
-OS cancel, focus loss, pause/modal opening, room exit/restart, or a safe-area/layout change clears
-ownership and walk/aim. Require a fresh down. A cancel never synthesizes a dash release. Preserve
-the host’s existing lifecycle rules for releases already submitted.
+- Record initial state, run seed, content, balance, generator and RNG versions and the pinned environment.
+- Record every quantized command with step index, within-step ordinal, `InputSampleId`, and outcome: applied,
+  rejected, replaced or dropped. Include resets, attempt IDs, applied settings and admitted timing including
+  zero-step frames, pause, hit-stop and unscaled aim-budget timing.
+- Replay commands in order without repeating touch classification or UI hit tests; compare resulting state and
+  ordered outcomes in the pinned environment. Explicitly reject incompatible versions; do not claim cross-platform parity.
+- PR-026C owns encoding. Cover promotion, hit-stop, reset and replay parity with fixed seeds and injected time.
 
-### Air, wall, active dash, or hit-stop
+## Device acceptance: PR-026F
 
-A low hold started airborne, wall-attached, or during a dash can remain held and begins walking only
-on the first eligible grounded step. It can promote to aim at any time. During hit-stop, capture
-touch transitions and release data in arrival order. Apply them at the next executed step. A hold
-completed entirely during the stop produces no walk displacement.
-
-### Aim slowdown
-
-Only actual aim activates the existing budget. Low hold leaves the budget refilling at the ordinary
-rate. Promotion stops walk immediately at the input boundary, even when the budget is exhausted or
-the eventual release is rejected.
-
-
-Keeping promotion in both walk zones preserves a quick dash from the same thumb position used to
-reposition. Immediate walking makes the hold responsive. Its tradeoff is a small grounded step
-before a slow drag crosses threshold, which should be measured on the phone.
-
-## 2. Simulation and replay
-
-Start with `groundWalkSpeed = 4.0 units/s`, `groundWalkAcceleration = 32 units/s²`, and
-`groundWalkDeceleration = 48 units/s²` in versioned Balance data. Test speed `3–5`, acceleration
-`24–48`, and deceleration `36–72`, changing one value at a time. The default reaches full speed in
-15 steps at 120 Hz. Release brakes at the configured rate. Promotion to aim clears player-authored
-walk velocity at the boundary. An accepted dash takes over movement under the existing dash rules.
-
-- **Support and collision.** Resolve commands at the ordered input boundary. Give an active dash and
-existing forced responses priority. Otherwise, apply walk only with valid ground support from the
-preceding completed step. Sweep along the support tangent, block into solid walls, and resolve equal
-contacts by existing time-of-contact and stable entity ordering. Ground walking into a wall stays
-grounded and blocked. Existing airborne contact rules own wall attachment. Use a walkable slope
-limit of **45°** from up and a **0.05-unit** downward support probe as initial config. A steeper
-face cannot supply ground support. A walkable slope uses the same configured speed along its
-tangent.
-- **Ledges and platforms.** Allow walking off a ledge. At support loss, switch to the ordinary fall,
-keep the resolved horizontal departure velocity, and apply no further walk acceleration in air. No
-snap across gaps, step-up, or separate jump. Sample supporting platform motion at fixed-step
-boundaries. Sweep the support carry delta through the same collision path before relative walking,
-including at rest. Drop the support reference when contact is lost. On ordinary walk-off, carry the
-platform’s horizontal step velocity into departure once. An accepted dash keeps its existing
-velocity rule.
-- **Combat, recharge, and landing.** Walk has no `dash_id`, sword sweep, hit, kill refund, or dash-
-budget increment. Ordinary enemy contact and hazards still apply. Recharge runs on the existing
-simulation clock at the existing rate, initially one charge per 144 executed steps below cap. Walk
-neither resets nor accelerates it. Landing ends the movement chain only. Walking and standing leave
-the existing score-chain timer and damage reset rules in force. Held walk can resume on the first
-eligible step after landing. Only dash segments enter the training sword sweep.
-- **Replay.** Record a versioned ordered command stream at execution boundaries. Walk intent is
-`-1/0/+1`; aim stores a signed 16-bit pair of displacement components in units of `1/4096` safe-area
-widths, rounded to nearest with ties away from zero and saturated. Classify gestures in the adapter
-and record the resulting commands. Record executed-step index, within-step order, resets and applied
-settings, plus the existing admitted timing, pause, hit-stop, and aim-budget inputs. Keep
-`InputSampleId` for diagnostic correlation. Replay feeds the same commands without re-running touch
-or UI hit testing. Compare ordered events and resulting state in the pinned reference environment,
-including combined walk-to-aim, zero-step frames, platform motion, hit-stop, and reset. Keep the
-existing 0 B stable-step and CPU budgets.
-
-
-## Device acceptance
-
-Use ADR-0006 for the post-extraction Ascent comparison. Record the stamped Gameplay APK SHA and active tuning.
-On the owner's phone, walk both ways one-handed with no charges, observe recharge, and pass a target without
-a hit. Dash from both zones. Verify UI isolation, cancellation, and control after landing and hit-stop.
-At the calibrated reference pose, compare the player's back-wall shadow in wall-plane coordinates.
-Accept displacement of at most 0.25 world units along each axis. Record the matched camera and pose.
+On a real Android phone use ARM64 IL2CPP, min SDK 26, target 36 and portrait. Record device and OS, safe areas,
+Arabic and English locales, effective settings, APK identity and matching session SHA, plus screenshot or video.
+Exercise both directions at zero charges, neutral hold and release, UI isolation, dash promotion both directions,
+braking at a ledge, target approach, and pause or reset while held. Judge direction indicators, readability and feel.
+Retain existing Gate 0 movement, charge and feel comparisons. Foundation Ascent comparison remains in ADR-0006.

@@ -85,9 +85,13 @@ Configuration values below are initial GDD values, not hard-coded constants.
 - Stable steps, dashes, hits and event dispatch allocate 0 B; budget ≤1.5 ms CPU per step and ≤3 ms/frame at 60 FPS. The single simulation event bus has two capacity partitions: combat 128 events/step and a room queue of 512 events; the bus owns both partitions and SimulationHost manages their simulation lifecycle. Secondary-effect depth is 4. Overflow is a critical test failure; never silently drop damage or death. High-level AI runs at 10–20 Hz, target search at
   5–10 Hz, while movement, collision and combat timers run at 120 Hz.
 
-The ordered input boundary applies quantized walk intent and combined walk-to-aim promotion before movement.
-PlayerMotor owns walk state and support carry. DashModel owns aim, charge and release. Reset clears walk intent.
-Replay uses applied commands in step and arrival order and records resets and settings. See ADR-0007.
+The adapter submits quantized walk and aim transitions through `ISimCommandSink` before the 120 Hz movement step.
+SimulationHost preserves FIFO arrival and `InputSampleId`, including same-step transitions, zero-step frames and hit-stop.
+Record each command as applied, rejected, replaced or dropped; no silent overflow. ADR-0007 defines precedence and cleanup.
+Release, cancel, focus loss, pause and room/run boundaries clear capture and intent as specified there. Training reset clears
+stale queue and buffered aim/dash, restores entry motion and both snapshots before a fresh touch in the new `RoomAttemptId`.
+Replay records step and within-step ordinal, quantized payload, initial state, seed, versions, timing, resets and applied settings;
+it requires matching outcomes in the pinned environment and explicitly rejects incompatible versions. Encoding is PR-026C.
 
 ## 2. State ownership and identifiers
 
