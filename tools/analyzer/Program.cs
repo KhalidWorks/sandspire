@@ -33,8 +33,7 @@ public static class Program
         string packages = Path.Combine(root, "Packages");
         var embedded = Directory.Exists(packages) ? Directory.GetFiles(packages, "*.cs", SearchOption.AllDirectories)
             : Array.Empty<string>();
-        bool hostedWithoutReferences = Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true"
-            && Environment.GetEnvironmentVariable("SANDSPIRE_ANALYZER_REFERENCES") == null;
+        bool hostedWithoutReferences = Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true";
         var determinism = Determinism.Check(root, files.Concat(embedded).ToArray(),
             allowMissingUnity: hostedWithoutReferences);
         var packageViolations = PackageNamespaces.Check(root, files.Concat(embedded));

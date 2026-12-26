@@ -4,7 +4,6 @@ using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Sandspire.Analyzer;
-
 static class DeterminismTests
 {
     const string Gameplay = "Sandspire.Gameplay.Unity";
@@ -144,11 +143,13 @@ static class DeterminismTests
             partial class Data { string M() => name; float N() => Math.Abs(Clamp01(0)); }
             class Vector3 {}
             """);
-        var runtime = Determinism.RuntimeReferences().ToArray();
-        var strict = Determinism.Check(root, [file], runtime);
+        var runtime = Determinism.RuntimeReferences().ToArray(); var strict = Determinism.Check(root, [file], runtime);
         Check(strict.Count > 0 && strict.All(d => d.Rule == "DET901"), string.Join("\n", strict));
         var partial = Determinism.Check(root, [file], runtime, allowMissingUnity: true);
         Check(partial.Count == 11 && partial.All(d => d.Rule == "DET902"), string.Join("\n", partial));
+        var (exit, output) = Tests.Run("env", $"GITHUB_ACTIONS=true SANDSPIRE_ANALYZER_REFERENCES= dotnet " +
+            $"\"{Path.Combine(AppContext.BaseDirectory, "Analyzer.dll")}\" \"{root}\"", ".");
+        Check(exit == 0 && output.Split(" DET902 ").Length - 1 == 11, output);
         File.AppendAllText(file, "\n" + """
             class Broken { Awaitable<int, int> Wrong; InputAction.Misspelled Nested; UnityEngine.Vectro3 Type; }
             class More { float M() => Time.deltaTime + ClampO1(0); object N(Vector3 v) => v?.GetComponent<Data>(); }

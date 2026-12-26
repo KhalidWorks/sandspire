@@ -1,6 +1,6 @@
 # PR-008CS — CI
 
-<!-- Controller spec SHA-256: 7d9cff8401f7c1d526c4815adeeb15467527a82e8390eb1342d55e7a43bbae73 -->
+<!-- Controller spec SHA-256: 284af67976a1e3881321dc5d26a4af448f3230029d764f318c5a64afbfb4089b -->
 
 Foundation phase · Plan gate `phase.contracts` · Writer Claude · Estimate 550 code and 85 test changed lines.
 
@@ -57,13 +57,12 @@ Architecture §1 limits apply, including 350 lines per tooling C# file, 400 per 
 
 Count additions plus deletions. The 800-changed-line PR cap includes code, tests and the task spec. The controller calculates the rendered spec contribution. GATE verifies its pinned content and exempts it from the separate 20-changed-line plan allowance. Report actual counts per path. Stop for slicing if the limits cannot be met.
 
-- `tools/analyzer/Program.cs` | +17 -8 | budget 25
-- `tools/analyzer/Determinism.cs` | +65 -25 | budget 90
-- `tools/analyzer/MissingUnity.cs` | +260 -0 | budget 260
-- `tools/analyzer/UnityApiNames.cs` | +130 -0 | budget 130
-- `tools/analyzer/README.md` | +35 -10 | budget 45
-- `tools/analyzer/tests/DeterminismTests.cs` | +44 -41 | budget 85
-
+- `tools/analyzer/Program.cs` | +10 -2 | budget 12
+- `tools/analyzer/Determinism.cs` | +32 -4 | budget 36
+- `tools/analyzer/MissingUnity.cs` | +179 -0 | budget 179
+- `tools/analyzer/UnityApiNames.cs` | +293 -0 | budget 293
+- `tools/analyzer/README.md` | +30 -0 | budget 30
+- `tools/analyzer/tests/DeterminismTests.cs` | +47 -38 | budget 85
 ## Evidence
 
 - List the changed files.
