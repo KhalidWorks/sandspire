@@ -44,7 +44,7 @@ public static class Determinism
     }
 
     public static IReadOnlyList<Diagnostic> Check(string root, string[] files,
-        IEnumerable<MetadataReference> references = null)
+        IEnumerable<MetadataReference> references = null, bool allowMissingUnity = false)
     {
         var sources = files.Select(file => (File: file, Owner: Analysis.Assembly(root, file)))
             .Where(s => Boundaries.Pure.Contains(s.Owner) || s.Owner == GameplayOwner)
@@ -54,7 +54,10 @@ public static class Determinism
         var trees = sources.Keys.Select(file => CSharpSyntaxTree.ParseText(File.ReadAllText(file), path: file));
         var compilation = CSharpCompilation.Create("Sandspire.Determinism", trees, references ?? ReferenceCache.Value,
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+        bool missingUnity = allowMissingUnity && !compilation.ReferencedAssemblyNames.Any(a =>
+            a.Name == "UnityEngine" || a.Name.StartsWith("UnityEngine.", StringComparison.Ordinal));
         var findings = new HashSet<Diagnostic>();
+        var deferred = new List<Diagnostic>();
         var models = compilation.SyntaxTrees.Select(tree => compilation.GetSemanticModel(tree)).ToArray();
         var collections = new UnorderedEnumeration(models);
         foreach (var model in models)
@@ -62,16 +65,38 @@ public static class Determinism
             var tree = model.SyntaxTree;
             string path = Path.GetRelativePath(root, tree.FilePath).Replace('\\', '/');
             if (IsUnchangedRelocation(tree, path, sources[tree.FilePath])) continue;
-            foreach (var diagnostic in model.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error))
-                Report(findings, path, diagnostic.Location, ("DET901", diagnostic.GetMessage()));
+            CheckCompiler(model, path, missingUnity && sources[tree.FilePath] == GameplayOwner, (findings, deferred));
             var inactive = tree.GetRoot().DescendantTrivia().Where(t => t.IsKind(SyntaxKind.DisabledTextTrivia));
             foreach (var trivia in inactive)
                 Report(findings, path, trivia.GetLocation(),
                     ("DET900", "inactive source requires manual review"));
             CheckTree(model, (findings, path), sources[tree.FilePath], collections);
         }
-        return findings.OrderBy(f => f.Path, StringComparer.Ordinal).ThenBy(f => f.Line)
+        return findings.Concat(deferred).OrderBy(f => f.Path, StringComparer.Ordinal).ThenBy(f => f.Line)
             .ThenBy(f => f.Rule, StringComparer.Ordinal).ThenBy(f => f.Message, StringComparer.Ordinal).ToArray();
+    }
+
+    static void CheckCompiler(SemanticModel model, string path, bool missingUnity,
+        (HashSet<Diagnostic> Fatal, List<Diagnostic> Deferred) results)
+    {
+        foreach (var diagnostic in model.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error))
+        {
+            if (missingUnity && MissingUnity.IsDependent(model, diagnostic))
+            {
+                results.Deferred.Add(new Diagnostic(path, diagnostic.Location.GetLineSpan().StartLinePosition.Line + 1,
+                    "DET902", $"{diagnostic.Id} requires Unity metadata: {diagnostic.GetMessage()}"));
+                MissingUnity.CheckForbidden(model, diagnostic, (location, banned) =>
+                    Report(results.Fatal, path, location, ("DET001", $"forbidden API {banned}")));
+            }
+            else
+            {
+                var message = diagnostic.GetMessage();
+                if (missingUnity && diagnostic.Id is
+                    "CS0103" or "CS0234" or "CS0246" or "CS0400" or "CS0426" or "CS1061")
+                    message = $"{diagnostic.Id} {message} Check the name or run with pinned Unity references.";
+                Report(results.Fatal, path, diagnostic.Location, ("DET901", message));
+            }
+        }
     }
 
     static bool IsUnchangedRelocation(SyntaxTree tree, string path, string owner)

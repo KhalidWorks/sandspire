@@ -33,14 +33,19 @@ public static class Program
         string packages = Path.Combine(root, "Packages");
         var embedded = Directory.Exists(packages) ? Directory.GetFiles(packages, "*.cs", SearchOption.AllDirectories)
             : Array.Empty<string>();
-        var determinism = Determinism.Check(root, files.Concat(embedded).ToArray());
+        bool hostedWithoutReferences = Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true";
+        var determinism = Determinism.Check(root, files.Concat(embedded).ToArray(),
+            allowMissingUnity: hostedWithoutReferences);
         var packageViolations = PackageNamespaces.Check(root, files.Concat(embedded));
         foreach (var error in boundaries) Console.WriteLine(error);
         foreach (var finding in violations) Console.WriteLine(finding);
         foreach (var diagnostic in determinism) Console.WriteLine(diagnostic);
         foreach (var diagnostic in packageViolations) Console.WriteLine(diagnostic);
         int count = violations.Length + boundaries.Count + packageViolations.Count
-            + determinism.Count(d => d.Rule != "DET900");
+            + determinism.Count(d => d.Rule is not ("DET900" or "DET902"));
+        int deferred = determinism.Count(d => d.Rule == "DET902");
+        if (deferred != 0)
+            Console.WriteLine($"Analyzer: {deferred} diagnostics require Unity metadata, full binding pending");
         Console.WriteLine($"Analyzer: {(count == 0 ? "PASS" : "FAIL")} ({count} violations)");
         return count == 0 ? 0 : 1;
     }

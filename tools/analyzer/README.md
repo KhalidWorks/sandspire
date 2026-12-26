@@ -155,3 +155,33 @@ including its namespace qualifiers, and use an ordinary `using System.Threading.
 in its declaration context. Alias, static and global imports, nongeneric Task,
 Task members (including inherited members) and other threading APIs remain banned.
 Type arguments, other declarations, compiler errors, inactive and dynamic source, and all other determinism checks still apply.
+
+### Fast checks without Unity references
+
+On GitHub Actions, with neither Unity engine metadata nor an explicit reference
+override, Gameplay.Unity can report DET902 for compiler errors attributable
+to missing engine binding. The analyzer prints each original compiler code and
+message and the total. DET902 means the result is partial and requires the
+reference-backed local gate and the pinned Unity compile. Pure assemblies
+retain strict compiler diagnostics in this mode. The default outside Actions
+and all runs with an explicit reference override remain strict.
+
+The analyzer keeps running semantic determinism checks with available symbols,
+the syntax-level checks for unresolved Unity Time and Random references, and
+the existing boundary and package checks. DET902 does not satisfy the local
+gate or prove that Unity overloads, members, or conditional branches compile.
+With matching metadata, compiler errors are fatal and the full determinism
+rules run on resolved symbols.
+
+The index groups public engine types and namespaces, commonly used input and
+URP types, and selected inherited and static-import names. Ordinary member calls
+on known Unity receivers need no index additions. Gameplay.Unity ownership still
+controls eligibility. Content, Contracts and UI Toolkit code follows its own
+assembly and package rules.
+
+An unclassified name error stays fatal as DET901 with the compiler message and
+“Check the name or run with pinned Unity references.” If the pinned references
+confirm the API, use a qualified or receiver-based form the classifier supports
+where applicable, or add the verified identifier to the appropriate group.
+Roslyn can stop at a missing receiver or alias. The strict run checks member
+names, extensions and overloads that Roslyn could not check in Actions.
