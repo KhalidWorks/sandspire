@@ -29,12 +29,9 @@ namespace Sandspire.Editor.Generators
             ("Sandspire.Tests.Core", "references", "UnityEditor.TestRunner"),
             ("Sandspire.Tests.Editor", "references", "UnityEngine.TestRunner"),
             ("Sandspire.Tests.Editor", "references", "UnityEditor.TestRunner"),
-            ("Sandspire.Tests.EditMode", "references", "UnityEngine.TestRunner"),
-            ("Sandspire.Tests.EditMode", "references", "UnityEditor.TestRunner"),
             ("Sandspire.Tests.PlayMode", "references", "UnityEngine.TestRunner"),
             ("Sandspire.Tests.Core", "precompiledReferences", "nunit.framework.dll"),
             ("Sandspire.Tests.Editor", "precompiledReferences", "nunit.framework.dll"),
-            ("Sandspire.Tests.EditMode", "precompiledReferences", "nunit.framework.dll"),
             ("Sandspire.Tests.PlayMode", "precompiledReferences", "nunit.framework.dll"),
             ("Sandspire.Tests.Core", "references", "Unity.PerformanceTesting"),
             ("Sandspire.Tests.Editor", "references", "Unity.PerformanceTesting"),
@@ -111,9 +108,9 @@ namespace Sandspire.Editor.Generators
         private static void AddAssembly(IDictionary<string, string> files, string module, string folder)
         {
             string name = Prefix + module;
-            string references = string.Join(", ", Dependencies(module)
+            string references = string.Concat(AssemblyReferences(module)
                 .OrderBy(reference => reference, StringComparer.Ordinal)
-                .Select(reference => $"\"{Prefix}{reference}\""));
+                .Select((reference, index) => RenderReference(module, reference, index)));
             bool editorOnly = module is "Editor" or "Tests.Core" or "Tests.Editor";
             bool pure = Array.IndexOf(RuntimeModules, module) is >= 0 and < 12;
             string platforms = editorOnly ? "\"Editor\"" : "";
@@ -123,6 +120,19 @@ namespace Sandspire.Editor.Generators
                 $" \"includePlatforms\": [{platforms}], \"autoReferenced\": false, \"overrideReferences\": true, \"noEngineReferences\": {(pure ? "true" : "false")}{constraints}}}\n");
             if (module is not ("Composition" or "Editor" or "Tests.Editor"))
                 AddAssemblyInfo(files, module, folder);
+        }
+
+        private static string RenderReference(string module, string reference, int index)
+        {
+            if (index == 0) return $"\"{reference}\"";
+            string separator = module == "Gameplay.Unity" && index % 4 == 2 ? ",\n  " : ", ";
+            return $"{separator}\"{reference}\"";
+        }
+
+        private static IEnumerable<string> AssemblyReferences(string module)
+        {
+            var targets = Dependencies(module).Select(reference => Prefix + reference);
+            return module == "Gameplay.Unity" ? targets.Append("Unity.InputSystem") : targets;
         }
 
         private static void AddAssemblyInfo(IDictionary<string, string> files, string module, string folder)

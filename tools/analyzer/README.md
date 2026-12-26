@@ -146,11 +146,4 @@ actual targets in the compiled Editor and relevant player configurations,
 including assembly visibility, defines, dynamic calls and external wrappers.
 Use matching Unity DLLs and re-run the analyzer after resolving metadata gaps.
 
-The 0.2 waivers match the two full legacy paths, their owners, the reviewed
-imports and the token signatures of ProjectSetup.BuildAll and HeroController's
-OnEnable and ReadInput. Resolved references must also match the reviewed symbols.
-Token signatures preserve inferred-member contexts and occurrence counts
-without depending on Unity package DLLs. Formatting
-and comments are outside the signature. A token change in a reviewed method
-invalidates the waiver. Known unresolved legacy type names outside those
-methods are also checked in those files. PR-008B owns removal of both waivers.
+PR-008B removed both 0.2 package waivers. Gameplay.Unity owns Input System use.

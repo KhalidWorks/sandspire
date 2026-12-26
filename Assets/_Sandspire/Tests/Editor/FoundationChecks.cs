@@ -30,7 +30,6 @@ namespace Sandspire.Tests.Editor
             public List<(string path, AssemblyDefinition assembly)> Sources = new List<(string, AssemblyDefinition)>();
             public Dictionary<string, List<string>> Guids = new Dictionary<string, List<string>>();
             public (string, string)[] Membership = Array.Empty<(string, string)>();
-            public (string, string)[] Baseline = Array.Empty<(string, string)>();
             public Dictionary<string, int> Quotas = new Dictionary<string, int>();
             public (string, string, string)[] External = Array.Empty<(string, string, string)>();
             public HashSet<string> Pure = new HashSet<string>();
@@ -53,16 +52,12 @@ namespace Sandspire.Tests.Editor
             context.Membership = ProductionMembership().Concat(TestAssemblyReferenceAllowlist.Entries
                 .Select(entry => (entry.SourceAssembly, entry.TargetAssembly)))
                 .ToArray();
-            context.Baseline = new[] { ("Sandspire.Tests.EditMode", "Sandspire.Core") };
             foreach (var group in TestAssemblyReferenceAllowlist.Entries.GroupBy(entry => entry.SourceAssembly))
             {
                 Require(group.Select(entry => entry.Quota).Distinct().Count() == 1,
                     group.Key + ": conflicting shared policy quotas");
                 context.Quotas.Add(group.Key, group.First().Quota);
             }
-            Require(!context.Quotas.ContainsKey("Sandspire.Tests.EditMode"),
-                "Sandspire.Tests.EditMode: shared and legacy quota collision");
-            context.Quotas.Add("Sandspire.Tests.EditMode", 1);
             context.External = FoundationLayout.ExternalReferences;
             context.Pure = new HashSet<string>(new[] { "Foundation", "Contracts", "Movement", "Combat", "Skills",
                 "Enemies", "Bosses", "Rooms", "Economy", "Progression", "Runs", "Content" }
@@ -91,7 +86,7 @@ namespace Sandspire.Tests.Editor
             // Architecture section 3, rows 17–18: Composition uses runtime modules; Editor uses production modules.
             var targets = new Dictionary<string, string[]>
             {
-                ["Foundation"] = Array.Empty<string>(), ["Core"] = Array.Empty<string>(),
+                ["Foundation"] = Array.Empty<string>(),
                 ["Contracts"] = new[] { "Foundation" },
                 ["Movement"] = new[] { "Foundation", "Contracts" },
                 ["Combat"] = new[] { "Foundation", "Contracts", "Movement" },
@@ -188,8 +183,7 @@ namespace Sandspire.Tests.Editor
                 {
                     Require(IsTest(source) || !IsTest(target),
                         $"Production assembly references tests: {source} -> {target}");
-                    Require(context.Membership.Contains((source, target)) ||
-                        (source == "Sandspire.Tests.EditMode" && context.Baseline.Contains((source, target))),
+                    Require(context.Membership.Contains((source, target)),
                         $"{source} -> {target}: missing policy membership");
                     resolved.Add(target);
                 }

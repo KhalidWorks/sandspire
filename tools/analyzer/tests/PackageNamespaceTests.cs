@@ -49,7 +49,7 @@ static class PackageNamespaceTests
     {
         PreservesPackageSourceCoverage(Path.Combine(root, "coverage"));
         BindsRestrictedSymbols(Path.Combine(root, "binding"));
-        AcceptsOnlyCurrentLegacyUses(Path.Combine(root, "legacy"));
+        RejectsRetiredWaivers(Path.Combine(root, "legacy"));
         PreservesOnlyMovedNamespaces(Path.Combine(root, "boundaries"));
     }
 
@@ -147,45 +147,22 @@ static class PackageNamespaceTests
             "unstable bound diagnostics");
     }
 
-    static void AcceptsOnlyCurrentLegacyUses(string root)
+    static void RejectsRetiredWaivers(string root)
     {
-        LegacyMutations(Path.Combine(root, "camera"), "Assets/Editor/ProjectSetup.cs", [
-            ("class ProjectSetup", "class ProjectSetupCopy"),
-            ("void BuildAll()", "void BuildOther()"),
-            ("CinemachineBrain", "CinemachineCamera"),
-            ("using Unity.Cinemachine;", "using static Unity.Cinemachine.LensSettings;"),
-            ("vcam.Lens = lens;", "vcam.Lens = lens; vcam.Lens = lens;"),
-            ("pc.Composition = comp;", "pc.Composition = comp; pc.Damping = default;")
-        ]);
-        LegacyMutations(Path.Combine(root, "input"), "Assets/Scripts/HeroController.cs", [
-            ("class HeroController", "class OtherController"),
-            ("void OnEnable()", "void OnDisable()"),
-            ("void OnEnable()", "void Extra() { EnhancedTouchSupport.Enable(); } void OnEnable()"),
-            ("EnhancedTouchSupport.Enable()", "EnhancedTouchSupport.Disable()"),
-            ("ETouch = UnityEngine.InputSystem.EnhancedTouch.Touch;", "ETouch = UnityEngine.InputSystem.Mouse;"),
-            ("var mouse = Mouse.current;", "var mouse = Mouse.current; var another = Mouse.current;"),
-            ("t.startScreenPosition", "t.screenPosition"),
-            ("using UnityEngine.InputSystem;", "using UnityEngine.InputSystem; using UnityEngine.InputSystem;")
-        ]);
-    }
-
-    static void LegacyMutations(string root, string path, (string Before, string After)[] mutations)
-    {
-        string original = File.ReadAllText(path);
+        const string editor = "Assets/_Sandspire/Editor/BuildTools/ProjectSetup.cs";
+        const string hero = "Assets/_Sandspire/Runtime/Gameplay.Unity/Legacy/HeroController.cs";
         var references = Determinism.RuntimeReferences().ToArray();
-        int Count(string target, string source) =>
-            PackageNamespaces.Check(root, [Write(root, target, source)], references).Count;
-        Tests.Check(Count(path, original) == 0, "current legacy source: " + path);
-        Tests.Check(Count("Assets/Copy/" + path[7..], original) > 0, "copied path: " + path);
-        foreach (var (before, after) in mutations)
-        {
-            Tests.Check(original.Contains(before, StringComparison.Ordinal), "stale fixture: " + before);
-            Tests.Check(Count(path, original.Replace(before, after, StringComparison.Ordinal)) > 0,
-                "legacy mutation: " + after);
-        }
-
-        Write(root, Path.GetDirectoryName(path)! + "/Owner.asmdef", """{"name":"Other"}""");
-        Tests.Check(Count(path, original) > 0, "changed owner: " + path);
+        int Count(string path, string source) =>
+            PackageNamespaces.Check(root, [Write(root, path, source)], references).Count;
+        Tests.Check(Count(editor, File.ReadAllText(editor)) == 0, "moved setup");
+        Tests.Check(Count(editor, "using Unity.Cinemachine;") == 1, "Cinemachine in BuildTools");
+        Tests.Check(Count("Assets/Editor/ProjectSetup.cs", "using Unity.Cinemachine;") == 1, "old camera path");
+        string input = File.ReadAllText(hero);
+        Tests.Check(Count("Assets/Scripts/HeroController.cs", input) > 0, "old input path");
+        Tests.Check(Count(hero, input) > 0, "input without Gameplay.Unity ownership");
+        Write(root, Path.GetDirectoryName(hero)! + "/Owner.asmdef", """{"name":"Sandspire.Gameplay.Unity"}""");
+        Tests.Check(Count(hero, input) == 0, "input under Gameplay.Unity");
+        Tests.Check(Count(hero, "using DG.Tweening;\n" + input) > 0, "other package still forbidden");
     }
 
     static void PreservesOnlyMovedNamespaces(string root)

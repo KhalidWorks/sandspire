@@ -3,6 +3,7 @@
     "references": [
         "Sandspire.Contracts",
         "Sandspire.Foundation",
+        "Sandspire.Gameplay.Unity",
         "Unity.PerformanceTesting",
         "UnityEditor.TestRunner",
         "UnityEngine.TestRunner"

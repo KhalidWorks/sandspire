@@ -140,7 +140,7 @@ function Start-AndroidBuild {
     $quotedProject = '"' + ($Project -replace '(\\+)$', '$1$1') + '"'
     $quotedLog = '"' + $Summary.log + '"'
     $arguments = @('-batchmode', '-projectPath', $quotedProject, '-buildTarget', 'Android',
-        '-executeMethod', 'BuildScript.BuildTrustedAndroid', '-logFile', $quotedLog)
+        '-executeMethod', 'Sandspire.Editor.BuildTools.BuildScript.BuildTrustedAndroid', '-logFile', $quotedLog)
     $process = Start-Process -FilePath $Editor -ArgumentList $arguments -PassThru -ErrorAction Stop
     $process.WaitForExit()
     $Summary.unityExitCode = $process.ExitCode
