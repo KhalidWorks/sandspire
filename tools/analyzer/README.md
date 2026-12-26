@@ -155,3 +155,31 @@ including its namespace qualifiers, and use an ordinary `using System.Threading.
 in its declaration context. Alias, static and global imports, nongeneric Task,
 Task members (including inherited members) and other threading APIs remain banned.
 Type arguments, other declarations, compiler errors, inactive and dynamic source, and all other determinism checks still apply.
+
+### Fast checks without Unity references
+
+On GitHub Actions, Gameplay.Unity can report DET902 when the effective compilation
+resolves no Unity engine assembly. An unset `SANDSPIRE_ANALYZER_REFERENCES` uses
+staged modules if present. An empty override selects no additional references.
+A nonempty override selects the listed DLLs. Empty entries and invalid DLLs are fatal.
+Local runs and resolved engine identities (UnityEngine and UnityEngine.*Module)
+use strict compiler diagnostics, including with partial metadata. Pure owners stay strict.
+
+Roslyn binds the source again against a small surface of pinned built-in APIs.
+An eligible compiler error becomes DET902 when the second binding removes it
+and identifies a Unity origin at the affected use. DET902 means "not verified here".
+Each entry includes a relative path, line, compiler ID and reason. The analyzer
+counts these entries separately from violations.
+
+Both bindings are checked for determinism, including Time and Random and Unity
+types reached through another owner. Metrics, ownership and package namespace
+checks still run. Downstream compiler errors and unsupported uses remain fatal.
+
+The reduced binding pass can accept source that real Unity metadata rejects.
+Overload resolution, pattern reachability, constraints and ambiguity are known
+and accepted limits of the reduced pass. The reference-backed local gate and
+hosted Unity compile are both required before merge and decide these cases.
+
+For the reference-backed run, set `SANDSPIRE_ANALYZER_REFERENCES` to the absolute
+paths of the pinned Unity DLLs, joined by the OS path separator, and run
+`python3 tools/ci/run_all.py`.

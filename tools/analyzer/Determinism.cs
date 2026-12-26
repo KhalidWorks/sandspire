@@ -44,33 +44,39 @@ public static class Determinism
     }
 
     public static IReadOnlyList<Diagnostic> Check(string root, string[] files,
-        IEnumerable<MetadataReference> references = null)
+        IEnumerable<MetadataReference> references = null, bool allowMissingUnity = false)
     {
         var sources = files.Select(file => (File: file, Owner: Analysis.Assembly(root, file)))
             .Where(s => Boundaries.Pure.Contains(s.Owner) || s.Owner == GameplayOwner)
             .ToDictionary(s => s.File, s => s.Owner, StringComparer.Ordinal);
-        if (sources.Count == 0) return Array.Empty<Diagnostic>();
 
         var trees = sources.Keys.Select(file => CSharpSyntaxTree.ParseText(File.ReadAllText(file), path: file));
         var compilation = CSharpCompilation.Create("Sandspire.Determinism", trees, references ?? ReferenceCache.Value,
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+        var probe = MissingUnity.Probe(compilation, allowMissingUnity);
         var findings = new HashSet<Diagnostic>();
+        var deferred = new List<Diagnostic>();
         var models = compilation.SyntaxTrees.Select(tree => compilation.GetSemanticModel(tree)).ToArray();
         var collections = new UnorderedEnumeration(models);
+        var reboundCollections = probe == null ? null :
+            new UnorderedEnumeration(probe.SyntaxTrees.Select(tree => probe.GetSemanticModel(tree)));
         foreach (var model in models)
         {
             var tree = model.SyntaxTree;
             string path = Path.GetRelativePath(root, tree.FilePath).Replace('\\', '/');
             if (IsUnchangedRelocation(tree, path, sources[tree.FilePath])) continue;
-            foreach (var diagnostic in model.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error))
-                Report(findings, path, diagnostic.Location, ("DET901", diagnostic.GetMessage()));
+            var rebound = probe?.GetSemanticModel(tree);
+            bool canDefer = sources[tree.FilePath] == GameplayOwner;
+            bool checkRebound = MissingUnity.Report(model, rebound, (path, canDefer), (findings, deferred));
             var inactive = tree.GetRoot().DescendantTrivia().Where(t => t.IsKind(SyntaxKind.DisabledTextTrivia));
             foreach (var trivia in inactive)
                 Report(findings, path, trivia.GetLocation(),
                     ("DET900", "inactive source requires manual review"));
-            CheckTree(model, (findings, path), sources[tree.FilePath], collections);
+            CheckTree(model, (findings, path), sources[tree.FilePath], (collections, false));
+            if (checkRebound)
+                CheckTree(rebound, (findings, path), sources[tree.FilePath], (reboundCollections, true));
         }
-        return findings.OrderBy(f => f.Path, StringComparer.Ordinal).ThenBy(f => f.Line)
+        return findings.Concat(deferred).OrderBy(f => f.Path, StringComparer.Ordinal).ThenBy(f => f.Line)
             .ThenBy(f => f.Rule, StringComparer.Ordinal).ThenBy(f => f.Message, StringComparer.Ordinal).ToArray();
     }
 
@@ -88,7 +94,7 @@ public static class Determinism
         var configured = Environment.GetEnvironmentVariable("SANDSPIRE_ANALYZER_REFERENCES");
         var unity = configured == null && Directory.Exists(staged)
             ? Directory.GetFiles(staged, "UnityEngine.*Module.dll") : [];
-        var extra = configured?.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries) ?? [];
+        var extra = string.IsNullOrEmpty(configured) ? [] : configured.Split(Path.PathSeparator);
         return RuntimeReferences().Concat(unity.Concat(extra).Distinct(StringComparer.Ordinal)
             .OrderBy(f => f, StringComparer.Ordinal).Select(f => MetadataReference.CreateFromFile(f)));
     }
@@ -96,17 +102,21 @@ public static class Determinism
     public static IEnumerable<MetadataReference> RuntimeReferences()
     {
         var runtime = Path.GetDirectoryName(typeof(object).Assembly.Location);
-        return Directory.GetFiles(runtime!, "*.dll").OrderBy(f => f, StringComparer.Ordinal)
+        var trusted = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator);
+        return trusted.Where(f => Path.GetDirectoryName(f) == runtime).Distinct()
+            .OrderBy(f => f, StringComparer.Ordinal)
             .Select(f => MetadataReference.CreateFromFile(f));
     }
 
     static void CheckTree(SemanticModel model, (HashSet<Diagnostic> Findings, string Path) output, string owner,
-        UnorderedEnumeration collections)
+        (UnorderedEnumeration Collections, bool IsProbe) mode)
     {
-        bool startupReader = owner == GameplayOwner && output.Path == GameplayPath + "Build/BuildShaReader.cs";
+        bool startupReader = (owner, output.Path) == (GameplayOwner, GameplayPath + "Build/BuildShaReader.cs");
         foreach (var node in model.SyntaxTree.GetRoot().DescendantNodes())
         {
             CheckSymbol(model, node, output, startupReader);
+            if (mode.IsProbe && MissingUnity.UnsupportedUse(model, node) is { } reason)
+                Report(output.Findings, output.Path, node.GetLocation(), ("DET901", reason));
             if (node is not (CommonForEachStatementSyntax or InvocationExpressionSyntax or QueryExpressionSyntax))
                 continue;
             var operation = model.GetOperation(node);
@@ -114,11 +124,15 @@ public static class Determinism
                 operation is IForEachLoopOperation { Collection.Type.TypeKind: TypeKind.Dynamic })
                 Report(output.Findings, output.Path, node.GetLocation(),
                     ("DET900", "dynamic dispatch requires manual review"));
-            if (collections.Enumerates(operation) && !InCopyKeys(model, node, owner))
+            if (EnumeratesUnordered(mode.Collections, operation, model, (node, owner)))
                 Report(output.Findings, output.Path, node.GetLocation(),
                     ("DET003", "enumeration of Dictionary or HashSet"));
         }
     }
+
+    static bool EnumeratesUnordered(UnorderedEnumeration collections, IOperation operation, SemanticModel model,
+        (SyntaxNode Node, string Owner) site) =>
+        collections.Enumerates(operation) && !InCopyKeys(model, site.Node, site.Owner);
 
     static void CheckSymbol(SemanticModel model, SyntaxNode node,
         (HashSet<Diagnostic> Findings, string Path) output, bool startupReader)
