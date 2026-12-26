@@ -7,13 +7,15 @@ using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEditor.Build;
 
+namespace Sandspire.Editor.BuildTools
+{
 public static class BuildScript
 {
     const string StampDirectory = "Assets/StreamingAssets";
     const string StampPath = StampDirectory + "/sandspire-sha.txt";
 
-    /// <summary>Batch entry: rebuild the room, then build the APK.</summary>
-    public static void SetupAndBuild() => RunBuild(true);
+    /// <summary>Batch entry: build the committed Ascent scene.</summary>
+    public static void SetupAndBuild() => RunBuild();
 
     /// <summary>Build the committed scene with a required SHA and APK path.</summary>
     public static void BuildTrustedAndroid()
@@ -53,9 +55,9 @@ public static class BuildScript
     }
 
     [MenuItem("Sandspire/Build Android APK")]
-    public static void BuildAndroid() => RunBuild(false);
+    public static void BuildAndroid() => RunBuild();
 
-    static void RunBuild(bool setup)
+    static void RunBuild()
     {
         bool success = false;
         try
@@ -63,7 +65,6 @@ public static class BuildScript
             string sha = Environment.GetEnvironmentVariable("SANDSPIRE_SHA");
             if (sha != null && !BuildSha.IsValid(sha))
                 throw new ArgumentException("SANDSPIRE_SHA must be exactly 40 lowercase hexadecimal characters.");
-            if (setup) ProjectSetup.BuildAll();
             success = BuildWithStamp(sha);
             if (success) Debug.Log("SANDSPIRE BUILD: Succeeded");
         }
@@ -174,4 +175,5 @@ public static class BuildScript
         p.SetValue(null, value);
         Debug.Log($"SANDSPIRE: {prop} = {value}");
     }
+}
 }

@@ -4,7 +4,7 @@ import re
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
-LEGACY = 'Assets/Scripts/HeroController.cs'
+LEGACY = 'Assets/_Sandspire/Runtime/Gameplay.Unity/Legacy/HeroController.cs'
 
 
 # Named base classes are followed across project files. Aliases and ambiguous

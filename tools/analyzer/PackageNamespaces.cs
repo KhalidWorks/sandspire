@@ -3,8 +3,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
-using System.Security.Cryptography;
-using System.Text;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -147,19 +145,19 @@ public static class PackageNamespaces
         SemanticModel model, string owner, string path)
     {
         var syntax = model.SyntaxTree.GetRoot();
-        var legacy = LegacyScope(syntax, owner, path);
         var reported = new HashSet<(int Start, string Name)>();
         foreach (var node in syntax.DescendantNodes().Where(IsReference))
         {
             var anchor = node.AncestorsAndSelf().TakeWhile(IsNameChain).Last();
             string explicitName = node == anchor && IsChainRoot(node) ? DottedName(node) : null;
             var symbol = model.GetSymbolInfo(node).Symbol;
-            string boundName = BoundNamespace(symbol, node, legacy.Package);
+            string boundName = node is IdentifierNameSyntax { IsVar: true } && symbol?.Name != "var"
+                ? null : SymbolNamespace(symbol);
             foreach (var (name, owners, phase) in Restrictions.Where(r =>
                 Matches(explicitName, r.Name) || Matches(boundName, r.Name)))
             {
                 string reason = Rejection(owner, owners, phase);
-                if (reason == null || IsLegacyUse(node, name, legacy, symbol)) continue;
+                if (reason == null) continue;
                 if (reported.Add((anchor.SpanStart, name)))
                     yield return (anchor.GetLocation().GetLineSpan().StartLinePosition, name, reason);
             }
@@ -171,18 +169,6 @@ public static class PackageNamespaces
         !node.Ancestors().TakeWhile(IsNameChain).Any(n => n.Parent is BaseNamespaceDeclarationSyntax);
 
     static bool IsNameChain(SyntaxNode node) => node is NameSyntax or MemberAccessExpressionSyntax;
-
-    static string BoundNamespace(ISymbol symbol, SyntaxNode node, string package)
-    {
-        if (node is IdentifierNameSyntax { IsVar: true } && symbol?.Name != "var") return null;
-        var resolved = SymbolNamespace(symbol);
-        if (resolved != null || symbol is ILocalSymbol or IParameterSymbol) return resolved;
-        if (package == null || node is not SimpleNameSyntax name) return null;
-        string names = package == "Unity.Cinemachine"
-            ? "CinemachineBrain CinemachineCamera CinemachinePositionComposer LensSettings"
-            : "EnhancedTouchSupport ETouch Mouse Touchscreen";
-        return names.Split(' ').Contains(name.Identifier.ValueText) ? package : null;
-    }
 
     static string SymbolNamespace(ISymbol symbol) => symbol switch
     {
@@ -196,74 +182,6 @@ public static class PackageNamespaces
 
     static bool Matches(string candidate, string name) =>
         candidate == name || candidate?.StartsWith(name + ".", StringComparison.Ordinal) == true;
-
-    // Audit complete method tokens so that inferred receivers and extra occurrences stay covered
-    // even when the pinned Unity package assemblies are unavailable to the local analyzer.
-    static (string Package, SyntaxNode[] Sites) LegacyScope(SyntaxNode syntax, string owner, string path)
-    {
-        var contract = (path, owner) switch
-        {
-            ("Assets/Editor/ProjectSetup.cs", "Editor") => ("ProjectSetup", "Unity.Cinemachine",
-                new[] { ("BuildAll", "1C08CEDF7866D017DD1D601B32325FDF97B014C3AAE802A0C0813D230E392F6A") },
-                new[] { "usingUnity.Cinemachine;" }),
-            ("Assets/Scripts/HeroController.cs", "Assembly-CSharp") => ("HeroController", "UnityEngine.InputSystem",
-                new[] {
-                    ("OnEnable", "166D8583C1C309925AA8243B7A306FE48B4B41DE69264878C0B5F545A01800B4"),
-                    ("ReadInput", "5FB3A6A6015BE6B1CA54F5D6004581E4B178C5D5D0DBDE57F100BB25E147CB1C") },
-                new[] { "usingUnityEngine.InputSystem;", "usingUnityEngine.InputSystem.EnhancedTouch;",
-                    "usingETouch=UnityEngine.InputSystem.EnhancedTouch.Touch;" }),
-            _ => default
-        };
-        if (contract.Item1 == null || syntax is not CompilationUnitSyntax unit) return default;
-        var (type, package, methods, imports) = contract;
-        var declarations = unit.Members.OfType<ClassDeclarationSyntax>().Where(c => c.Identifier.Text == type)
-            .SelectMany(c => c.Members.OfType<MethodDeclarationSyntax>()).ToArray();
-        var bodies = methods.Select(m => AuditedMethod(declarations, m)).OfType<SyntaxNode>().ToArray();
-        if (bodies.Length != methods.Length) return (package, []);
-        var directives = imports.Select(import => unit.Usings.FirstOrDefault(u => Tokens(u, "") == import))
-            .OfType<SyntaxNode>().ToArray();
-        if (directives.Length != imports.Length) return (package, []);
-        return (package, bodies.Concat(directives).ToArray());
-    }
-
-    static MethodDeclarationSyntax AuditedMethod(MethodDeclarationSyntax[] declarations,
-        (string Name, string Hash) contract)
-    {
-        var matches = declarations.Where(d => d.Identifier.Text == contract.Name).Take(2).ToArray();
-        return matches.Length == 1 && Fingerprint(matches[0]) == contract.Hash ? matches[0] : null;
-    }
-
-    static string Tokens(SyntaxNode node, string separator) =>
-        string.Join(separator, node.DescendantTokens().Select(token => token.Text));
-
-    static string Fingerprint(SyntaxNode node) =>
-        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Tokens(node, "\u001f"))));
-
-    static bool IsLegacyUse(SyntaxNode node, string name, (string Package, SyntaxNode[] Sites) legacy,
-        ISymbol symbol) => name == legacy.Package && node.AncestorsAndSelf().Any(legacy.Sites.Contains) &&
-        (SymbolNamespace(symbol) == null || symbol is INamespaceSymbol || IsAuditedSymbol(name, symbol));
-
-    static bool IsAuditedSymbol(string package, ISymbol symbol)
-    {
-        string names = package == "Unity.Cinemachine"
-            ? "CinemachineBrain CinemachineCamera CinemachinePositionComposer LensSettings LensSettings.Default " +
-              "LensSettings.OrthographicSize LensSettings.NearClipPlane " +
-              "LensSettings.FarClipPlane LensSettings.ModeOverride " +
-              "LensSettings.OverrideModes OverrideModes.Orthographic CinemachineCamera.Lens CinemachineCamera.Follow " +
-              "CinemachinePositionComposer.CameraDistance CinemachinePositionComposer.Damping " +
-              "CinemachinePositionComposer.Composition ScreenComposerSettings.ScreenPosition"
-            : "EnhancedTouch.Touch EnhancedTouch.EnhancedTouchSupport EnhancedTouch.EnhancedTouchSupport.Enable " +
-              "EnhancedTouch.Touch.activeTouches EnhancedTouch.Touch.phase EnhancedTouch.Touch.screenPosition " +
-              "EnhancedTouch.Touch.startScreenPosition EnhancedTouch.Touch.time TouchPhase TouchPhase.Ended " +
-              "Mouse Mouse.current Mouse.leftButton Touchscreen Touchscreen.current Pointer.position " +
-              "InputControl.ReadValue Controls.ButtonControl.wasPressedThisFrame " +
-              "Controls.ButtonControl.wasReleasedThisFrame";
-        string space = SymbolNamespace(symbol);
-        if (!Matches(space, package)) return false;
-        string prefix = space == package ? "" : space[(package.Length + 1)..] + ".";
-        string type = symbol.ContainingType == null ? "" : symbol.ContainingType.Name + ".";
-        return names.Split(' ').Contains(prefix + type + symbol.Name);
-    }
 
     static string Rejection(string owner, string[] owners, string phase)
     {

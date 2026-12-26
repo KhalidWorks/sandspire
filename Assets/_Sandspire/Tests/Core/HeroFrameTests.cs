@@ -106,7 +106,7 @@ public class HeroFrameTests
     sealed class Replay : IDisposable
     {
         const BindingFlags Flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
-        static readonly Assembly Runtime = Assembly.Load("Assembly-CSharp");
+        static readonly Assembly Runtime = Assembly.Load("Sandspire.Gameplay.Unity");
         readonly object trace = Activator.CreateInstance(Runtime.GetType("LegacyMovementTrace", true), true);
         ScriptableObject settings;
         Scene scene;
@@ -124,7 +124,7 @@ public class HeroFrameTests
             go.SetActive(false);
             SceneManager.MoveGameObjectToScene(go, scene);
             Hero = go.AddComponent(Runtime.GetType("HeroController", true));
-            settings = ScriptableObject.CreateInstance(Runtime.GetType("DashSettings", true));
+            settings = ScriptableObject.CreateInstance(Runtime.GetType("LegacyDashSettings", true));
             Field(settings, "tuning", typeof(DashTuning)).SetValue(settings,
                 new DashTuning { dashSpeed = 480f, refundOnHit = 3, hitStop = 0.25f, hitStopScale = 0f });
             Field(Hero, "settings", settings.GetType()).SetValue(Hero, settings);

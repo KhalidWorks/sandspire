@@ -5283,7 +5283,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 4774a4d4cd819414ba94449abd1c2654, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Target
+  m_EditorClassIdentifier: Sandspire.Gameplay.Unity::Target
   radius: 0.6
   body: {fileID: 688749238}
   burst: {fileID: 694286918}
@@ -8220,7 +8220,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 4774a4d4cd819414ba94449abd1c2654, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Target
+  m_EditorClassIdentifier: Sandspire.Gameplay.Unity::Target
   radius: 0.6
   body: {fileID: 1012473845}
   burst: {fileID: 239973326}
@@ -8451,7 +8451,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 4774a4d4cd819414ba94449abd1c2654, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Target
+  m_EditorClassIdentifier: Sandspire.Gameplay.Unity::Target
   radius: 0.6
   body: {fileID: 1488802684}
   burst: {fileID: 438782553}
@@ -8609,7 +8609,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: b08bf0b15e614e54fb9549ae29c98bc2, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::HeroVisual
+  m_EditorClassIdentifier: Sandspire.Gameplay.Unity::HeroVisual
   model: {fileID: 32740810420799370}
   anim: {fileID: 3006861493564197973}
   hips: {fileID: 0}
@@ -9245,7 +9245,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: e9d9aae9331dbab40a80814a50445fdd, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::HudOverlay
+  m_EditorClassIdentifier: Sandspire.Gameplay.Unity::HudOverlay
 --- !u!114 &1545771686
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -9257,7 +9257,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 3b242f4d5f32a6b4093c6ca0459c97ce, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Metrics
+  m_EditorClassIdentifier: Sandspire.Gameplay.Unity::Metrics
   swipes: 0
   dashes: 0
   rejectedNoCharge: 0
@@ -9409,7 +9409,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 4e302b99b98aab341aca019fc6f89248, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::CameraTarget
+  m_EditorClassIdentifier: Sandspire.Gameplay.Unity::CameraTarget
   hero: {fileID: 1113462001}
   fixedX: 0
   yOffset: 0.9
@@ -9854,7 +9854,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 3a78f739f1818db41b524bc33443c795, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::HeroController
+  m_EditorClassIdentifier: Sandspire.Gameplay.Unity::HeroController
   settings: {fileID: 11400000, guid: 2b3f9dfacfa6b0442affc886d24d6978, type: 2}
   visual: {fileID: 1113462002}
   spawnPoint: {x: 0, y: 0, z: 0}
@@ -10610,7 +10610,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 3652f465d14e6c441b17f9e089f37151, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::SwordTrail
+  m_EditorClassIdentifier: Sandspire.Gameplay.Unity::SwordTrail
   trail: {fileID: 1166988584}
 --- !u!1 &3639306260335549837
 GameObject:

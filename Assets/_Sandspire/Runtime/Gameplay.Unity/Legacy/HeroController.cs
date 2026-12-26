@@ -7,7 +7,7 @@ using ETouch = UnityEngine.InputSystem.EnhancedTouch.Touch;
 /// <summary>Reads swipes, drives the DashModel, moves the hero with sphere casts, and hits targets.</summary>
 public partial class HeroController : MonoBehaviour
 {
-    public DashSettings settings;
+    public LegacyDashSettings settings;
     public HeroVisual visual;
     public Vector3 spawnPoint;
 
