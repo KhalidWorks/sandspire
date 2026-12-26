@@ -106,8 +106,7 @@ public static class Determinism
         bool startupReader = owner == GameplayOwner && output.Path == GameplayPath + "Build/BuildShaReader.cs";
         foreach (var node in model.SyntaxTree.GetRoot().DescendantNodes())
         {
-            if (node is SimpleNameSyntax)
-                CheckSymbol(model, node, output, startupReader);
+            CheckSymbol(model, node, output, startupReader);
             if (node is not (CommonForEachStatementSyntax or InvocationExpressionSyntax or QueryExpressionSyntax))
                 continue;
             var operation = model.GetOperation(node);
@@ -124,6 +123,8 @@ public static class Determinism
     static void CheckSymbol(SemanticModel model, SyntaxNode node,
         (HashSet<Diagnostic> Findings, string Path) output, bool startupReader)
     {
+        if (node is not SimpleNameSyntax && !(startupReader && node is BaseObjectCreationExpressionSyntax))
+            return;
         var symbol = model.GetSymbolInfo(node).Symbol;
         if (startupReader) symbol ??= model.GetMemberGroup(node).FirstOrDefault();
         var banned = DeterminismSymbols.Banned(symbol);
@@ -134,35 +135,32 @@ public static class Determinism
             Report(output.Findings, output.Path, node.GetLocation(),
                 ("DET002", "hashing outside GetHashCode override"));
     }
-
     static bool IsStartupReaderTaskUse(SemanticModel model, SyntaxNode node, ISymbol symbol)
     {
         if (node.FirstAncestorOrSelf<UsingDirectiveSyntax>() is { } directive)
             return symbol is INamespaceSymbol && directive is { Alias: null, GlobalKeyword.RawKind: 0,
-                StaticKeyword.RawKind: 0 } && directive.Name?.ToString() == "System.Threading.Tasks"
+                StaticKeyword.RawKind: 0, Name: { } name }
+                && string.Concat(name.DescendantTokens().Select(t => t.Text)) == "System.Threading.Tasks"
                 && directive.Parent!.DescendantNodes().OfType<ClassDeclarationSyntax>().Any(c => IsReader(model, c));
-        for (; symbol is INamespaceSymbol &&
-               node.Parent is (QualifiedNameSyntax or AliasQualifiedNameSyntax or MemberAccessExpressionSyntax);
-             symbol = model.GetSymbolInfo(node).Symbol)
-            node = node.Parent;
+        while (symbol is INamespaceSymbol &&
+               node.Parent is QualifiedNameSyntax or AliasQualifiedNameSyntax or MemberAccessExpressionSyntax)
+            symbol = model.GetSymbolInfo(node = node.Parent).Symbol;
         return DeterminismSymbols.MetadataType(symbol as ITypeSymbol) == "global::System.Threading.Tasks.Task<TResult>"
-            && IsReader(model, node.FirstAncestorOrSelf<BaseTypeDeclarationSyntax>());
+            && IsReader(model, node.Ancestors()
+                .FirstOrDefault(n => n is BaseTypeDeclarationSyntax or DelegateDeclarationSyntax));
     }
 
-    static bool IsReader(SemanticModel model, BaseTypeDeclarationSyntax declaration) =>
-        declaration is ClassDeclarationSyntax && model.GetDeclaredSymbol(declaration) is INamedTypeSymbol
+    static bool IsReader(SemanticModel model, SyntaxNode declaration) =>
+        declaration is ClassDeclarationSyntax reader && model.GetDeclaredSymbol(reader) is INamedTypeSymbol
             { ContainingType: null, IsStatic: true, MetadataName: "BuildShaReader" } adapter
         && adapter.ContainingNamespace.ToDisplayString() == "Sandspire.Gameplay.Unity.Build";
 
     static string StartupReaderBan(SemanticModel model, SyntaxNode node, ISymbol symbol, string banned)
     {
         if (banned == "System.Threading" && IsStartupReaderTaskUse(model, node, symbol)) return null;
-        var receiver = node.Parent switch
-        {
-            MemberAccessExpressionSyntax access when access.Name == node => access.Expression,
-            MemberBindingExpressionSyntax => node.FirstAncestorOrSelf<ConditionalAccessExpressionSyntax>()?.Expression,
-            _ => null
-        };
+        var receiver = node.Parent is MemberAccessExpressionSyntax access && access.Name == node ? access.Expression
+            : node.Parent is MemberBindingExpressionSyntax
+                ? node.FirstAncestorOrSelf<ConditionalAccessExpressionSyntax>()?.Expression : null;
         return symbol is IMethodSymbol { ContainingType.SpecialType: SpecialType.System_Object } && receiver != null
             && DeterminismSymbols.MetadataType(model.GetTypeInfo(receiver).Type) is
                 "global::System.Threading.Tasks.Task<TResult>" or "global::System.Threading.Tasks.Task"

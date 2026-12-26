@@ -15,7 +15,7 @@ static class DeterminismTests
         using System.Linq;
         namespace Sandspire.Content;
         """;
-    // Exact PR-008B logger bytes. Future changes to the runtime logger must not refresh this pin.
+    // Exact PR-008B logger bytes, required by the relocation fingerprint.
     const string RelocatedLogger = """
         using System.Collections;
         using UnityEngine;
@@ -48,7 +48,6 @@ static class DeterminismTests
         }
         }
         """ + "\n";
-
     static int _checks;
 
     internal static int Run(string root)
@@ -262,7 +261,6 @@ static class DeterminismTests
             """;
         var references = Determinism.RuntimeReferences().ToArray();
         string owner = WriteRelocation(root, folder + "Owner.asmdef", """{"name":"Sandspire.Gameplay.Unity"}""");
-
         void AssertRules(string relative, string text, params string[] expected)
         {
             string file = WriteRelocation(root, relative, text);
@@ -270,7 +268,6 @@ static class DeterminismTests
             Check(findings.Select(f => f.Rule).Order().SequenceEqual(expected),
                 relative + ": " + string.Join("\n", findings));
         }
-
         StartupReaderCases(source, (code, rules) => AssertRules(path, code, rules));
         AssertRules(folder + "Build/Other.cs", source, "DET001", "DET001", "DET001");
         File.WriteAllText(owner, """{"name":"Sandspire.Movement"}""");
@@ -293,6 +290,9 @@ static class DeterminismTests
         check(source.Replace("=> await read();", "=> read().GetType().Name;"), ["DET001"]);
         check(source.Replace("=> await read();", "=> nameof(Task<string>.Wait);"), ["DET001"]);
         check(source.Replace("=> await read();", "=> read().Result;"), ["DET001"]);
+        foreach (var type in new[] { "", " Task<string>" })
+            check(source.Insert(source.LastIndexOf('}'), $"static Task<string> Create() => new{type}(() => \"x\");\n"),
+                ["DET001"]);
         check(source.Replace("=> await read();", "=> ((dynamic)read()).Unknown();"), ["DET900"]);
         check(source.Replace("class BuildShaReader", "class Other"), ["DET001", "DET001", "DET001"]);
         check(source.Replace("class BuildShaReader", "class BuildShaReader<T>"), ["DET001", "DET001", "DET001"]);
