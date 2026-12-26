@@ -125,9 +125,10 @@ public static class Determinism
         (HashSet<Diagnostic> Findings, string Path) output, bool startupReader)
     {
         var symbol = model.GetSymbolInfo(node).Symbol;
+        if (startupReader) symbol ??= model.GetMemberGroup(node).FirstOrDefault();
         var banned = DeterminismSymbols.Banned(symbol);
-        if (banned != null && !(startupReader && banned == "System.Threading" &&
-                                IsStartupReaderTaskUse(model, node, symbol)))
+        if (startupReader) banned = StartupReaderBan(model, node, symbol, banned);
+        if (banned != null)
             Report(output.Findings, output.Path, node.GetLocation(), ("DET001", $"forbidden API {banned}"));
         if (DeterminismSymbols.HashUse(symbol, node, model) && !InHashOverride(model, node))
             Report(output.Findings, output.Path, node.GetLocation(),
@@ -136,21 +137,36 @@ public static class Determinism
 
     static bool IsStartupReaderTaskUse(SemanticModel model, SyntaxNode node, ISymbol symbol)
     {
-        // Only the ordinary namespace import and generic Task type used by the adapter.
-        // Members of Task, nongeneric Task, and the rest of Threading remain banned.
-        if (symbol is INamespaceSymbol)
-            return node.FirstAncestorOrSelf<UsingDirectiveSyntax>() is { } directive
-                && directive.GlobalKeyword.RawKind == 0 && directive.StaticKeyword.RawKind == 0
-                && directive.Alias == null && directive.Name?.ToString() == "System.Threading.Tasks";
+        if (node.FirstAncestorOrSelf<UsingDirectiveSyntax>() is { } directive)
+            return symbol is INamespaceSymbol && directive is { Alias: null, GlobalKeyword.RawKind: 0,
+                StaticKeyword.RawKind: 0 } && directive.Name?.ToString() == "System.Threading.Tasks"
+                && directive.Parent!.DescendantNodes().OfType<ClassDeclarationSyntax>().Any(c => IsReader(model, c));
+        for (; symbol is INamespaceSymbol &&
+               node.Parent is (QualifiedNameSyntax or AliasQualifiedNameSyntax or MemberAccessExpressionSyntax);
+             symbol = model.GetSymbolInfo(node).Symbol)
+            node = node.Parent;
+        return DeterminismSymbols.MetadataType(symbol as ITypeSymbol) == "global::System.Threading.Tasks.Task<TResult>"
+            && IsReader(model, node.FirstAncestorOrSelf<BaseTypeDeclarationSyntax>());
+    }
 
-        if (symbol is not INamedTypeSymbol type ||
-            DeterminismSymbols.MetadataType(type) != "global::System.Threading.Tasks.Task<TResult>")
-            return false;
+    static bool IsReader(SemanticModel model, BaseTypeDeclarationSyntax declaration) =>
+        declaration is ClassDeclarationSyntax && model.GetDeclaredSymbol(declaration) is INamedTypeSymbol
+            { ContainingType: null, IsStatic: true, MetadataName: "BuildShaReader" } adapter
+        && adapter.ContainingNamespace.ToDisplayString() == "Sandspire.Gameplay.Unity.Build";
 
-        var declaration = node.FirstAncestorOrSelf<TypeDeclarationSyntax>();
-        return declaration != null && model.GetDeclaredSymbol(declaration) is INamedTypeSymbol adapter
-            && adapter.ContainingType == null && adapter.IsStatic && adapter.MetadataName == "BuildShaReader"
-            && adapter.ContainingNamespace.ToDisplayString() == "Sandspire.Gameplay.Unity.Build";
+    static string StartupReaderBan(SemanticModel model, SyntaxNode node, ISymbol symbol, string banned)
+    {
+        if (banned == "System.Threading" && IsStartupReaderTaskUse(model, node, symbol)) return null;
+        var receiver = node.Parent switch
+        {
+            MemberAccessExpressionSyntax access when access.Name == node => access.Expression,
+            MemberBindingExpressionSyntax => node.FirstAncestorOrSelf<ConditionalAccessExpressionSyntax>()?.Expression,
+            _ => null
+        };
+        return symbol is IMethodSymbol { ContainingType.SpecialType: SpecialType.System_Object } && receiver != null
+            && DeterminismSymbols.MetadataType(model.GetTypeInfo(receiver).Type) is
+                "global::System.Threading.Tasks.Task<TResult>" or "global::System.Threading.Tasks.Task"
+            ? "System.Threading" : banned;
     }
 
     static bool InHashOverride(SemanticModel model, SyntaxNode node)

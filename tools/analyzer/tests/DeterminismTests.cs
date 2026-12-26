@@ -271,22 +271,40 @@ static class DeterminismTests
                 relative + ": " + string.Join("\n", findings));
         }
 
-        AssertRules(path, source);
+        StartupReaderCases(source, (code, rules) => AssertRules(path, code, rules));
         AssertRules(folder + "Build/Other.cs", source, "DET001", "DET001", "DET001");
-        AssertRules(path, source.Replace("class BuildShaReader", "class Other"), "DET001", "DET001");
-        AssertRules(path, source.Replace("class BuildShaReader", "class BuildShaReader<T>"), "DET001", "DET001");
-        AssertRules(path, source.Replace("=> await read();", "=> await Task.FromResult(\"x\");"), "DET001");
-        AssertRules(path, source + "\npublic class Other { Task<string> field; }", "DET001");
-        AssertRules(path, source.Insert(source.LastIndexOf('}'), "static Task Field;\n"), "DET001");
-        AssertRules(path, source + "\n#if NEVER\nclass Hidden {}\n#endif", "DET900");
-        AssertRules(path, source.Insert(source.LastIndexOf('}'), "static Missing Field;\n"), "DET901");
-        AssertRules(path, source.Replace("=> await read();", "=> System.DateTime.Now.ToString();"), "DET001");
-        AssertRules(path, source.Replace("=> await read();", "=> (await read()).GetHashCode().ToString();"), "DET002");
-        AssertRules(path, source.Insert(source.LastIndexOf('}'),
-            "static void Read(System.Collections.Generic.HashSet<int> s) { foreach (int i in s) {} }\n"), "DET003");
-
         File.WriteAllText(owner, """{"name":"Sandspire.Movement"}""");
         AssertRules(path, source, "DET001", "DET001", "DET001");
+    }
+
+    static void StartupReaderCases(string source, Action<string, string[]> check)
+    {
+        check(source, []);
+        check(source.Replace("Task<string>", "global::System.Threading.Tasks.Task<string>"), []);
+        check(source.Replace("static class", "class"), ["DET001", "DET001", "DET001"]);
+        check(source.Replace("public static class", "class Outer { public static class") + "}",
+            ["DET001", "DET001", "DET001"]);
+        check(source.Replace(".Build;", ".Build {") + "}\n" +
+            "namespace Unrelated { using System.Threading.Tasks; }", ["DET001"]);
+        check("global " + source, ["DET001"]);
+        check("using Alias = System.Threading.Tasks.Task<string>;\n" + source, ["DET001"]);
+        check("using static System.Threading.Tasks.Task<string>;\n" + source, ["DET001"]);
+        check(source.Replace("Task<string>", "Task<System.Threading.Thread>"), ["DET001", "DET001"]);
+        check(source.Replace("=> await read();", "=> read().GetType().Name;"), ["DET001"]);
+        check(source.Replace("=> await read();", "=> nameof(Task<string>.Wait);"), ["DET001"]);
+        check(source.Replace("=> await read();", "=> read().Result;"), ["DET001"]);
+        check(source.Replace("=> await read();", "=> ((dynamic)read()).Unknown();"), ["DET900"]);
+        check(source.Replace("class BuildShaReader", "class Other"), ["DET001", "DET001", "DET001"]);
+        check(source.Replace("class BuildShaReader", "class BuildShaReader<T>"), ["DET001", "DET001", "DET001"]);
+        check(source.Replace("=> await read();", "=> await Task.FromResult(\"x\");"), ["DET001"]);
+        check(source + "\npublic class Other { Task<string> field; }", ["DET001"]);
+        check(source.Insert(source.LastIndexOf('}'), "static Task Field;\n"), ["DET001"]);
+        check(source + "\n#if NEVER\nclass Hidden {}\n#endif", ["DET900"]);
+        check(source.Insert(source.LastIndexOf('}'), "static Missing Field;\n"), ["DET901"]);
+        check(source.Replace("=> await read();", "=> System.DateTime.Now.ToString();"), ["DET001"]);
+        check(source.Replace("=> await read();", "=> (await read()).GetHashCode().ToString();"), ["DET002"]);
+        check(source.Insert(source.LastIndexOf('}'),
+            "static void Read(System.Collections.Generic.HashSet<int> s) { foreach (int i in s) {} }\n"), ["DET003"]);
     }
 
     static void RelocatedSources(string root)
