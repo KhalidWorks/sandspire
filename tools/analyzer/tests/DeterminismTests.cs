@@ -49,11 +49,11 @@ static class DeterminismTests
         }
         """ + "\n";
     static int _checks;
-
     internal static int Run(string root)
     {
         Forbidden(root);
         UnitySymbols(root);
+        MissingUnityReferences(Path.Combine(root, "missing-unity"));
         Hashing(root);
         Enumeration(root);
         EnumerationOrigins(root);
@@ -63,7 +63,6 @@ static class DeterminismTests
         RelocatedSources(Path.Combine(root, "relocated"));
         return _checks;
     }
-
     static void Forbidden(string root)
     {
         var cases = new[]
@@ -98,7 +97,6 @@ static class DeterminismTests
             "class Time { public int NewGuid() => new Random().Now; }");
         Expect(root, "using System.Threading; namespace Sandspire.Content; class C {}", "DET001");
     }
-
     static void UnitySymbols(string root)
     {
         const string unity = """
@@ -114,11 +112,8 @@ static class DeterminismTests
         var emit = compilation.Emit(image);
         Check(emit.Success, string.Join("\n", emit.Diagnostics));
         var references = runtime.Append(MetadataReference.CreateFromImage(image.ToArray())).ToArray();
-        string folder = Path.Combine(root, "Assets");
-        Directory.CreateDirectory(folder);
-        File.WriteAllText(Path.Combine(folder, "Gameplay.asmdef"), "{\"name\":\"" + Gameplay + "\"}");
-        string file = Path.Combine(folder, "UnitySymbols.cs");
-        File.WriteAllText(file, """
+        WriteRelocation(root, "Assets/Gameplay.asmdef", "{\"name\":\"" + Gameplay + "\"}");
+        string file = WriteRelocation(root, "Assets/UnitySymbols.cs", """
             using Clock = UnityEngine.Time;
             using static UnityEngine.Random;
             namespace Sandspire.Gameplay.Unity;
@@ -129,14 +124,43 @@ static class DeterminismTests
                 int QualifiedSample() => global::UnityEngine.Time.frameCount;
             }
             """);
-        var findings = Determinism.Check(root, new[] { file }, references);
-        Check(findings.Count != 0 && findings.All(f => f.Rule == "DET001"),
-            string.Join("\n", findings));
+        var findings = Determinism.Check(root, [file], references, allowMissingUnity: true);
+        Check(findings.Count != 0 && findings.All(f => f.Rule == "DET001"), string.Join("\n", findings));
         Check(new[] { 1, 2, 6, 7, 8 }.SequenceEqual(findings.Select(f => f.Line).Distinct()),
             string.Join("\n", findings));
-        Directory.Delete(folder, recursive: true);
+        Directory.Delete(Path.Combine(root, "Assets"), recursive: true);
     }
-
+    static void MissingUnityReferences(string root)
+    {
+        string owner = WriteRelocation(root, "Assets/Definition/Fixture.asmdef", "{\"name\":\"" + Gameplay + "\"}");
+        File.WriteAllText(owner + ".meta", "guid: 123abc");
+        WriteRelocation(root, "Assets/Adapter/Fixture.asmref", """{"reference":"GUID:123abc"}""");
+        string file = WriteRelocation(root, "Assets/Adapter/Fixture.cs", """
+            using UnityEngine;
+            using static UnityEngine.Mathf;
+            using Math = UnityEngine.Mathf;
+            using UnityEngine.InputSystem;
+            [CreateAssetMenu] partial class Data : ScriptableObject { Awaitable<int> A; InputAction.CallbackContext C; }
+            partial class Data { string M() => name; float N() => Math.Abs(Clamp01(0)); }
+            class Vector3 {}
+            """);
+        var runtime = Determinism.RuntimeReferences().ToArray();
+        var strict = Determinism.Check(root, [file], runtime);
+        Check(strict.Count > 0 && strict.All(d => d.Rule == "DET901"), string.Join("\n", strict));
+        var partial = Determinism.Check(root, [file], runtime, allowMissingUnity: true);
+        Check(partial.Count == 11 && partial.All(d => d.Rule == "DET902"), string.Join("\n", partial));
+        File.AppendAllText(file, "\n" + """
+            class Broken { Awaitable<int, int> Wrong; InputAction.Misspelled Nested; UnityEngine.Vectro3 Type; }
+            class More { float M() => Time.deltaTime + ClampO1(0); object N(Vector3 v) => v?.GetComponent<Data>(); }
+            class Local { object M() => System.DateTime.UtcNow; object N() => new Vector3().misspelt; }
+            """);
+        partial = Determinism.Check(root, [file], runtime, allowMissingUnity: true);
+        Check(partial.Count(d => d.Rule == "DET901") == 6 && partial.Count(d => d.Rule == "DET001") == 2,
+            string.Join("\n", partial));
+        File.WriteAllText(owner, "{\"name\":\"" + Content + "\"}");
+        Check(Determinism.Check(root, [file], runtime, allowMissingUnity: true).All(d => d.Rule != "DET902"),
+            "pure owners retain strict diagnostics");
+    }
     static void Hashing(string root)
     {
         Expect(root, "namespace Sandspire.Content; class C { int M(object x) => x.GetHashCode(); }", "DET002");
@@ -152,7 +176,6 @@ static class DeterminismTests
         Expect(root, "namespace Sandspire.Content; class C { public override int GetHashCode() { " +
             "int Local() => System.HashCode.Combine(0, 1); return Local(); } }", "DET002");
     }
-
     static void Enumeration(string root)
     {
         var cases = new[]
@@ -182,7 +205,6 @@ static class DeterminismTests
         Expect(root, CollectionBody("var values = new List<int>(); foreach (int value in values) { }"));
         Expect(root, Collections + " class Dictionary { } class C { object M() => new Dictionary(); }");
     }
-
     static void EnumerationOrigins(string root)
     {
         var rejected = new[]
@@ -205,10 +227,8 @@ static class DeterminismTests
         Expect(root, CollectionBody("if (new List<int>() is IEnumerable<int> view) _ = view.ToArray();"));
         Expect(root, CollectionBody("_ = new List<int>().Aggregate(set, (acc, x) => acc);"));
     }
-
     static string CollectionBody(string body) => Collections + " class C { void M(Dictionary<int,int> map, " +
         "HashSet<int> set) { " + body + " } }";
-
     static void CopyKeys(string root)
     {
         const string start = "using System.Collections.Generic; namespace Sandspire.Foundation; ";
@@ -221,13 +241,9 @@ static class DeterminismTests
         Expect(root, start + "static class Ordered { static void CopyKeys(HashSet<int> set) { " +
             "void Local() { foreach (var key in set) { } } Local(); } }", "DET003", Foundation);
     }
-
     static void Scope(string root)
     {
-        string dir = Path.Combine(root, "Assets", "Definition");
-        Directory.CreateDirectory(dir);
-        string asm = Path.Combine(dir, "Scope.asmdef");
-        File.WriteAllText(asm, "{\"name\":\"" + Gameplay + "\"}");
+        string asm = WriteRelocation(root, "Assets/Definition/Scope.asmdef", "{\"name\":\"" + Gameplay + "\"}");
         File.WriteAllText(asm + ".meta", "guid: 123abc");
         string[] sources = { "Input/TouchInputAdapter.cs", "Collision/Candidates.cs", "Spawning/Spawner.cs" };
         foreach (string source in sources) WriteSource(root, source, "GUID:123abc");
@@ -239,13 +255,11 @@ static class DeterminismTests
         var actual = output.Split('\n').Select(line => line.TrimEnd('\r')).Where(line => line.Contains(" DET001 "));
         Check(diagnostics.SequenceEqual(actual), "sorted diagnostics: " + output);
         Directory.Delete(Path.Combine(root, "Assets"), recursive: true);
-
         Expect(root, "namespace Sandspire.Presentation; class C { object M() => new System.Random(); }",
             owner: "Sandspire.Presentation");
         Expect(root, "namespace Sandspire.Content; class C { Missing M() => null; }", "DET901");
         Expect(root, "#if UNITY_ANDROID\nclass C {}\n#endif", "DET900");
     }
-
     static void StartupReader(string root)
     {
         const string folder = "Assets/_Sandspire/Runtime/Gameplay.Unity/";
@@ -273,7 +287,6 @@ static class DeterminismTests
         File.WriteAllText(owner, """{"name":"Sandspire.Movement"}""");
         AssertRules(path, source, "DET001", "DET001", "DET001");
     }
-
     static void StartupReaderCases(string source, Action<string, string[]> check)
     {
         check(source, []);
@@ -306,7 +319,6 @@ static class DeterminismTests
         check(source.Insert(source.LastIndexOf('}'),
             "static void Read(System.Collections.Generic.HashSet<int> s) { foreach (int i in s) {} }\n"), ["DET003"]);
     }
-
     static void RelocatedSources(string root)
     {
         const string prefix = "Assets/_Sandspire/Runtime/Gameplay.Unity/";
@@ -333,10 +345,8 @@ static class DeterminismTests
         File.WriteAllText(owner, """{"name":"Sandspire.Foundation"}""");
         Check(HasClockFinding(root, sources[0], references), "pure assembly remains checked at exact path");
     }
-
     static bool HasClockFinding(string root, string file, MetadataReference[] references) =>
         Determinism.Check(root, [file], references).Any(f => f.Rule == "DET001" && f.Message.Contains("DateTime.Now"));
-
     static string WriteRelocation(string root, string path, string source)
     {
         string file = Path.Combine(root, path);
@@ -344,7 +354,6 @@ static class DeterminismTests
         File.WriteAllText(file, source);
         return file;
     }
-
     static void WriteSource(string root, string source, string reference)
     {
         string path = Path.Combine(root, "Assets", source);
@@ -353,7 +362,6 @@ static class DeterminismTests
         File.WriteAllText(path, "namespace Sandspire.Gameplay.Unity; class " + Path.GetFileNameWithoutExtension(path)
             + " { object M() => new System.Random(); }");
     }
-
     static int AnalyzerExit(string root, out string output)
     {
         var original = Console.Out;
@@ -369,14 +377,10 @@ static class DeterminismTests
             output = capture.ToString();
         }
     }
-
     static void Expect(string root, string code, string rule = null, string owner = Content)
     {
-        string assets = Path.Combine(root, "Assets");
-        string fixture = Path.Combine(assets, "Fixture");
-        Directory.CreateDirectory(fixture);
-        File.WriteAllText(Path.Combine(fixture, "Fixture.asmdef"), "{\"name\":\"" + owner + "\"}");
-        File.WriteAllText(Path.Combine(fixture, "Fixture.cs"), code);
+        WriteRelocation(root, "Assets/Fixture/Fixture.asmdef", "{\"name\":\"" + owner + "\"}");
+        WriteRelocation(root, "Assets/Fixture/Fixture.cs", code);
         try
         {
             int exit = AnalyzerExit(root, out string output);
@@ -385,9 +389,8 @@ static class DeterminismTests
             int expectedExit = rule is null or "DET900" ? 0 : 1;
             Check(expected && clean && exit == expectedExit, code + "\n" + output);
         }
-        finally { Directory.Delete(assets, recursive: true); }
+        finally { Directory.Delete(Path.Combine(root, "Assets"), recursive: true); }
     }
-
     static void Check(bool condition, string detail)
     {
         _checks++;
