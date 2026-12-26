@@ -1090,7 +1090,7 @@
     "PLAN-INTEGRATED.md": "0968098fe5c261ec52627f2e6e6a838c68cc9dbbb5b9ebeb3b6f80e3271f6696",
     "plan-meta.json": "0af59a42ca088344e365a54350d1d336ff185a4c8c78c2a7d05b32cd98f6c6cc"
   },
-  "markdown_sha256": "213502b886d58107d21b5e06a9933f8f3ffcbad43cb65dc1071aae05f4dab3ed",
+  "markdown_sha256": "7404e9dd6bb57148265cf261f13060751c63b2360c9eddcfd26e54a9ece35e54",
   "owner_gates": {
     "android-audit-tools": {
       "decision_stage": "pre_merge_owner",
@@ -3997,12 +3997,43 @@
       "writer": "Sol 6.2"
     },
     {
-      "cap": 1000,
-      "category": "gameplay",
-      "code_lines": 95,
-      "content": "استخرج قراءة `sandspire-sha.txt` إلى قارئ دائم خارج المحاكاة يعيد `Task<BuildShaReadResult>` مع SHA متحقق منه عبر `BuildSha.IsValid` أو حالة عدم توفر معرّفة نوعيًا. أعد استخدامه في سجل Ascent مع حفظ سطر السجل. اختبر الختم الصالح والغياب وفشل القراءة والختم التالف. بعد PR-008B. Run ordinary hosted EditMode. For phase.foundation, retain the ordinary EditMode and Android build evidence and obtain Khalid's same-feel verdict on the final merged Ascent APK against the pre-extraction 0.2 APK per ADR-0006. Hosted evidence is the aggregate receipt of workflow 436444862 (passing count, zero failures, zero skips) for the full active EditMode suite on the exact head and base; exact-head review of the test sources establishes suite membership. No sealed-reference comparison applies. Keep this a controlled isolation step within the listed build-SHA extraction and verification scope. No wide rewrite.",
+      "cap": 800,
+      "category": "tools",
+      "code_lines": 50,
+      "content": "Permit only the ordinary Tasks namespace import and generic Task type for the exact startup I/O adapter BuildShaReader.cs at its Gameplay.Unity path, assembly and top-level static type. Keep Task members, nongeneric Task and other threading symbols banned, and retain every other determinism check in that file. Name StartupReader in SPEC for the analyzer tests proving the same Task uses fail in simulation and in other Gameplay sources. Preserve RelocatedSources with its pinned fixture. Keep the PR-008B relocation regressions and document the adapter boundary in the analyzer README. Run the locked analyzer regression suite and the repository aggregate checks.",
       "deps": [
         "PR-008B"
+      ],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts"
+      ],
+      "id": "PR-008CP",
+      "libraries": [],
+      "merge_gate_keys": [],
+      "module": "CI",
+      "paths": [
+        "tools/analyzer/Determinism.cs",
+        "tools/analyzer/README.md",
+        "tools/analyzer/tests/DeterminismTests.cs"
+      ],
+      "phase": "foundation",
+      "priority": true,
+      "source_line": null,
+      "spec_allowance": 20,
+      "status": "pending",
+      "test_lines": 100,
+      "visual": false,
+      "writer": "Sol 6.2"
+    },
+    {
+      "cap": 1000,
+      "category": "gameplay",
+      "code_lines": 110,
+      "content": "Extract startup-only asynchronous reading of sandspire-sha.txt outside simulation. Return Task<BuildShaReadResult> with a validated SHA through BuildSha.IsValid or a typed missing, unreadable or invalid result. Use it from the Ascent startup logger and preserve SANDSPIRE BUILD_SHA <sha-or-none>. Preserve existing cases and name the exact new assertions ClassifiesStamp (valid, missing, empty and malformed) and ReportsReadFailure (unreadable) in SPEC. Use those names for the five new cases. Before merge require ordinary hosted EditMode workflow 436444862 on the exact head and base. Review full active test membership at the exact head and expect 487 passing cases, zero failures and zero skips. After this row merges, build the SHA-stamped ARM64 Ascent APK on GitHub from its reconciled squash. Retain the hosted build and EditMode receipts and the two APK identities. Keep phase.foundation closed until Khalid records the phone comparison with the pre-extraction 0.2 APK and the same-look and same-feel verdict required by ADR-0006.",
+      "deps": [
+        "PR-008B",
+        "PR-008CP"
       ],
       "evidence_for": [],
       "gate_keys": [
@@ -4015,7 +4046,13 @@
       ],
       "merge_gate_keys": [],
       "module": "Gameplay.Unity",
-      "paths": null,
+      "paths": [
+        "Assets/_Sandspire/Runtime/Gameplay.Unity/Build/BuildShaLogger.cs",
+        "Assets/_Sandspire/Runtime/Gameplay.Unity/Build/BuildShaReader.cs",
+        "Assets/_Sandspire/Runtime/Gameplay.Unity/Build/BuildShaReader.cs.meta",
+        "Assets/_Sandspire/Tests/Core/BuildShaReaderTests.cs",
+        "Assets/_Sandspire/Tests/Core/BuildShaReaderTests.cs.meta"
+      ],
       "phase": "foundation",
       "priority": true,
       "source_line": 33,
