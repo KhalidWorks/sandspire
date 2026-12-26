@@ -1,9 +1,8 @@
 using System;
-using System.IO;
-using System.IO.Compression;
 using System.Threading.Tasks;
 using Sandspire.Core;
 using UnityEngine;
+using UnityEngine.Networking;
 
 namespace Sandspire.Gameplay.Unity.Build
 {
@@ -37,8 +36,7 @@ namespace Sandspire.Gameplay.Unity.Build
                     ? new BuildShaReadResult(BuildShaStatus.Available, sha)
                     : new BuildShaReadResult(BuildShaStatus.Invalid);
             }
-            catch (Exception error) when (error is IOException || error is UnauthorizedAccessException ||
-                                          error is InvalidDataException)
+            catch (Exception)
             {
                 return new BuildShaReadResult(BuildShaStatus.Unreadable);
             }
@@ -46,21 +44,12 @@ namespace Sandspire.Gameplay.Unity.Build
 
         private static async Task<string> ReadStampAsync()
         {
-            if (Application.platform == RuntimePlatform.Android)
-            {
-                using var apk = ZipFile.OpenRead(Application.dataPath);
-                var entry = apk.GetEntry("assets/" + Stamp);
-                if (entry == null) return null;
-                using var reader = new StreamReader(entry.Open());
-                return await reader.ReadToEndAsync();
-            }
-            try
-            {
-                using var reader = File.OpenText(Path.Combine(Application.streamingAssetsPath, Stamp));
-                return await reader.ReadToEndAsync();
-            }
-            catch (FileNotFoundException) { return null; }
-            catch (DirectoryNotFoundException) { return null; }
+            await Awaitable.MainThreadAsync();
+            using var request = UnityWebRequest.Get(Application.streamingAssetsPath + "/" + Stamp);
+            await Awaitable.FromAsyncOperation(request.SendWebRequest());
+            if (request.result == UnityWebRequest.Result.Success) return request.downloadHandler.text;
+            if (request.responseCode == 404) return null;
+            throw new InvalidOperationException("Unable to read build stamp.");
         }
     }
 }

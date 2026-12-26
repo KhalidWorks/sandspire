@@ -6,12 +6,24 @@ namespace Sandspire.Infrastructure
 
 public sealed class BuildShaLogger : MonoBehaviour
 {
+#if UNITY_ANDROID && !UNITY_EDITOR
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-    private static async void StartLogging()
+#endif
+    private static void StartLogging()
     {
-        if (Application.platform != RuntimePlatform.Android) return;
-        var stamp = await BuildShaReader.ReadAsync();
-        Debug.Log("SANDSPIRE BUILD_SHA " + (stamp.Sha ?? "none"));
+        var logger = new GameObject("BuildShaLogger").AddComponent<BuildShaLogger>();
+        DontDestroyOnLoad(logger.gameObject);
+        _ = logger.ReadStamp();
+    }
+
+    private async Awaitable ReadStamp()
+    {
+        try
+        {
+            var stamp = await BuildShaReader.ReadAsync();
+            Debug.Log("SANDSPIRE BUILD_SHA " + (stamp.Sha ?? "none"));
+        }
+        finally { Destroy(gameObject); }
     }
 }
 }
