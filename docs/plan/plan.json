@@ -1090,7 +1090,7 @@
     "PLAN-INTEGRATED.md": "0968098fe5c261ec52627f2e6e6a838c68cc9dbbb5b9ebeb3b6f80e3271f6696",
     "plan-meta.json": "0af59a42ca088344e365a54350d1d336ff185a4c8c78c2a7d05b32cd98f6c6cc"
   },
-  "markdown_sha256": "1218bb4b713d5d6d3609ec4a36b026f69a4ef212e944dd79bfd6ea7dfde1418d",
+  "markdown_sha256": "25ec2663949cb78782493eac3f99294d7e190e015260ecde23462d92f34035e6",
   "owner_gates": {
     "android-audit-tools": {
       "decision_stage": "pre_merge_owner",
@@ -4090,6 +4090,38 @@
       "test_lines": 45,
       "visual": false,
       "writer": "Terra 6.2"
+    },
+    {
+      "cap": 800,
+      "category": "tools",
+      "code_lines": 550,
+      "content": "Keep the reference-backed analyzer strict. In GitHub Actions without Unity engine metadata, count and report narrowly classified incomplete Unity binding in Gameplay.Unity and retain all existing fatal rules for available bindings and unrelated compiler errors. Keep boundary and package checks active. Run MissingUnityReferences and both aggregate reference configurations. After PR-008C.",
+      "deps": [
+        "PR-008C"
+      ],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts"
+      ],
+      "id": "PR-008CS",
+      "libraries": [],
+      "merge_gate_keys": [],
+      "module": "CI",
+      "paths": [
+        "tools/analyzer/Program.cs",
+        "tools/analyzer/Determinism.cs",
+        "tools/analyzer/MissingUnity.cs",
+        "tools/analyzer/UnityApiNames.cs",
+        "tools/analyzer/README.md",
+        "tools/analyzer/tests/DeterminismTests.cs"
+      ],
+      "phase": "foundation",
+      "source_line": null,
+      "spec_allowance": 20,
+      "status": "pending",
+      "test_lines": 85,
+      "visual": false,
+      "writer": "Claude"
     },
     {
       "cap": 800,
