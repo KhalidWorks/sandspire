@@ -147,3 +147,11 @@ including assembly visibility, defines, dynamic calls and external wrappers.
 Use matching Unity DLLs and re-run the analyzer after resolving metadata gaps.
 
 PR-008B removed both 0.2 package waivers. Gameplay.Unity owns Input System use.
+
+The startup-only adapter at `Assets/_Sandspire/Runtime/Gameplay.Unity/Build/BuildShaReader.cs`
+must be owned by `Sandspire.Gameplay.Unity`. The top-level static
+`Sandspire.Gameplay.Unity.Build.BuildShaReader` may name BCL `Task<TResult>`,
+including its namespace qualifiers, and use an ordinary `using System.Threading.Tasks;`
+in its declaration context. Alias, static and global imports, nongeneric Task,
+Task members (including inherited members) and other threading APIs remain banned.
+Type arguments, other declarations, compiler errors, inactive and dynamic source, and all other determinism checks still apply.
