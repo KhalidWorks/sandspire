@@ -1090,7 +1090,7 @@
     "PLAN-INTEGRATED.md": "0968098fe5c261ec52627f2e6e6a838c68cc9dbbb5b9ebeb3b6f80e3271f6696",
     "plan-meta.json": "0af59a42ca088344e365a54350d1d336ff185a4c8c78c2a7d05b32cd98f6c6cc"
   },
-  "markdown_sha256": "7404e9dd6bb57148265cf261f13060751c63b2360c9eddcfd26e54a9ece35e54",
+  "markdown_sha256": "1218bb4b713d5d6d3609ec4a36b026f69a4ef212e944dd79bfd6ea7dfde1418d",
   "owner_gates": {
     "android-audit-tools": {
       "decision_stage": "pre_merge_owner",
@@ -3995,6 +3995,35 @@
       "test_lines": 80,
       "visual": false,
       "writer": "Sol 6.2"
+    },
+    {
+      "cap": 1350,
+      "category": "tools",
+      "code_lines": 1350,
+      "content": "Deliver the reviewed hosted Android workflow on protected main. The Controller authors the single approved file and retains its SPEC in controller state. Require keyed exact-scope approval, exact-head Fast checks and unlicensed workflow validation. Dispatch requires a separate release and qualification through the shared seat.",
+      "deps": [
+        "PR-008B",
+        "PR-005C"
+      ],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts"
+      ],
+      "id": "PR-008CQ",
+      "libraries": [],
+      "merge_gate_keys": [],
+      "module": "CI",
+      "paths": [
+        ".github/workflows/unity-android.yml"
+      ],
+      "phase": "foundation",
+      "priority": true,
+      "source_line": null,
+      "spec_allowance": 0,
+      "status": "pending",
+      "test_lines": 0,
+      "visual": false,
+      "writer": "Controller"
     },
     {
       "cap": 800,
