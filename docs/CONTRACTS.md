@@ -85,6 +85,10 @@ Configuration values below are initial GDD values, not hard-coded constants.
 - Stable steps, dashes, hits and event dispatch allocate 0 B; budget ≤1.5 ms CPU per step and ≤3 ms/frame at 60 FPS. The single simulation event bus has two capacity partitions: combat 128 events/step and a room queue of 512 events; the bus owns both partitions and SimulationHost manages their simulation lifecycle. Secondary-effect depth is 4. Overflow is a critical test failure; never silently drop damage or death. High-level AI runs at 10–20 Hz, target search at
   5–10 Hz, while movement, collision and combat timers run at 120 Hz.
 
+The ordered input boundary applies quantized walk intent and combined walk-to-aim promotion before movement.
+PlayerMotor owns walk state and support carry. DashModel owns aim, charge and release. Reset clears walk intent.
+Replay uses applied commands in step and arrival order and records resets and settings. See ADR-0007.
+
 ## 2. State ownership and identifiers
 
 One owner mutates each state; readers receive readonly views/snapshots. Requests are
@@ -98,7 +102,7 @@ in that order of containment; references and subscriptions cannot outlive their 
 | Aim slow-motion budget | Movement / slow-motion budget (PR-020) | Runs | Composition frame driver passes elapsed time to `SimulationHost.Tick`; Movement reads aim-active from DashModel through a read-only Contracts view and receives admitted simulation time from FixedStepClock, unscaled by hit-stop; Runs applies its budget decision to the clock |
 | RNG stream lifecycle | Runs / SimulationHost | Rooms, Enemies, Skills, Economy | Host creates room streams at room entry and disposes them at room exit; each named consumer above alone draws from and mutates its stream |
 | Player hearts, alive state, invulnerability and barrier | Combat / PlayerState | Movement, Skills, Rooms, Runs, Presentation, UI | CombatResolver applies damage/heal and defense changes through player contract |
-| Player position and velocity | Movement / PlayerMotor | Combat, Enemies, Bosses, Rooms, Runs, Presentation, UI | Input, collision and movement commands |
+| Player position, velocity, walk intent and support carry | Movement / PlayerMotor | Combat, Enemies, Bosses, Rooms, Runs, Presentation, UI | Input, collision and movement commands |
 | Pending input-command queue | Runs / SimulationHost | Movement, Rooms, Runs | The adapter, UI and re-center request enqueue commands through `ISimCommandSink`; the host applies them at the input boundary as specified in §1; DashModel owns any swipe buffered during a dash |
 | Aim, dash, charges and recharge | Movement / DashModel | Combat, Skills, Runs, Presentation, UI | Input commands; Combat directly requests kill restoration; Skills supplies movement modifiers through a Contracts interface wired by Composition when needed |
 | Player last safe point | Movement / PlayerMotor | Combat, Rooms, Runs | Motor records collision-validated safe positions; Rooms initializes the entry point; Rooms alone requests return through Contracts after pit damage or re-center |

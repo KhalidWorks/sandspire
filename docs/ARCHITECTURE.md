@@ -154,6 +154,10 @@ A → B تعني A تعتمد على B. لا مرجع غير مذكور هنا �
 
 ## 7. الأداء داخل البنية (120Hz)
 
+Ground walk and aim promotion run at the ordered fixed-step input boundary under the existing 0 B budget.
+ADR-0007 defines the support-relative motor, replay and device checks.
+
+
 - محاكاة 120Hz، ≤ 1.5ms CPU للخطوة، ≤ 3ms لكل إطار عند 60 FPS، **0B GC** في الخطوة المستقرة والاندفاع والضربة والأحداث.
 - سعات أولية: 128 حدث قتال/خطوة، 512 لطابور الغرفة، عمق آثار ثانوية 4. تجاوز السعة في الاختبار = خطأ حرج وفشل (لا حذف صامت لحدث ضرر أو موت).
 - ممنوع في Hot Path: LINQ، Reflection، `GetComponent` المتكرر، دمج النصوص، Logging لكل إطار، Boxing، `new List` لكل تحديث، Closures، async. `foreach` مسموح بعد التحقق.

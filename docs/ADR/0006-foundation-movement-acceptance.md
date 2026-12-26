@@ -78,3 +78,18 @@ Pending. After the chain through PR-008C merges, Khalid compares the pre-extract
 ARM64 APK on his phone under `phase.foundation`. Record both APK identities and his single verdict on whether Ascent looks the
 same and movement feels the same across swipe, dash, slide, landing and control recovery after hit-stop. Capture a screenshot
 or video for visual changes in the chain.
+
+## Owner-authorized deferral
+The Foundation comparison remains a single owner verdict on the original
+pre-extraction APK and the SHA-stamped post-PR-008C Ascent APK. Bind both
+APK identities, the reconciled build SHA, hosted receipts and the owner's
+device observations. Record the same-look and same-feel verdict only after
+the comparison. Preserve existing exact-head EditMode and seat requirements.
+
+While that verdict is pending, the owner may approve the controller's keyed
+Foundation deferral for the exact computed prerequisite rows and the current
+trusted plan receipt. Each affected claim and merge records that the verdict
+is pending. The deferral never records the verdict or opens the phase.
+PR-018A, PR-026F, PR-026G, PR-026I and successors gated by the controller
+remain outside this exception. Walking and shadow acceptance belong to ADR-0007
+and the later Gate 0 Gameplay device run.
