@@ -1090,7 +1090,7 @@
     "PLAN-INTEGRATED.md": "0968098fe5c261ec52627f2e6e6a838c68cc9dbbb5b9ebeb3b6f80e3271f6696",
     "plan-meta.json": "0af59a42ca088344e365a54350d1d336ff185a4c8c78c2a7d05b32cd98f6c6cc"
   },
-  "markdown_sha256": "25ec2663949cb78782493eac3f99294d7e190e015260ecde23462d92f34035e6",
+  "markdown_sha256": "3319bcf2562d94b6e0aa76336615e79f9cea7a19b0626fea9e143af32196d245",
   "owner_gates": {
     "android-audit-tools": {
       "decision_stage": "pre_merge_owner",
@@ -4092,6 +4092,38 @@
       "writer": "Terra 6.2"
     },
     {
+      "cap": 400,
+      "category": "docs",
+      "code_lines": 200,
+      "content": "Specify Gate 0 charge-free ground walking, safe-area hold and dash promotion, ordered commands, reset, replay and device acceptance. Amend ADR-0006 to document the existing owner-authorized Foundation deferral and preserve the pending Ascent verdict. After PR-008C and PR-004A.",
+      "deps": [
+        "PR-008C",
+        "PR-004A"
+      ],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts"
+      ],
+      "id": "PR-008D",
+      "libraries": [],
+      "merge_gate_keys": [],
+      "module": "Docs",
+      "paths": [
+        "docs/GDD-v2.0.md",
+        "docs/CONTRACTS.md",
+        "docs/ARCHITECTURE.md",
+        "docs/ADR/0007-ground-walk-and-dash-input.md",
+        "docs/ADR/0006-foundation-movement-acceptance.md"
+      ],
+      "phase": "foundation",
+      "source_line": null,
+      "spec_allowance": 20,
+      "status": "pending",
+      "test_lines": 0,
+      "visual": false,
+      "writer": "Claude"
+    },
+    {
       "cap": 800,
       "category": "tools",
       "code_lines": 550,
@@ -6220,12 +6252,13 @@
     {
       "cap": 600,
       "category": "sensitive",
-      "code_lines": 165,
-      "content": "عقود أوامر المحاكاة و`IHitStopRequester` وتخصيص الكيانات وواجهة قراءة إيقاف الجولة و`RunStartRequest` بالبذرة المسجلة و`IIdGenerator` و`IUtcClock`. عرّف عقد مشارك الخطوة ومراحل تسجيل الحركة وضربة التدريب. بعد PR-010C وPR-012B وPR-013D",
+      "code_lines": 185,
+      "content": "عقود أوامر المحاكاة و`IHitStopRequester` وتخصيص الكيانات وواجهة قراءة إيقاف الجولة و`RunStartRequest` بالبذرة المسجلة و`IIdGenerator` و`IUtcClock`. عرّف عقد مشارك الخطوة ومراحل تسجيل الحركة وضربة التدريب. بعد PR-010C وPR-012B وPR-013D Define WalkIntent and ordered walk-to-aim commands. After PR-008D.",
       "deps": [
         "PR-010C",
         "PR-012B",
-        "PR-013D"
+        "PR-013D",
+        "PR-008D"
       ],
       "evidence_for": [],
       "gate_keys": [
@@ -6250,8 +6283,8 @@
     {
       "cap": 1000,
       "category": "gameplay",
-      "code_lines": 370,
-      "content": "`SimulationHost` يملك `FixedStepClock` ويغذيه بزمن `Tick` الصريح وينفذ `IHitStopRequester` وفق CONTRACTS §§1–2. أدر طابور الأوامر والمشاركين وفق GDD §4.7 وعلم إيقاف RunManager خلف واجهة قراءة. فرّغ الطابور الخارجي قبل قرار التقدم. اختبر ترتيب المراحل وحقن الزمن وتوقف الضربة والإيقاف و0B في الخطوة. بعد PR-013AA وPR-011A",
+      "code_lines": 395,
+      "content": "`SimulationHost` يملك `FixedStepClock` ويغذيه بزمن `Tick` الصريح وينفذ `IHitStopRequester` وفق CONTRACTS §§1–2. أدر طابور الأوامر والمشاركين وفق GDD §4.7 وعلم إيقاف RunManager خلف واجهة قراءة. فرّغ الطابور الخارجي قبل قرار التقدم. اختبر ترتيب المراحل وحقن الزمن وتوقف الضربة والإيقاف و0B في الخطوة. بعد PR-013AA وPR-011A Route walk and aim at the ordered input boundary.",
       "deps": [
         "PR-013AA",
         "PR-011A"
@@ -6274,7 +6307,7 @@
       "source_line": 52,
       "spec_allowance": 20,
       "status": "pending",
-      "test_lines": 180,
+      "test_lines": 210,
       "visual": false,
       "writer": "Sol 6.2"
     },
@@ -6310,8 +6343,8 @@
     {
       "cap": 600,
       "category": "sensitive",
-      "code_lines": 425,
-      "content": "عرّف `InputSampleId` للارتباط التشخيصي مع قيمة لغياب العينة وأضفه إلى أمر PR-013AA. عرّف `MotorSnapshot` وزوج لقطات العرض ومعاينة التصويب و`IAimStateView` وسياسة زمنه و`IInputSource`. تحمل واجهة التصويب معرّف عينة أمر التصويب المطبق بما فيه الإلغاء، وتنقله المعاينة حتى عند الإخفاء. تحمل لقطة الحركة معرّف عينة الاندفاع المطبق. تتلقى سياسة التصويب الزمن المقبول وتعيد زمن التجميع. عرّف `ITrainingResetParticipant.ResetTraining(RoomAttemptId)` باستدعاء تزامني بترتيب تسجيل ثابت قبل أول خطوة للمحاولة الجديدة، وطلب الإعادة وإشعار اكتمالها. عرّف لقطة هدف التدريب وإشعار إصابته أو قتله وقراءة الشحنات. عرّف مسبار الالتقاط والتطبيق والرفض والاستبدال وأول عرض وبداية ونهاية الخطوة و`IMeasurementSummaryView` بلقطة قراءة لزمني الإدخال إلى المحاكاة والعرض وزمني الخطوة والإطار والتخصيص وصلاحية كل مقياس. عرّف `IPointerOverUi` بإحداثيات بدء اللمسة و`IFeelSettingsView` للخيارات الثلاثة والاختيار والقيم المطبقة. عرّف عقود تطبيق مستقلة بقيم منسوخة للحركة وإبطاء التصويب والكاميرا وتوقف ضربة التدريب وعقد الاهتزاز. بعد PR-013AA وPR-010A",
+      "code_lines": 455,
+      "content": "عرّف `InputSampleId` للارتباط التشخيصي مع قيمة لغياب العينة وأضفه إلى أمر PR-013AA. عرّف `MotorSnapshot` وزوج لقطات العرض ومعاينة التصويب و`IAimStateView` وسياسة زمنه و`IInputSource`. تحمل واجهة التصويب معرّف عينة أمر التصويب المطبق بما فيه الإلغاء، وتنقله المعاينة حتى عند الإخفاء. تحمل لقطة الحركة معرّف عينة الاندفاع المطبق. تتلقى سياسة التصويب الزمن المقبول وتعيد زمن التجميع. عرّف `ITrainingResetParticipant.ResetTraining(RoomAttemptId)` باستدعاء تزامني بترتيب تسجيل ثابت قبل أول خطوة للمحاولة الجديدة، وطلب الإعادة وإشعار اكتمالها. عرّف لقطة هدف التدريب وإشعار إصابته أو قتله وقراءة الشحنات. عرّف مسبار الالتقاط والتطبيق والرفض والاستبدال وأول عرض وبداية ونهاية الخطوة و`IMeasurementSummaryView` بلقطة قراءة لزمني الإدخال إلى المحاكاة والعرض وزمني الخطوة والإطار والتخصيص وصلاحية كل مقياس. عرّف `IPointerOverUi` بإحداثيات بدء اللمسة و`IFeelSettingsView` للخيارات الثلاثة والاختيار والقيم المطبقة. عرّف عقود تطبيق مستقلة بقيم منسوخة للحركة وإبطاء التصويب والكاميرا وتوقف ضربة التدريب وعقد الاهتزاز. بعد PR-013AA وPR-010A Define copied walk config and input and layout reset wiring.",
       "deps": [
         "PR-013AA",
         "PR-010A"
@@ -6339,8 +6372,8 @@
     {
       "cap": 1000,
       "category": "gameplay",
-      "code_lines": 225,
-      "content": "أدر دورة الغرفة والتيارات وتخصيص الكيانات والبذرة والمعرفات المسجلة. وحّد طلبات الإعادة من السقوط والزر عند حد آمن حتى بعد اكتمال الغرفة. أعد حالة الدخول والتيارات بـ`RoomAttemptId` جديد واستدعِ المشاركين بترتيب التسجيل قبل أول خطوة ثم انشر الاكتمال. سجّل بداية ونهاية الخطوة الفعلية وتطبيق أوامر المضيف عند نفاذها ورفض ما يرفضه أو يسقطه من طابوره. فوّض نتائج أوامر الحركة إلى DashModel. اختبر ترتيب المشاركين وهوية المحاولة والإعادة بعد الاكتمال ومصير الأوامر والإطار بلا خطوة. يستكمل PR-048 مدير الجولة. بعد PR-013AB وPR-013AD وPR-013AE وPR-009",
+      "code_lines": 245,
+      "content": "أدر دورة الغرفة والتيارات وتخصيص الكيانات والبذرة والمعرفات المسجلة. وحّد طلبات الإعادة من السقوط والزر عند حد آمن حتى بعد اكتمال الغرفة. أعد حالة الدخول والتيارات بـ`RoomAttemptId` جديد واستدعِ المشاركين بترتيب التسجيل قبل أول خطوة ثم انشر الاكتمال. سجّل بداية ونهاية الخطوة الفعلية وتطبيق أوامر المضيف عند نفاذها ورفض ما يرفضه أو يسقطه من طابوره. فوّض نتائج أوامر الحركة إلى DashModel. اختبر ترتيب المشاركين وهوية المحاولة والإعادة بعد الاكتمال ومصير الأوامر والإطار بلا خطوة. يستكمل PR-048 مدير الجولة. بعد PR-013AB وPR-013AD وPR-013AE وPR-009 Clear walk intent on lifecycle reset and account for dropped commands.",
       "deps": [
         "PR-013AB",
         "PR-013AD",
@@ -6364,14 +6397,14 @@
       "source_line": 55,
       "spec_allowance": 20,
       "status": "pending",
-      "test_lines": 190,
+      "test_lines": 215,
       "visual": false,
       "writer": "Sol 6.2"
     },
     {
       "cap": 2500,
       "category": "json",
-      "code_lines": 310,
+      "code_lines": 700,
       "content": "مخططات Balance وEnemies وSkills بالحقول المطلوبة والحدود والمعرّفات. بعد PR-010B وPR-006DB",
       "deps": [
         "PR-010B",
@@ -6387,7 +6420,14 @@
       ],
       "merge_gate_keys": [],
       "module": "Content",
-      "paths": null,
+      "paths": [
+        "Assets/_Sandspire/Content/Schemas/balance.schema.json",
+        "Assets/_Sandspire/Content/Schemas/balance.schema.json.meta",
+        "Assets/_Sandspire/Content/Schemas/enemy.schema.json",
+        "Assets/_Sandspire/Content/Schemas/enemy.schema.json.meta",
+        "Assets/_Sandspire/Content/Schemas/skill.schema.json",
+        "Assets/_Sandspire/Content/Schemas/skill.schema.json.meta"
+      ],
       "phase": "p0",
       "priority": true,
       "source_line": 56,
@@ -6757,11 +6797,12 @@
     {
       "cap": 2500,
       "category": "json",
-      "code_lines": 245,
-      "content": "قيم GDD §§4.1–4.2 و4.5 الأولية في Balance وتحميلها وإعادة توليد الكتالوج والبيان وتحديث `generated_baseline.json`. بعد PR-014C وPR-017A",
+      "code_lines": 280,
+      "content": "قيم GDD §§4.1–4.2 و4.5 الأولية في Balance وتحميلها وإعادة توليد الكتالوج والبيان وتحديث `generated_baseline.json`. بعد PR-014C وPR-017A Add versioned walk defaults and configuration validation. After PR-008D.",
       "deps": [
         "PR-014C",
-        "PR-017A"
+        "PR-017A",
+        "PR-008D"
       ],
       "evidence_for": [],
       "gate_keys": [
@@ -6780,15 +6821,15 @@
       "source_line": 69,
       "spec_allowance": 20,
       "status": "pending",
-      "test_lines": 0,
+      "test_lines": 20,
       "visual": false,
       "writer": "Luna 6"
     },
     {
       "cap": 1000,
       "category": "gameplay",
-      "code_lines": 555,
-      "content": "`DashModel` نقي فوق `Vec2` للشحنات والوضع غير المحدود. امتلك دورة التصويب والإفلات عبر `IAimStateView` للقراءة. احتفظ بآخر إفلات صالح أثناء الاندفاع ونفّذه عند أول حد مؤهل. سجّل التطبيق عند تغير التصويب أو بدء الاندفاع فعليًا والرفض عند الحسم أو الإسقاط والاستبدال بمعرّف الإفلات القديم. أتح لـPR-018B معرّف عينة الاندفاع الفعلي وأتح معرّف أمر التصويب عبر `IAimStateView` بما فيه الإلغاء. أنشئ `dash_id` حتميًا وانشر `DashStarted` مرة بعد حسم الشحنة. طبّق الإعداد عند حد الخطوة. اختبر التصويب دون استهلاك الشحنة والاستبدال والرفض والتطبيق المؤجل وربط المعرف بالأثر والشحنات والإشعار. انقل حالات الحركة القديمة ووثّق فروق 0.2 المقصودة. بعد PR-008B وPR-010A وPR-010B وPR-013D وPR-013AE وPR-017B",
+      "code_lines": 565,
+      "content": "`DashModel` نقي فوق `Vec2` للشحنات والوضع غير المحدود. امتلك دورة التصويب والإفلات عبر `IAimStateView` للقراءة. احتفظ بآخر إفلات صالح أثناء الاندفاع ونفّذه عند أول حد مؤهل. سجّل التطبيق عند تغير التصويب أو بدء الاندفاع فعليًا والرفض عند الحسم أو الإسقاط والاستبدال بمعرّف الإفلات القديم. أتح لـPR-018B معرّف عينة الاندفاع الفعلي وأتح معرّف أمر التصويب عبر `IAimStateView` بما فيه الإلغاء. أنشئ `dash_id` حتميًا وانشر `DashStarted` مرة بعد حسم الشحنة. طبّق الإعداد عند حد الخطوة. اختبر التصويب دون استهلاك الشحنة والاستبدال والرفض والتطبيق المؤجل وربط المعرف بالأثر والشحنات والإشعار. انقل حالات الحركة القديمة ووثّق فروق 0.2 المقصودة. بعد PR-008B وPR-010A وPR-010B وPR-013D وPR-013AE وPR-017B Cover aim promotion, low-charge release and recharge during walk.",
       "deps": [
         "PR-008B",
         "PR-010A",
@@ -6814,18 +6855,19 @@
       "source_line": 70,
       "spec_allowance": 20,
       "status": "pending",
-      "test_lines": 240,
+      "test_lines": 255,
       "visual": false,
       "writer": "Terra 6.2"
     },
     {
       "cap": 600,
       "category": "sensitive",
-      "code_lines": 115,
-      "content": "عقد عالم التصادم والاستعلام والنتائج والحواجز وبيانات المرشحين. بعد PR-010A وPR-010B",
+      "code_lines": 145,
+      "content": "عقد عالم التصادم والاستعلام والنتائج والحواجز وبيانات المرشحين. بعد PR-010A وPR-010B Extend collision contracts with stable support ID, normal and step displacement. After PR-008D.",
       "deps": [
         "PR-010A",
-        "PR-010B"
+        "PR-010B",
+        "PR-008D"
       ],
       "evidence_for": [],
       "gate_keys": [
@@ -6850,8 +6892,8 @@
     {
       "cap": 1000,
       "category": "gameplay",
-      "code_lines": 275,
-      "content": "التصادم الممسوح والأهداف المتحركة وترتيب الاصطدام بزمن التماس ثم معرف الكيان. بعد PR-019A",
+      "code_lines": 325,
+      "content": "التصادم الممسوح والأهداف المتحركة وترتيب الاصطدام بزمن التماس ثم معرف الكيان. بعد PR-019A Cover support sweep, ties, slopes and loss at a lip.",
       "deps": [
         "PR-019A"
       ],
@@ -6872,15 +6914,15 @@
       "source_line": 72,
       "spec_allowance": 20,
       "status": "pending",
-      "test_lines": 175,
+      "test_lines": 220,
       "visual": false,
       "writer": "Sol 6.2"
     },
     {
       "cap": 1000,
       "category": "gameplay",
-      "code_lines": 370,
-      "content": "نفّذ مشارك الحركة من PR-013AA عبر `PlayerMotor` للجاذبية والسقوط والهبوط والتصادم الممسوح وإنتاج اللقطات ومقاطع الحركة الفعلية. انسخ معرّف عينة الاندفاع من PR-018A إلى `MotorSnapshot` واحفظه مع الأثر عبر الخطوات اللاحقة. اطلب الإعادة عبر Contracts عند السقوط. أعد الموضع والحركة والتصويب والاندفاع واللقطتين عبر `ITrainingResetParticipant` وامسح المعرّف من الحالة واللقطتين واحسم الإفلات المخزن. اختبر السقوط والعودة وبقاء المعرّف عبر عدة خطوات ومسحه عند الإعادة. افصل حالة الإعادة عن المحرك ضمن حدود الملفات. بعد PR-018A وPR-019B وPR-013AA وPR-013AE وPR-013AC",
+      "code_lines": 490,
+      "content": "نفّذ مشارك الحركة من PR-013AA عبر `PlayerMotor` للجاذبية والسقوط والهبوط والتصادم الممسوح وإنتاج اللقطات ومقاطع الحركة الفعلية. انسخ معرّف عينة الاندفاع من PR-018A إلى `MotorSnapshot` واحفظه مع الأثر عبر الخطوات اللاحقة. اطلب الإعادة عبر Contracts عند السقوط. أعد الموضع والحركة والتصويب والاندفاع واللقطتين عبر `ITrainingResetParticipant` وامسح المعرّف من الحالة واللقطتين واحسم الإفلات المخزن. اختبر السقوط والعودة وبقاء المعرّف عبر عدة خطوات ومسحه عند الإعادة. افصل حالة الإعادة عن المحرك ضمن حدود الملفات. بعد PR-018A وPR-019B وPR-013AA وPR-013AE وPR-013AC Apply walk, carry, ledge departure, braking and reset in PlayerMotor.",
       "deps": [
         "PR-018A",
         "PR-019B",
@@ -6905,15 +6947,15 @@
       "source_line": 73,
       "spec_allowance": 20,
       "status": "pending",
-      "test_lines": 180,
+      "test_lines": 275,
       "visual": false,
       "writer": "Terra 6.2"
     },
     {
       "cap": 1000,
       "category": "gameplay",
-      "code_lines": 270,
-      "content": "التمسك بالجدار والانزلاق وفك التمسك في انتقالات الحركة. بعد PR-018B وPR-019B",
+      "code_lines": 285,
+      "content": "التمسك بالجدار والانزلاق وفك التمسك في انتقالات الحركة. بعد PR-018B وPR-019B Cover wall-attached holds and grounded activation.",
       "deps": [
         "PR-018B",
         "PR-019B"
@@ -6935,15 +6977,15 @@
       "source_line": 74,
       "spec_allowance": 20,
       "status": "pending",
-      "test_lines": 105,
+      "test_lines": 125,
       "visual": false,
       "writer": "Terra 6.2"
     },
     {
       "cap": 1000,
       "category": "gameplay",
-      "code_lines": 290,
-      "content": "نفّذ سياسة PR-013AE في Movement بقراءة `IAimStateView` وإدارة رصيد الإبطاء وتجديده وشطر الزمن المقبول عند النفاد. طبّق المعامل عند حد المحاكاة قبل حساب الإطار، بالافتراضي ×0.5 وخياري ×0.35 و×0.6. نفّذ `ITrainingResetParticipant` في السياسة نفسها وأعد الرصيد إلى قيمته الكاملة عند دخول المحاولة الجديدة مع حفظ إعداد المعامل المطبق. احصر تعديل Runs في تمرير السياسة المحقونة إلى نقطة PR-012B. اختبر التبديل والنفاد، ثم استعادة الرصيد الكامل بعد استنزافه وإتاحة الإبطاء عند أول تصويب في المحاولة التالية. بعد PR-012B وPR-013AC وPR-013AE وPR-018A",
+      "code_lines": 295,
+      "content": "نفّذ سياسة PR-013AE في Movement بقراءة `IAimStateView` وإدارة رصيد الإبطاء وتجديده وشطر الزمن المقبول عند النفاد. طبّق المعامل عند حد المحاكاة قبل حساب الإطار، بالافتراضي ×0.5 وخياري ×0.35 و×0.6. نفّذ `ITrainingResetParticipant` في السياسة نفسها وأعد الرصيد إلى قيمته الكاملة عند دخول المحاولة الجديدة مع حفظ إعداد المعامل المطبق. احصر تعديل Runs في تمرير السياسة المحقونة إلى نقطة PR-012B. اختبر التبديل والنفاد، ثم استعادة الرصيد الكامل بعد استنزافه وإتاحة الإبطاء عند أول تصويب في المحاولة التالية. بعد PR-012B وPR-013AC وPR-013AE وPR-018A Cover walk-to-aim with full and exhausted slowdown budget.",
       "deps": [
         "PR-012B",
         "PR-013AC",
@@ -6967,7 +7009,7 @@
       "source_line": 75,
       "spec_allowance": 20,
       "status": "pending",
-      "test_lines": 180,
+      "test_lines": 195,
       "visual": false,
       "writer": "Terra 6.2"
     },
@@ -7006,8 +7048,8 @@
     {
       "cap": 1000,
       "category": "gameplay",
-      "code_lines": 360,
-      "content": "محول EnhancedTouch خلف `IInputSource` إلى `ISimCommandSink` بمرجع PR-008B. افحص `IPointerOverUi` عند بدء اللمسة واعزل الإصبع الذي بدأ فوق عنصر تفاعلي حتى الإفلات أو الإلغاء ولو خرج من الزر. اكتب `InputSampleId` في كل أمر صادر عن عينة وسجّل الالتقاط بنفس المعرّف. اختبر العزل وحفظ بيانات الإفلات ومعرفه وترتيبه خلال التوقف والإطارات بلا خطوة. بعد PR-008B وPR-013AB وPR-013AE",
+      "code_lines": 460,
+      "content": "محول EnhancedTouch خلف `IInputSource` إلى `ISimCommandSink` بمرجع PR-008B. افحص `IPointerOverUi` عند بدء اللمسة واعزل الإصبع الذي بدأ فوق عنصر تفاعلي حتى الإفلات أو الإلغاء ولو خرج من الزر. اكتب `InputSampleId` في كل أمر صادر عن عينة وسجّل الالتقاط بنفس المعرّف. اختبر العزل وحفظ بيانات الإفلات ومعرفه وترتيبه خلال التوقف والإطارات بلا خطوة. بعد PR-008B وPR-013AB وPR-013AE Implement safe-area gesture classification, UI capture, cancellation and quantization.",
       "deps": [
         "PR-008B",
         "PR-013AB",
@@ -7031,15 +7073,15 @@
       "source_line": 77,
       "spec_allowance": 20,
       "status": "pending",
-      "test_lines": 100,
+      "test_lines": 200,
       "visual": false,
       "writer": "Terra 6.2"
     },
     {
       "cap": 1000,
       "category": "gameplay",
-      "code_lines": 230,
-      "content": "`UnityCollisionWorld` باستعلام SphereCast غير مخصص للذاكرة وفحص مراجع المشهد والاصطدامات المفقودة. بعد PR-019B وPR-008B",
+      "code_lines": 260,
+      "content": "`UnityCollisionWorld` باستعلام SphereCast غير مخصص للذاكرة وفحص مراجع المشهد والاصطدامات المفقودة. بعد PR-019B وPR-008B Supply fixed-step platform motion through the Unity collision adapter.",
       "deps": [
         "PR-019B",
         "PR-008B"
@@ -7061,7 +7103,7 @@
       "source_line": 78,
       "spec_allowance": 20,
       "status": "pending",
-      "test_lines": 140,
+      "test_lines": 165,
       "visual": false,
       "writer": "Terra 6.2"
     },
@@ -7101,8 +7143,8 @@
     {
       "cap": 1000,
       "category": "gameplay",
-      "code_lines": 340,
-      "content": "مشارك تدريب مؤقت في مرحلة الضربة. امسح مقاطع السيف الفعلية حتى الحواجز وأصب كل هدف مرة لكل `dash_id` وفق GDD §§4.1 و4.7. احسم الإصابة والقتل ورد الشحنة باستدعاء مباشر. استهلك الإعداد عند حد الخطوة واطلب التوقف عبر `IHitStopRequester` بالافتراضي 60/100ms وخيارات المقارنة. أعد الأهداف ومصادماتها وسجل الإصابات تحت هوية المحاولة الجديدة عبر `ITrainingResetParticipant`. انشر اللقطة وإشعار الإصابة المؤكدة مرة لكل إصابة وإشعار القتل عند وقوعه. اختبر المسار والقتل والإعادة والسحبة أثناء التوقف. يستبدل CombatResolver المشارك في P1. بعد PR-013AB وPR-013AC وPR-013AE وPR-018B وPR-021 وPR-023A",
+      "code_lines": 345,
+      "content": "مشارك تدريب مؤقت في مرحلة الضربة. امسح مقاطع السيف الفعلية حتى الحواجز وأصب كل هدف مرة لكل `dash_id` وفق GDD §§4.1 و4.7. احسم الإصابة والقتل ورد الشحنة باستدعاء مباشر. استهلك الإعداد عند حد الخطوة واطلب التوقف عبر `IHitStopRequester` بالافتراضي 60/100ms وخيارات المقارنة. أعد الأهداف ومصادماتها وسجل الإصابات تحت هوية المحاولة الجديدة عبر `ITrainingResetParticipant`. انشر اللقطة وإشعار الإصابة المؤكدة مرة لكل إصابة وإشعار القتل عند وقوعه. اختبر المسار والقتل والإعادة والسحبة أثناء التوقف. يستبدل CombatResolver المشارك في P1. بعد PR-013AB وPR-013AC وPR-013AE وPR-018B وPR-021 وPR-023A Verify walking cannot hit and a promoted gesture can dash.",
       "deps": [
         "PR-013AB",
         "PR-013AC",
@@ -7129,15 +7171,15 @@
       "source_line": 80,
       "spec_allowance": 20,
       "status": "pending",
-      "test_lines": 175,
+      "test_lines": 195,
       "visual": false,
       "writer": "Terra 6.2"
     },
     {
       "cap": 1000,
       "category": "gameplay",
-      "code_lines": 290,
-      "content": "ركّب نطاق المحاكاة والمعرفات والمولدات والإدخال والتصادم وامتلك مشغل `Tick` في كل حالات التطبيق. أنشئ سياسة PR-020B بواجهة `IAimStateView` الفعلية واحقنها في `SimulationHost` قبل أول `Tick`. سجّل مشاركي الخطوة بترتيب الحركة ثم التدريب، وسجّل مشاركي الإعادة بترتيب الحركة ثم سياسة الإبطاء المحقونة نفسها ثم التدريب. احقن مسبارًا خاملًا في Runs وMovement وPR-022 وتنفيذًا مؤقتًا لـ`IPointerOverUi` يعيد `false` حتى PR-025A. أنهِ الاشتراكات والتسجيلات بنهاية النطاق. اختبر عبر الجذر الفعلي مرور أمر التصويب، وثلاث خطوات أثناء التصويب مقابل ست خارجه لإطار 50ms من متراكم صفري عند ×0.5 بلا توقف. استنزف الرصيد ثم أعد التدريب عبر المضيف وأثبت أن أول إطار تصويب مؤهل في `RoomAttemptId` الجديد يستعيد الإبطاء. بعد PR-013AC وPR-017B وPR-020B وPR-022 وPR-023B وPR-023D",
+      "code_lines": 320,
+      "content": "ركّب نطاق المحاكاة والمعرفات والمولدات والإدخال والتصادم وامتلك مشغل `Tick` في كل حالات التطبيق. أنشئ سياسة PR-020B بواجهة `IAimStateView` الفعلية واحقنها في `SimulationHost` قبل أول `Tick`. سجّل مشاركي الخطوة بترتيب الحركة ثم التدريب، وسجّل مشاركي الإعادة بترتيب الحركة ثم سياسة الإبطاء المحقونة نفسها ثم التدريب. احقن مسبارًا خاملًا في Runs وMovement وPR-022 وتنفيذًا مؤقتًا لـ`IPointerOverUi` يعيد `false` حتى PR-025A. أنهِ الاشتراكات والتسجيلات بنهاية النطاق. اختبر عبر الجذر الفعلي مرور أمر التصويب، وثلاث خطوات أثناء التصويب مقابل ست خارجه لإطار 50ms من متراكم صفري عند ×0.5 بلا توقف. استنزف الرصيد ثم أعد التدريب عبر المضيف وأثبت أن أول إطار تصويب مؤهل في `RoomAttemptId` الجديد يستعيد الإبطاء. بعد PR-013AC وPR-017B وPR-020B وPR-022 وPR-023B وPR-023D Compose walk config and lifecycle cancellation.",
       "deps": [
         "PR-013AC",
         "PR-017B",
@@ -7164,7 +7206,7 @@
       "source_line": 81,
       "spec_allowance": 20,
       "status": "pending",
-      "test_lines": 95,
+      "test_lines": 125,
       "visual": false,
       "writer": "Terra 6.2"
     },
@@ -7396,8 +7438,8 @@
     {
       "cap": 1000,
       "category": "gameplay",
-      "code_lines": 490,
-      "content": "لوحة الإحساس 0.3. اقرأ خيارات حجم البطل والإبطاء وتوقف الضربة والاختيار والقيم الحالية عبر `IFeelSettingsView`. اعرض الشحنات عبر عقد القراءة وأرسل التغييرات عبر عقود التطبيق واعرض مفتاح الاهتزاز. نفّذ `IPointerOverUi` بتحويل إحداثيات الشاشة إلى اللوحات النشطة وفحص الأهداف التفاعلية مع السماح بالسحب عبر HUD غير التفاعلي. قدّم دليلًا مرئيًا باللغتين. بعد PR-025D وPR-025E وPR-024A وPR-024B وPR-024E",
+      "code_lines": 550,
+      "content": "لوحة الإحساس 0.3. اقرأ خيارات حجم البطل والإبطاء وتوقف الضربة والاختيار والقيم الحالية عبر `IFeelSettingsView`. اعرض الشحنات عبر عقد القراءة وأرسل التغييرات عبر عقود التطبيق واعرض مفتاح الاهتزاز. نفّذ `IPointerOverUi` بتحويل إحداثيات الشاشة إلى اللوحات النشطة وفحص الأهداف التفاعلية مع السماح بالسحب عبر HUD غير التفاعلي. قدّم دليلًا مرئيًا باللغتين. بعد PR-025D وPR-025E وPR-024A وPR-024B وPR-024E Add bilingual walk help and passive direction indicators.",
       "deps": [
         "PR-025D",
         "PR-025E",
@@ -7532,8 +7574,8 @@
     {
       "cap": 1000,
       "category": "gameplay",
-      "code_lines": 415,
-      "content": "اربط العرض والإدخال والواجهة والقياسات والاهتزاز والإعادة بالجذر اليدوي. حوّل قيم Content إلى عقود تطبيق الحركة وسياسة PR-020B المحقونة في PR-023C وPR-023D عند حدود المحاكاة وإلى PR-024B قبل العرض. قدّم `IFeelSettingsView` بالقيم المحملة والاختيار الفعلي. اربط `IPointerOverUi` بتنفيذ UI والزر بمضيف Runs ومستمع PR-024D بمحول PR-024E والأحداث. فك الاشتراكات بنهاية النطاق. احقن المسبار في الإدخال والمضيف والحركة وعارضي التصويب والاندفاع. عند بدء التطبيق انتظر `Task<BuildShaReadResult>` من PR-008C خارج المحاكاة ومرّر SHA أو حالة عدم توفره إلى PR-026B عند الإنشاء وقبل بدء التقاط الجلسة. احقن `IMeasurementSummaryView` في PR-025F. وزّع الربط ضمن حدود Composition واختبر الحقن وترتيب بدء الالتقاط. بعد PR-008C وPR-023C وPR-020B وPR-024A وPR-024B وPR-024C وPR-024D وPR-024E وPR-025 وPR-025F وPR-026A وPR-026B",
+      "code_lines": 445,
+      "content": "اربط العرض والإدخال والواجهة والقياسات والاهتزاز والإعادة بالجذر اليدوي. حوّل قيم Content إلى عقود تطبيق الحركة وسياسة PR-020B المحقونة في PR-023C وPR-023D عند حدود المحاكاة وإلى PR-024B قبل العرض. قدّم `IFeelSettingsView` بالقيم المحملة والاختيار الفعلي. اربط `IPointerOverUi` بتنفيذ UI والزر بمضيف Runs ومستمع PR-024D بمحول PR-024E والأحداث. فك الاشتراكات بنهاية النطاق. احقن المسبار في الإدخال والمضيف والحركة وعارضي التصويب والاندفاع. عند بدء التطبيق انتظر `Task<BuildShaReadResult>` من PR-008C خارج المحاكاة ومرّر SHA أو حالة عدم توفره إلى PR-026B عند الإنشاء وقبل بدء التقاط الجلسة. احقن `IMeasurementSummaryView` في PR-025F. وزّع الربط ضمن حدود Composition واختبر الحقن وترتيب بدء الالتقاط. بعد PR-008C وPR-023C وPR-020B وPR-024A وPR-024B وPR-024C وPR-024D وPR-024E وPR-025 وPR-025F وPR-026A وPR-026B Wire the existing UI hit test, shared safe-area geometry and indicator setting.",
       "deps": [
         "PR-008C",
         "PR-023C",
@@ -7566,7 +7608,7 @@
       "source_line": 93,
       "spec_allowance": 20,
       "status": "pending",
-      "test_lines": 75,
+      "test_lines": 95,
       "visual": false,
       "writer": "Terra 6.2"
     },
@@ -7604,8 +7646,8 @@
     {
       "cap": 1000,
       "category": "gameplay",
-      "code_lines": 280,
-      "content": "اربط Gameplay وأعد استخدام هندسة وأصول Ascent. جهّز صعودًا بلا أعداء ومنطقة لثلاث ضربات متتالية ومساري استعادة التحكم بعد اندفاعتين فاشلتين والتحقق من إعادة السقوط. حوّل أوامر البناء الثلاثة إلى المشاهد المعتمدة وأثبت بدء APK من Bootstrap ووصوله إلى Gameplay وافحص المراجع والاصطدامات. بعد PR-025B وPR-023A",
+      "code_lines": 330,
+      "content": "اربط Gameplay وأعد استخدام هندسة وأصول Ascent. جهّز صعودًا بلا أعداء ومنطقة لثلاث ضربات متتالية ومساري استعادة التحكم بعد اندفاعتين فاشلتين والتحقق من إعادة السقوط. حوّل أوامر البناء الثلاثة إلى المشاهد المعتمدة وأثبت بدء APK من Bootstrap ووصوله إلى Gameplay وافحص المراجع والاصطدامات. بعد PR-025B وPR-023A Add a walk strip, ledge and target approach. Pin the shadow reference pose and measure both signed wall-plane offsets, with each absolute offset at most 0.25 world units.",
       "deps": [
         "PR-025B",
         "PR-023A"
@@ -7627,15 +7669,15 @@
       "source_line": 95,
       "spec_allowance": 20,
       "status": "pending",
-      "test_lines": 60,
+      "test_lines": 85,
       "visual": false,
       "writer": "Terra 6.2"
     },
     {
       "cap": 600,
       "category": "sensitive",
-      "code_lines": 100,
-      "content": "تنسيق أثر Replay وإصداراته وعقود القراءة والتسجيل للزمن والأوامر والبذور والمعرفات المسجلة، بما فيها الإعادة وتغيير إعداد الإحساس المؤثر في المحاكاة. بعد PR-013AC وPR-017A",
+      "code_lines": 125,
+      "content": "تنسيق أثر Replay وإصداراته وعقود القراءة والتسجيل للزمن والأوامر والبذور والمعرفات المسجلة، بما فيها الإعادة وتغيير إعداد الإحساس المؤثر في المحاكاة. بعد PR-013AC وPR-017A Version the ordered quantized walk and aim replay payload.",
       "deps": [
         "PR-013AC",
         "PR-017A"
@@ -7694,8 +7736,8 @@
     {
       "cap": 1000,
       "category": "gameplay",
-      "code_lines": 210,
-      "content": "سجّل المدخلات وتوقيت القبول والإيقاف وتوقف الضربة وإبطاء التصويب عبر كاتب Contracts ومخزن الخطوة، بما فيه الإعادة والإعداد المطبق. اختبر ترتيب السجل والقيم. بعد PR-026C وPR-026H وPR-020B",
+      "code_lines": 240,
+      "content": "سجّل المدخلات وتوقيت القبول والإيقاف وتوقف الضربة وإبطاء التصويب عبر كاتب Contracts ومخزن الخطوة، بما فيه الإعادة والإعداد المطبق. اختبر ترتيب السجل والقيم. بعد PR-026C وPR-026H وPR-020B Round-trip step ordinals and applied walk settings.",
       "deps": [
         "PR-026C",
         "PR-026H",
@@ -7718,15 +7760,15 @@
       "source_line": 98,
       "spec_allowance": 20,
       "status": "pending",
-      "test_lines": 100,
+      "test_lines": 130,
       "visual": false,
       "writer": "Sol 6.2"
     },
     {
       "cap": 1000,
       "category": "gameplay",
-      "code_lines": 220,
-      "content": "شغّل الأثر بقارئ Contracts محقون وشغّل المضيف في البيئة المرجعية وقارن الحالة وارفض الإصدارات غير المتوافقة. أضف ربطًا صغيرًا في Composition لمحول Infrastructure. بعد PR-026D وPR-025A",
+      "code_lines": 235,
+      "content": "شغّل الأثر بقارئ Contracts محقون وشغّل المضيف في البيئة المرجعية وقارن الحالة وارفض الإصدارات غير المتوافقة. أضف ربطًا صغيرًا في Composition لمحول Infrastructure. بعد PR-026D وPR-025A Compare replayed walk, dash, hit-stop and reset.",
       "deps": [
         "PR-026D",
         "PR-025A"
@@ -7748,7 +7790,7 @@
       "source_line": 99,
       "spec_allowance": 20,
       "status": "pending",
-      "test_lines": 130,
+      "test_lines": 160,
       "visual": false,
       "writer": "Sol 6.2"
     },
@@ -7756,7 +7798,7 @@
       "cap": 1000,
       "category": "gameplay",
       "code_lines": 40,
-      "content": "Add a deterministic full play-loop EditMode integration test using the real simulation host and participants, a fixed seed, injected clock and ID generator, scripted commands and a deterministic collision fixture. Assert room entry, aim release and dash, three unique confirmed target hits, charge refund and hit-stop ordering, and room completion. Cover fall-triggered restart with a fresh attempt ID and restored targets, then clear the restarted attempt and verify button restart after clear. Repeat identical inputs and compare ordered events and final state. Budget 180–220 test lines and zero production behavior lines. Reuse existing direct test assembly references. If a new direct edge is needed, edit the authoritative allowlist and regenerate the Core asmdef and generated baseline, within 40 lines of bookkeeping. Include the test .meta. Use hosted EditMode evidence.",
+      "content": "Add a deterministic full play-loop EditMode integration test using the real simulation host and participants, a fixed seed, injected clock and ID generator, scripted commands and a deterministic collision fixture. Assert room entry, aim release and dash, three unique confirmed target hits, charge refund and hit-stop ordering, and room completion. Cover fall-triggered restart with a fresh attempt ID and restored targets, then clear the restarted attempt and verify button restart after clear. Repeat identical inputs and compare ordered events and final state. Budget 180–220 test lines and zero production behavior lines. Reuse existing direct test assembly references. If a new direct edge is needed, edit the authoritative allowlist and regenerate the Core asmdef and generated baseline, within 40 lines of bookkeeping. Include the test .meta. Use hosted EditMode evidence. Add integration coverage for zero-charge walk, promotion and reset. Add no production behavior lines.",
       "deps": [
         "PR-023C",
         "PR-023D"
@@ -7785,15 +7827,15 @@
       "source_line": null,
       "spec_allowance": 20,
       "status": "pending",
-      "test_lines": 220,
+      "test_lines": 255,
       "visual": false,
       "writer": "Sol 6.2"
     },
     {
       "cap": 1000,
       "category": "gameplay",
-      "code_lines": 185,
-      "content": "Gate 0 وفق GDD §§4.2 و4.8 و15.3 و15.7–15.8. سلّم APK Android ARM64 قابلًا للتثبيت مع SHA ونجاح حالات الحركة الثماني ودليل المشاهد الثلاثة والانزلاق والاصطدام والهبوط والإعادة بالسقوط والزر بعد تصفية الأهداف. أثبت الصعود بلا أعداء وثلاث ضربات متتالية واستعادة التحكم بعد اندفاعتين فاشلتين. على هاتف خالد قارن 12%/15% أولًا بإبطاء ثابت، ثم ×0.35/×0.6 بالحجم المختار، ببذور ثابتة وترتيب موزع وسرعة 26 ثابتة. قارن الشحنتين المتجددتين بالاندفاع غير المحدود وسجّل قرار خالد. أرفق الإعداد الفعلي وملخص القياس وصلاحية العينات لكل تجربة مع دليل لزمني التصويب والاندفاع من الالتقاط إلى المحاكاة والعرض. طابق SHA في التقرير المحلي مع ختم APK. أثبت عزل سحب الزر والإذن والنبضتين مع تشغيل الاهتزاز وإيقافه. بعد PR-007CC وPR-025C وPR-026B وPR-026E. لقبول URP المؤجل من PR-007A، ثبّت APK Android ARM64 المختوم الخاص بـ Gate 0 على هاتف خالد وشغّل Ascent دون أخطاء بدء. طابق SHA المرشح مع ختم APK وسجل Unity من جلسة التشغيل نفسها، وأرفق لقطة أو فيديو مرتبطًا بالجلسة. قارن على الهاتف نسخة 0.2 السابقة للاستخراج (Built-in) مع نسخة URP في Ascent بإطار كاميرا وحالات لعب متطابقة، وراجع وضوح البطل والمنصات والأهداف والإضاءة والمؤثرات وواجهة HUD وسلامة المواد. سجّل هويتي APK وحكم خالد على المظهر وإحساس السحب والاندفاع والانزلاق والهبوط واستعادة التحكم بعد الضربة. Use the early phone build following PR-007B only as a trial. Exclude it from Gate 0 evidence and from the gate build. The 2026-12-24 export failures (New material setup, Scoped material shaders, and Ascent references, scripts and renderer shaders) were explained as probe false negatives and independently reviewed PASS. Retain that evidence and verify actual shader support on the phone at Gate 0. Defer off-path Editor preview and audit tools and the 36 prepared tools in batches 12–14. They consume review and merge capacity without advancing the playable build. Keep the batches out of the plan until the Gate 0 verdict, then recheck each draft against current main. Later phases wait for their phase fences. Hosted PlayMode smoke needs a reviewed workflow change and waits until the verdict unless Khalid requests it earlier. Defer the fast-check log flag, stage9f hosted heavy checks, Editor cache, mr1 and hu2 until a row needs them, and check mr1 for the controlled move. Preserve every protection check.",
+      "code_lines": 220,
+      "content": "Gate 0 وفق GDD §§4.2 و4.8 و15.3 و15.7–15.8. سلّم APK Android ARM64 قابلًا للتثبيت مع SHA ونجاح حالات الحركة الثماني ودليل المشاهد الثلاثة والانزلاق والاصطدام والهبوط والإعادة بالسقوط والزر بعد تصفية الأهداف. أثبت الصعود بلا أعداء وثلاث ضربات متتالية واستعادة التحكم بعد اندفاعتين فاشلتين. على هاتف خالد قارن 12%/15% أولًا بإبطاء ثابت، ثم ×0.35/×0.6 بالحجم المختار، ببذور ثابتة وترتيب موزع وسرعة 26 ثابتة. قارن الشحنتين المتجددتين بالاندفاع غير المحدود وسجّل قرار خالد. أرفق الإعداد الفعلي وملخص القياس وصلاحية العينات لكل تجربة مع دليل لزمني التصويب والاندفاع من الالتقاط إلى المحاكاة والعرض. طابق SHA في التقرير المحلي مع ختم APK. أثبت عزل سحب الزر والإذن والنبضتين مع تشغيل الاهتزاز وإيقافه. بعد PR-007CC وPR-025C وPR-026B وPR-026E. لقبول URP المؤجل من PR-007A، ثبّت APK Android ARM64 المختوم الخاص بـ Gate 0 على هاتف خالد وشغّل Ascent دون أخطاء بدء. طابق SHA المرشح مع ختم APK وسجل Unity من جلسة التشغيل نفسها، وأرفق لقطة أو فيديو مرتبطًا بالجلسة. قارن على الهاتف نسخة 0.2 السابقة للاستخراج (Built-in) مع نسخة URP في Ascent بإطار كاميرا وحالات لعب متطابقة، وراجع وضوح البطل والمنصات والأهداف والإضاءة والمؤثرات وواجهة HUD وسلامة المواد. سجّل هويتي APK وحكم خالد على المظهر وإحساس السحب والاندفاع والانزلاق والهبوط واستعادة التحكم بعد الضربة. Use the early phone build following PR-007B only as a trial. Exclude it from Gate 0 evidence and from the gate build. The 2026-12-24 export failures (New material setup, Scoped material shaders, and Ascent references, scripts and renderer shaders) were explained as probe false negatives and independently reviewed PASS. Retain that evidence and verify actual shader support on the phone at Gate 0. Defer off-path Editor preview and audit tools and the 36 prepared tools in batches 12–14. They consume review and merge capacity without advancing the playable build. Keep the batches out of the plan until the Gate 0 verdict, then recheck each draft against current main. Later phases wait for their phase fences. Hosted PlayMode smoke needs a reviewed workflow change and waits until the verdict unless Khalid requests it earlier. Defer the fast-check log flag, stage9f hosted heavy checks, Editor cache, mr1 and hu2 until a row needs them, and check mr1 for the controlled move. Preserve every protection check. Collect the phone walk and calibrated shadow evidence defined by PR-025C.",
       "deps": [
         "PR-007CC",
         "PR-025C",
