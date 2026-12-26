@@ -103,10 +103,11 @@ public static class Determinism
     static void CheckTree(SemanticModel model, (HashSet<Diagnostic> Findings, string Path) output, string owner,
         UnorderedEnumeration collections)
     {
+        bool startupReader = owner == GameplayOwner && output.Path == GameplayPath + "Build/BuildShaReader.cs";
         foreach (var node in model.SyntaxTree.GetRoot().DescendantNodes())
         {
             if (node is SimpleNameSyntax)
-                CheckSymbol(model, node, output);
+                CheckSymbol(model, node, output, startupReader);
             if (node is not (CommonForEachStatementSyntax or InvocationExpressionSyntax or QueryExpressionSyntax))
                 continue;
             var operation = model.GetOperation(node);
@@ -120,15 +121,36 @@ public static class Determinism
         }
     }
 
-    static void CheckSymbol(SemanticModel model, SyntaxNode node, (HashSet<Diagnostic> Findings, string Path) output)
+    static void CheckSymbol(SemanticModel model, SyntaxNode node,
+        (HashSet<Diagnostic> Findings, string Path) output, bool startupReader)
     {
         var symbol = model.GetSymbolInfo(node).Symbol;
         var banned = DeterminismSymbols.Banned(symbol);
-        if (banned != null)
+        if (banned != null && !(startupReader && banned == "System.Threading" &&
+                                IsStartupReaderTaskUse(model, node, symbol)))
             Report(output.Findings, output.Path, node.GetLocation(), ("DET001", $"forbidden API {banned}"));
         if (DeterminismSymbols.HashUse(symbol, node, model) && !InHashOverride(model, node))
             Report(output.Findings, output.Path, node.GetLocation(),
                 ("DET002", "hashing outside GetHashCode override"));
+    }
+
+    static bool IsStartupReaderTaskUse(SemanticModel model, SyntaxNode node, ISymbol symbol)
+    {
+        // Only the ordinary namespace import and generic Task type used by the adapter.
+        // Members of Task, nongeneric Task, and the rest of Threading remain banned.
+        if (symbol is INamespaceSymbol)
+            return node.FirstAncestorOrSelf<UsingDirectiveSyntax>() is { } directive
+                && directive.GlobalKeyword.RawKind == 0 && directive.StaticKeyword.RawKind == 0
+                && directive.Alias == null && directive.Name?.ToString() == "System.Threading.Tasks";
+
+        if (symbol is not INamedTypeSymbol type ||
+            DeterminismSymbols.MetadataType(type) != "global::System.Threading.Tasks.Task<TResult>")
+            return false;
+
+        var declaration = node.FirstAncestorOrSelf<TypeDeclarationSyntax>();
+        return declaration != null && model.GetDeclaredSymbol(declaration) is INamedTypeSymbol adapter
+            && adapter.ContainingType == null && adapter.IsStatic && adapter.MetadataName == "BuildShaReader"
+            && adapter.ContainingNamespace.ToDisplayString() == "Sandspire.Gameplay.Unity.Build";
     }
 
     static bool InHashOverride(SemanticModel model, SyntaxNode node)

@@ -15,6 +15,40 @@ static class DeterminismTests
         using System.Linq;
         namespace Sandspire.Content;
         """;
+    // Exact PR-008B logger bytes. Future changes to the runtime logger must not refresh this pin.
+    const string RelocatedLogger = """
+        using System.Collections;
+        using UnityEngine;
+        using UnityEngine.Networking;
+
+        namespace Sandspire.Infrastructure
+        {
+
+        public sealed class BuildShaLogger : MonoBehaviour
+        {
+        #if UNITY_ANDROID && !UNITY_EDITOR
+            [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        #endif
+            private static void StartLogging()
+            {
+                var logger = new GameObject("BuildShaLogger").AddComponent<BuildShaLogger>();
+                DontDestroyOnLoad(logger.gameObject);
+                logger.StartCoroutine(logger.ReadStamp());
+            }
+
+            private IEnumerator ReadStamp()
+            {
+                using var request = UnityWebRequest.Get(Application.streamingAssetsPath + "/sandspire-sha.txt");
+                yield return request.SendWebRequest();
+                string sha = request.result == UnityWebRequest.Result.Success
+                    ? request.downloadHandler.text.TrimEnd('\r', '\n') : "none";
+                Debug.Log("SANDSPIRE BUILD_SHA " + sha);
+                Destroy(gameObject);
+            }
+        }
+        }
+        """ + "\n";
+
     static int _checks;
 
     internal static int Run(string root)
@@ -26,6 +60,7 @@ static class DeterminismTests
         EnumerationOrigins(root);
         CopyKeys(root);
         Scope(root);
+        StartupReader(Path.Combine(root, "startup-reader"));
         RelocatedSources(Path.Combine(root, "relocated"));
         return _checks;
     }
@@ -212,13 +247,56 @@ static class DeterminismTests
         Expect(root, "#if UNITY_ANDROID\nclass C {}\n#endif", "DET900");
     }
 
+    static void StartupReader(string root)
+    {
+        const string folder = "Assets/_Sandspire/Runtime/Gameplay.Unity/";
+        const string path = folder + "Build/BuildShaReader.cs";
+        const string source = """
+            using System.Threading.Tasks;
+            namespace Sandspire.Gameplay.Unity.Build;
+            public static class BuildShaReader
+            {
+                public static async Task<string> ReadAsync(
+                    System.Func<Task<string>> read) => await read();
+            }
+            """;
+        var references = Determinism.RuntimeReferences().ToArray();
+        string owner = WriteRelocation(root, folder + "Owner.asmdef", """{"name":"Sandspire.Gameplay.Unity"}""");
+
+        void AssertRules(string relative, string text, params string[] expected)
+        {
+            string file = WriteRelocation(root, relative, text);
+            var findings = Determinism.Check(root, [file], references);
+            Check(findings.Select(f => f.Rule).Order().SequenceEqual(expected),
+                relative + ": " + string.Join("\n", findings));
+        }
+
+        AssertRules(path, source);
+        AssertRules(folder + "Build/Other.cs", source, "DET001", "DET001", "DET001");
+        AssertRules(path, source.Replace("class BuildShaReader", "class Other"), "DET001", "DET001");
+        AssertRules(path, source.Replace("class BuildShaReader", "class BuildShaReader<T>"), "DET001", "DET001");
+        AssertRules(path, source.Replace("=> await read();", "=> await Task.FromResult(\"x\");"), "DET001");
+        AssertRules(path, source + "\npublic class Other { Task<string> field; }", "DET001");
+        AssertRules(path, source.Insert(source.LastIndexOf('}'), "static Task Field;\n"), "DET001");
+        AssertRules(path, source + "\n#if NEVER\nclass Hidden {}\n#endif", "DET900");
+        AssertRules(path, source.Insert(source.LastIndexOf('}'), "static Missing Field;\n"), "DET901");
+        AssertRules(path, source.Replace("=> await read();", "=> System.DateTime.Now.ToString();"), "DET001");
+        AssertRules(path, source.Replace("=> await read();", "=> (await read()).GetHashCode().ToString();"), "DET002");
+        AssertRules(path, source.Insert(source.LastIndexOf('}'),
+            "static void Read(System.Collections.Generic.HashSet<int> s) { foreach (int i in s) {} }\n"), "DET003");
+
+        File.WriteAllText(owner, """{"name":"Sandspire.Movement"}""");
+        AssertRules(path, source, "DET001", "DET001", "DET001");
+    }
+
     static void RelocatedSources(string root)
     {
         const string prefix = "Assets/_Sandspire/Runtime/Gameplay.Unity/";
         string[] paths = { "Legacy/Metrics.cs", "Build/BuildShaLogger.cs" };
         string[] sources = paths.Select(path => WriteRelocation(root, prefix + path,
-            File.ReadAllText(File.Exists(prefix + path) ? prefix + path :
-                "Assets/Scripts/" + Path.GetFileName(path)))).ToArray();
+            path == "Build/BuildShaLogger.cs" ? RelocatedLogger :
+                File.ReadAllText(File.Exists(prefix + path) ? prefix + path :
+                    "Assets/Scripts/" + Path.GetFileName(path)))).ToArray();
         string owner = WriteRelocation(root, prefix + "Owner.asmdef", """{"name":"Sandspire.Gameplay.Unity"}""");
         var references = Determinism.RuntimeReferences().ToArray();
         var unchanged = Determinism.Check(root, sources, references);

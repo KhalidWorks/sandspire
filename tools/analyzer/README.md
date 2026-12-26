@@ -147,3 +147,11 @@ including assembly visibility, defines, dynamic calls and external wrappers.
 Use matching Unity DLLs and re-run the analyzer after resolving metadata gaps.
 
 PR-008B removed both 0.2 package waivers. Gameplay.Unity owns Input System use.
+
+The exact `Gameplay.Unity/Build/BuildShaReader.cs` startup adapter may import
+`System.Threading.Tasks` and name the generic `Task<TResult>` type in the
+top-level static `Sandspire.Gameplay.Unity.Build.BuildShaReader` class.
+It awaits I/O and exposes the typed result to its startup caller. Task members,
+nongeneric Task, and other threading APIs remain prohibited, and all other
+determinism checks still apply. Simulation and other Gameplay files receive
+the ordinary threading checks.
