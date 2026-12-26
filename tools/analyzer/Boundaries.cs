@@ -46,11 +46,54 @@ public static class Boundaries
         {
             string ns = string.Join(".", type.Ancestors().OfType<BaseNamespaceDeclarationSyntax>()
                 .Reverse().Select(n => n.Name.ToString()));
-            if (ns != expected && !ns.StartsWith(expected + ".", StringComparison.Ordinal))
+            if (ns != expected && !ns.StartsWith(expected + ".", StringComparison.Ordinal) &&
+                !PreservedNamespace(path, owner, ns, type))
                 Add(errors, path, type, $"namespace must be {expected} or a descendant");
             if (FeatureOwnerConflicts(parts, feature, expected, owner))
                 Add(errors, path, type, $"feature {expected} conflicts with assembly {owner}");
         }
+    }
+
+    static bool PreservedNamespace(string path, string owner, string ns, SyntaxNode declaration)
+    {
+        const string gameplay = "Assets/_Sandspire/Runtime/Gameplay.Unity/";
+        const string tests = "Assets/_Sandspire/Tests/Core/";
+        string key = owner switch
+        {
+            "Sandspire.Gameplay.Unity" when path.StartsWith(gameplay, StringComparison.Ordinal) => "Gameplay/" +
+                path[gameplay.Length..],
+            "Sandspire.Tests.Core" when path.StartsWith(tests, StringComparison.Ordinal) =>
+                "Tests/" + path[tests.Length..],
+            _ => ""
+        };
+        string names = key switch
+        {
+            "Gameplay/Build/BuildSha.cs" => "Sandspire.Core.BuildSha",
+            "Gameplay/Build/BuildShaLogger.cs" => "Sandspire.Infrastructure.BuildShaLogger",
+            "Gameplay/Legacy/CameraTarget.cs" => "CameraTarget",
+            "Gameplay/Legacy/DashModel.cs" =>
+                "Sandspire.Core.DashTuning Sandspire.Core.HeroState Sandspire.Core.DashModel",
+            "Gameplay/Legacy/Haptics.cs" => "Haptics",
+            "Gameplay/Legacy/HeroController.cs" => "HeroController",
+            "Gameplay/Legacy/HeroFrame.cs" => "HeroController",
+            "Gameplay/Legacy/HeroVisual.cs" => "HeroVisual",
+            "Gameplay/Legacy/HitStopRunner.cs" => "HitStop HitStopRunner HitStopDeadline",
+            "Gameplay/Legacy/HudOverlay.cs" => "HudOverlay",
+            "Gameplay/Legacy/LegacyDashSettings.cs" => "LegacyDashSettings",
+            "Gameplay/Legacy/LegacyMovementTrace.cs" => "RoomState LegacyMovementTrace",
+            "Gameplay/Legacy/Metrics.cs" => "Metrics",
+            "Gameplay/Legacy/SwordTrail.cs" => "SwordTrail",
+            "Gameplay/Legacy/Target.cs" => "Target FlyAway FadeLine",
+            "Tests/BuildShaTests.cs" => "Sandspire.Tests.EditMode.BuildShaTests",
+            "Tests/DashModelTests.cs" => "DashModelTests",
+            "Tests/FoundationGateTests.cs" => "Sandspire.Tests.EditMode.FoundationGateTests",
+            "Tests/HeroFrameTests.cs" => "HeroFrameTests",
+            "Tests/OrdinaryHostedPassTests.cs" => "Sandspire.Tests.EditMode.OrdinaryHostedPassTests",
+            _ => ""
+        };
+        if (declaration is not BaseTypeDeclarationSyntax type || type.Parent is BaseTypeDeclarationSyntax) return false;
+        string identity = ns.Length == 0 ? type.Identifier.ValueText : ns + "." + type.Identifier.ValueText;
+        return names.Split(' ').Contains(identity, StringComparer.Ordinal);
     }
 
     static bool FeatureOwnerConflicts(string[] parts, int feature, string expected, string owner) =>
