@@ -78,3 +78,13 @@ Pending. After the chain through PR-008C merges, Khalid compares the pre-extract
 ARM64 APK on his phone under `phase.foundation`. Record both APK identities and his single verdict on whether Ascent looks the
 same and movement feels the same across swipe, dash, slide, landing and control recovery after hit-stop. Capture a screenshot
 or video for visual changes in the chain.
+
+## Owner-authorized deferral
+The owner-authorized Foundation deferral recorded in [PR-008D scope](../tasks/PR-008D.md) moves the pending
+phone comparison to Gate 0; it does not grant a PASS or open `phase.foundation`. The exact computed prerequisite
+rows and current trusted plan receipt are subject to the controller's keyed deferral; affected claims and merges
+record the pending verdict. PR-018A, PR-026F, PR-026G, PR-026I and controller-gated successors remain outside it.
+The single Ascent verdict above still compares the pre-extraction 0.2 APK and SHA-stamped post-PR-008C APK.
+Retain both APK identities, reconciled build SHA, hosted receipts, exact-candidate qualification, full active suite,
+seat receipt and the retired 29-case audit above. The separate [URP deferral](ADR-urp-acceptance-at-gate-0.md)
+remains traceable to Gate 0; its obligations are not replaced by this deferral.
