@@ -16,8 +16,7 @@ internal static class MissingUnity
                     .Split([' ', '\n', '\r'], StringSplitOptions.RemoveEmptyEntries).ToHashSet(StringComparer.Ordinal),
                 StringComparer.Ordinal));
 
-    static bool Indexed(string owner, string name) =>
-        Names.Value.TryGetValue(owner, out var names) && names.Contains(name);
+    static bool Indexed(string owner, string name) => Names.Value.TryGetValue(owner, out var n) && n.Contains(name);
 
     internal static bool IsDependent(SemanticModel model, Microsoft.CodeAnalysis.Diagnostic diagnostic)
     {
@@ -35,14 +34,13 @@ internal static class MissingUnity
         };
     }
 
-    static SyntaxNode DiagnosticNode(SemanticModel model, Microsoft.CodeAnalysis.Diagnostic diagnostic) =>
-        model.SyntaxTree.GetRoot().FindNode(diagnostic.Location.SourceSpan, getInnermostNodeForTie: true);
+    static SyntaxNode DiagnosticNode(SemanticModel model, Microsoft.CodeAnalysis.Diagnostic d) => model.SyntaxTree
+        .GetRoot().FindNode(d.Location.SourceSpan, getInnermostNodeForTie: true);
 
     static string Key(SimpleNameSyntax name, bool attribute = false) =>
         name.Identifier.ValueText + (attribute ? "Attribute" : "") + (name.Arity == 0 ? "" : "`" + name.Arity);
 
-    static bool IsReceiver(SimpleNameSyntax name) =>
-        name.Parent is MemberAccessExpressionSyntax member && member.Expression == name;
+    static bool IsReceiver(SimpleNameSyntax n) => n.Parent is MemberAccessExpressionSyntax m && m.Expression == n;
 
     static bool Unqualified(SimpleNameSyntax name) => name.Parent switch
     {
@@ -137,9 +135,8 @@ internal static class MissingUnity
         return split >= 0 && Indexed(path[..split], path[(split + 1)..]);
     }
 
-    static bool KnownNamespace(string path) => path == "UnityEngine" ||
-        !KnownType(path) && Names.Value.Keys.Any(owner =>
-            owner == path || owner.StartsWith(path + ".", StringComparison.Ordinal));
+    static bool KnownNamespace(string path) => path == "UnityEngine" || !KnownType(path) &&
+        Names.Value.Keys.Any(owner => owner == path || owner.StartsWith(path + ".", StringComparison.Ordinal));
 
     static bool KnownChain(SimpleNameSyntax name)
     {
@@ -170,6 +167,11 @@ internal static class MissingUnity
             chain = chain.Parent;
         var path = Qualified(chain);
         if (node is SimpleNameSyntax name && ImportedType(model, name) is { } type) path = type;
+        if (path == "UnityEngine" && chain.Parent is UsingDirectiveSyntax { Alias.Name.Identifier.ValueText: var a })
+            foreach (var use in model.SyntaxTree.GetRoot().DescendantNodes().OfType<MemberAccessExpressionSyntax>())
+                if (use.Expression is IdentifierNameSyntax id && id.Identifier.ValueText == a &&
+                    model.GetAliasInfo(id) != null && use.Name.Identifier.ValueText is "Random" or "Time")
+                    report(use.GetLocation(), "UnityEngine." + use.Name.Identifier.ValueText);
         var parts = path.Split('.');
         if (parts.Length >= 2 && parts[0] == "UnityEngine" && parts[1] is "Time" or "Random")
             report(node.GetLocation(), "UnityEngine." + parts[1]);

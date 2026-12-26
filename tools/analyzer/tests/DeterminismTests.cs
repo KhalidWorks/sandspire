@@ -127,29 +127,27 @@ static class DeterminismTests
         Check(findings.Count != 0 && findings.All(f => f.Rule == "DET001"), string.Join("\n", findings));
         Check(new[] { 1, 2, 6, 7, 8 }.SequenceEqual(findings.Select(f => f.Line).Distinct()),
             string.Join("\n", findings));
+        File.WriteAllText(file, "class C { object M() => UnityEngine.Time.unavailable; }");
+        Check(Determinism.Check(root, [file], references, true).Any(f => f.Rule == "DET901"), "partial metadata");
         Directory.Delete(Path.Combine(root, "Assets"), recursive: true);
     }
-    static void MissingUnityReferences(string root)
-    {
+    static void MissingUnityReferences(string root) {
         string owner = WriteRelocation(root, "Assets/Definition/Fixture.asmdef", "{\"name\":\"" + Gameplay + "\"}");
         File.WriteAllText(owner + ".meta", "guid: 123abc");
         WriteRelocation(root, "Assets/Adapter/Fixture.asmref", """{"reference":"GUID:123abc"}""");
-        string file = WriteRelocation(root, "Assets/Adapter/Fixture.cs", """
-            using UnityEngine;
-            using static UnityEngine.Mathf;
-            using Math = UnityEngine.Mathf;
-            using UnityEngine.InputSystem;
-            [CreateAssetMenu] partial class Data : ScriptableObject { Awaitable<int> A; InputAction.CallbackContext C; }
-            partial class Data { string M() => name; float N() => Math.Abs(Clamp01(0)); }
-            class Vector3 {}
-            """);
+        string file = WriteRelocation(root, "Assets/Adapter/Fixture.cs", "using UnityEngine; " +
+            "using static UnityEngine.Mathf; using Math=UnityEngine.Mathf; using UnityEngine.InputSystem; " +
+            "[CreateAssetMenu] partial class Data:ScriptableObject{Awaitable<int> A;InputAction.CallbackContext C;}" +
+            "partial class Data{string M()=>name;float N()=>Math.Abs(Clamp01(0));}class Vector3{}");
         var runtime = Determinism.RuntimeReferences().ToArray(); var strict = Determinism.Check(root, [file], runtime);
         Check(strict.Count > 0 && strict.All(d => d.Rule == "DET901"), string.Join("\n", strict));
-        var partial = Determinism.Check(root, [file], runtime, allowMissingUnity: true);
+        var partial = Determinism.Check(root, [file], runtime, true);
         Check(partial.Count == 11 && partial.All(d => d.Rule == "DET902"), string.Join("\n", partial));
-        var (exit, output) = Tests.Run("env", $"GITHUB_ACTIONS=true SANDSPIRE_ANALYZER_REFERENCES= dotnet " +
-            $"\"{Path.Combine(AppContext.BaseDirectory, "Analyzer.dll")}\" \"{root}\"", ".");
-        Check(exit == 0 && output.Split(" DET902 ").Length - 1 == 11, output);
+        var start = new System.Diagnostics.ProcessStartInfo("dotnet") { RedirectStandardOutput = true,
+            Arguments = $"\"{AppContext.BaseDirectory}Analyzer.dll\" \"{root}\"" };
+        start.Environment["GITHUB_ACTIONS"] = "true"; start.Environment["SANDSPIRE_ANALYZER_REFERENCES"] = "";
+        using var process = System.Diagnostics.Process.Start(start)!; var output = process.StandardOutput.ReadToEnd();
+        process.WaitForExit(); Check(process.ExitCode == 0 && output.Split(" DET902 ").Length - 1 == 11, output);
         File.AppendAllText(file, "\n" + """
             class Broken { Awaitable<int, int> Wrong; InputAction.Misspelled Nested; UnityEngine.Vectro3 Type; }
             class More { float M() => Time.deltaTime + ClampO1(0); object N(Vector3 v) => v?.GetComponent<Data>(); }
@@ -159,8 +157,10 @@ static class DeterminismTests
         Check(partial.Count(d => d.Rule == "DET901") == 6 && partial.Count(d => d.Rule == "DET001") == 2,
             string.Join("\n", partial));
         File.WriteAllText(owner, "{\"name\":\"" + Content + "\"}");
-        Check(Determinism.Check(root, [file], runtime, allowMissingUnity: true).All(d => d.Rule != "DET902"),
-            "pure owners retain strict diagnostics");
+        Check(Determinism.Check(root, [file], runtime, true).All(d => d.Rule != "DET902"), "pure owner strict");
+        File.WriteAllText(owner, "{\"name\":\"" + Gameplay + "\"}");
+        File.WriteAllText(file, "using U = UnityEngine; class C { int M() => U.Random.Range(0, 5); }");
+        Check(Determinism.Check(root, [file], runtime, true).Any(d => d.Rule == "DET001"), "alias ban");
     }
     static void Hashing(string root)
     {
