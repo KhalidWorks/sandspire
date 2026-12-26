@@ -12,6 +12,8 @@ horizontal departure velocity and any configured carry; no further walk accelera
 brake at the configured rate; collision blocks walls. Existing dash, hit and recharge rules remain unchanged.
 PR-017B stores defaults and units in versioned balance settings: speed 4 units/s, acceleration 32 units/s² and
 braking 48 units/s², initial values for device tuning, not hard-coded behavior. Any carry settings are versioned too.
+The walk band is the lowest 28% of safe-area height, including its upper boundary; hold threshold starts at 0 s.
+Both are versioned settings for PR-017B and device tuning; a longer hold threshold is a tuning option.
 
 ## Gesture transitions
 
@@ -23,9 +25,9 @@ world directions and HUD positions unchanged. Other fingers cannot acquire or in
 
 | State and input | Transition |
 | --- | --- |
-| Eligible down | Capture; start stationary hold timer and remember down position and side; no walk yet. |
+| Eligible down | Capture; remember down position and side. Only a down in the lower band starts a hold timer. |
 | Pending or walking, drift below drag threshold | Remain stationary for hold purposes while within configured drift tolerance of down; beyond tolerance reset the hold timer until stationary again. Active walk retains its side. |
-| Pending, stationary time ≥ configured hold threshold | Enqueue quantized walk `-1` or `+1`; equality qualifies. |
+| Pending in lower band, stationary time ≥ configured hold threshold | Enqueue quantized walk `-1` or `+1`; equality qualifies. |
 | Pending or walking, displacement ≥ drag threshold | Enqueue neutral walk first if walking, then aim start; aim takes precedence over hold at the same sample. |
 | Pending or walking, release below drag threshold | Enqueue neutral if walking; release capture, with no dash. |
 | Aim, move | Enqueue quantized aim update; do not generate walk. |
@@ -33,7 +35,8 @@ world directions and HUD positions unchanged. Other fingers cannot acquire or in
 | Any captured state, cancel | Clear capture and walk/aim; never synthesize a dash release. A fresh down is required. |
 
 Evaluate the release sample for drag before release, so a fast flick can promote and resolve once. Drag equality
-qualifies. Thresholds, drift tolerance and their units belong to versioned balance settings and device acceptance.
+qualifies from anywhere in the safe area, including the lower band. A down above the band never requests walk.
+Thresholds, drift tolerance and their units belong to versioned balance settings and device acceptance.
 Aim wins simultaneous walk/aim transitions; promotion's neutral command precedes aim start in the same sample.
 A capture begun in air, on a wall or during dash may request walk, but motion waits for a grounded eligible step.
 
@@ -72,5 +75,5 @@ Downstream references at the task base: `Assets/_Sandspire/Runtime/Foundation/Fi
 On a real Android phone use ARM64 IL2CPP, min SDK 26, target 36 and portrait. Record device and OS, safe areas,
 Arabic and English locales, effective settings, APK identity and matching session SHA, plus screenshot or video.
 Exercise both directions at zero charges, neutral hold and release, UI isolation, dash promotion both directions,
-braking at a ledge, target approach, and pause or reset while held. Judge direction indicators, readability and feel.
+braking at a ledge, target approach, and pause or reset while held. Test a hold above the band: no walk; drag dashes. Judge direction indicators, readability and feel.
 Retain existing Gate 0 movement, charge and feel comparisons. Foundation Ascent comparison remains in ADR-0006.
