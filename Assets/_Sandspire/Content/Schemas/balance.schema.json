@@ -1,7 +1,7 @@
 {
-  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sandspire.game/schemas/balance.schema.json",
   "title": "Balance settings",
-  "description": "Validation limits are not playable tuning. Semantic validation must check initial values against maxima and dash minimum against maximum.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -32,176 +32,83 @@
     "trap_damage",
     "boss_heavy_damage",
     "pit_damage",
-    "shield_recoil_distance"
+    "shield_recoil_distance",
+    "walking_speed",
+    "walking_acceleration",
+    "walking_deceleration",
+    "aim_start_screen_fraction",
+    "aim_assist_angle",
+    "aim_assist_range",
+    "chain_reaim_window",
+    "chain_air_hold",
+    "chain_kill_interval",
+    "score_tiers",
+    "direct_skill_multiplier_cap",
+    "indirect_damage_ratio_cap",
+    "barrier_cap",
+    "freeze_cap",
+    "burn_stack_cap",
+    "chill_stack_cap",
+    "electric_stack_cap"
   ],
   "properties": {
-    "dash_min_distance": {
-      "type": "number",
-      "minimum": 0,
-      "maximum": 100,
-      "description": "World units; upper bound is a technical validation limit unless otherwise stated."
-    },
-    "dash_max_distance": {
-      "type": "number",
-      "minimum": 0,
-      "maximum": 100,
-      "description": "World units; upper bound is a technical validation limit unless otherwise stated."
-    },
-    "dash_speed": {
-      "type": "number",
-      "minimum": 0.001,
-      "maximum": 500,
-      "description": "World units per second; upper bound is a technical validation limit unless otherwise stated."
-    },
-    "initial_charges": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 4,
-      "description": "Charges; design cap 4; upper bound is a technical validation limit unless otherwise stated."
-    },
-    "maximum_charges": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 4,
-      "description": "Charges; design cap 4; upper bound is a technical validation limit unless otherwise stated."
-    },
-    "recharge_interval": {
-      "type": "number",
-      "minimum": 0.8,
-      "maximum": 60,
-      "description": "Seconds; design floor 0.8; upper bound is a technical validation limit unless otherwise stated."
-    },
-    "kill_refund": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 4,
-      "description": "Charges per kill; upper bound is a technical validation limit unless otherwise stated."
-    },
-    "gravity": {
-      "type": "number",
-      "minimum": 0,
-      "maximum": 500,
-      "description": "World units per second squared; upper bound is a technical validation limit unless otherwise stated."
-    },
-    "maximum_fall_speed": {
-      "type": "number",
-      "minimum": 0,
-      "maximum": 500,
-      "description": "World units per second; upper bound is a technical validation limit unless otherwise stated."
-    },
-    "wall_hold_duration": {
-      "type": "number",
-      "minimum": 0,
-      "maximum": 60,
-      "description": "Seconds; upper bound is a technical validation limit unless otherwise stated."
-    },
-    "wall_slide_speed": {
-      "type": "number",
-      "minimum": 0,
-      "maximum": 500,
-      "description": "World units per second; upper bound is a technical validation limit unless otherwise stated."
-    },
-    "aim_time_scale": {
-      "type": "number",
-      "minimum": 0.001,
-      "maximum": 1,
-      "description": "Dimensionless ratio; upper bound is a technical validation limit unless otherwise stated."
-    },
-    "aim_budget": {
-      "type": "number",
-      "minimum": 0,
-      "maximum": 60,
-      "description": "Seconds; upper bound is a technical validation limit unless otherwise stated."
-    },
-    "aim_refill_amount": {
-      "type": "number",
-      "minimum": 0,
-      "maximum": 60,
-      "description": "Seconds of budget; upper bound is a technical validation limit unless otherwise stated."
-    },
-    "aim_refill_interval": {
-      "type": "number",
-      "minimum": 0.001,
-      "maximum": 60,
-      "description": "Seconds; upper bound is a technical validation limit unless otherwise stated."
-    },
-    "initial_hearts": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 6,
-      "description": "Integer hearts; design cap 6; upper bound is a technical validation limit unless otherwise stated."
-    },
-    "maximum_hearts": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 6,
-      "description": "Integer hearts; design cap 6; upper bound is a technical validation limit unless otherwise stated."
-    },
-    "hit_stop_ms": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 1000,
-      "description": "Milliseconds; upper bound is a technical validation limit unless otherwise stated."
-    },
-    "killing_hit_stop_ms": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 1000,
-      "description": "Milliseconds; upper bound is a technical validation limit unless otherwise stated."
-    },
-    "post_hit_invulnerability": {
-      "type": "number",
-      "minimum": 0,
-      "maximum": 60,
-      "description": "Seconds; upper bound is a technical validation limit unless otherwise stated."
-    },
-    "player_hit_radius": {
-      "type": "number",
-      "minimum": 0,
-      "maximum": 100,
-      "description": "World units; upper bound is a technical validation limit unless otherwise stated."
-    },
-    "sword_hit_reach": {
-      "type": "number",
-      "minimum": 0,
-      "maximum": 100,
-      "description": "World units; upper bound is a technical validation limit unless otherwise stated."
-    },
-    "enemy_hit_damage": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 6,
-      "description": "Integer hearts; upper bound is a technical validation limit unless otherwise stated."
-    },
-    "projectile_damage": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 6,
-      "description": "Integer hearts; upper bound is a technical validation limit unless otherwise stated."
-    },
-    "trap_damage": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 6,
-      "description": "Integer hearts; upper bound is a technical validation limit unless otherwise stated."
-    },
-    "boss_heavy_damage": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 6,
-      "description": "Integer hearts; upper bound is a technical validation limit unless otherwise stated."
-    },
-    "pit_damage": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 6,
-      "description": "Integer hearts; upper bound is a technical validation limit unless otherwise stated."
-    },
-    "shield_recoil_distance": {
-      "type": "number",
-      "minimum": 0,
-      "maximum": 100,
-      "description": "World units; upper bound is a technical validation limit unless otherwise stated."
+    "dash_min_distance": {"type": "number", "minimum": 0, "maximum": 100, "description": "World units. Initial 1.5; compare 1.5–2.5."},
+    "dash_max_distance": {"type": "number", "minimum": 0, "maximum": 100, "description": "World units. Initial 6.5."},
+    "dash_speed": {"type": "number", "minimum": 0.001, "maximum": 500, "description": "World units per second. Initial 26; compare 22/26/30."},
+    "initial_charges": {"type": "integer", "minimum": 0, "maximum": 4, "description": "Charges. Initial 2."},
+    "maximum_charges": {"type": "integer", "minimum": 1, "maximum": 4, "description": "Charges."},
+    "recharge_interval": {"type": "number", "minimum": 0.8, "maximum": 60, "description": "Seconds. Initial 1.2; compare 0.8–1.6."},
+    "kill_refund": {"type": "integer", "minimum": 0, "maximum": 4, "description": "Charges per kill."},
+    "gravity": {"type": "number", "minimum": 0, "maximum": 500, "description": "World units per second squared. Initial 30; compare 28/35/42."},
+    "maximum_fall_speed": {"type": "number", "minimum": 0, "maximum": 500, "description": "World units per second. Initial 16; compare 14–18."},
+    "wall_hold_duration": {"type": "number", "minimum": 0, "maximum": 60, "description": "Seconds. Initial 1.2; compare 1.2–1.5."},
+    "wall_slide_speed": {"type": "number", "minimum": 0, "maximum": 500, "description": "World units per second. Initial 2."},
+    "aim_time_scale": {"type": "number", "minimum": 0.001, "maximum": 1, "description": "Dimensionless ratio. Initial 0.5; compare 0.35/0.6."},
+    "aim_budget": {"type": "number", "minimum": 0, "maximum": 60, "description": "Seconds. Initial 2."},
+    "aim_refill_amount": {"type": "number", "minimum": 0, "maximum": 60, "description": "Seconds of budget. Initial 1."},
+    "aim_refill_interval": {"type": "number", "minimum": 0.001, "maximum": 60, "description": "Seconds. Initial 3."},
+    "initial_hearts": {"type": "integer", "minimum": 1, "maximum": 6, "description": "Integer hearts. Initial 3."},
+    "maximum_hearts": {"type": "integer", "minimum": 1, "maximum": 6, "description": "Integer hearts."},
+    "hit_stop_ms": {"type": "integer", "minimum": 0, "maximum": 1000, "description": "Milliseconds. Initial 60; compare 50/70/90."},
+    "killing_hit_stop_ms": {"type": "integer", "minimum": 0, "maximum": 1000, "description": "Milliseconds. Initial 100."},
+    "post_hit_invulnerability": {"type": "number", "minimum": 0, "maximum": 60, "description": "Seconds. Initial 0.8."},
+    "player_hit_radius": {"type": "number", "minimum": 0, "maximum": 100, "description": "World units. Initial 0.45."},
+    "sword_hit_reach": {"type": "number", "minimum": 0, "maximum": 100, "description": "World units. Initial 0.35."},
+    "enemy_hit_damage": {"type": "integer", "minimum": 0, "maximum": 6, "description": "Integer hearts."},
+    "projectile_damage": {"type": "integer", "minimum": 0, "maximum": 6, "description": "Integer hearts."},
+    "trap_damage": {"type": "integer", "minimum": 0, "maximum": 6, "description": "Integer hearts."},
+    "boss_heavy_damage": {"type": "integer", "minimum": 0, "maximum": 6, "description": "Integer hearts."},
+    "pit_damage": {"type": "integer", "minimum": 0, "maximum": 6, "description": "Integer hearts."},
+    "shield_recoil_distance": {"type": "number", "minimum": 0, "maximum": 100, "description": "World units. Initial 4."},
+    "walking_speed": {"type": "number", "minimum": 0, "maximum": 500, "description": "World units per second. Initial 4; compare 3–5."},
+    "walking_acceleration": {"type": "number", "minimum": 0, "maximum": 500, "description": "World units per second squared. Initial 32; compare 24–48."},
+    "walking_deceleration": {"type": "number", "minimum": 0, "maximum": 500, "description": "World units per second squared. Initial 48; compare 36–72."},
+    "aim_start_screen_fraction": {"type": "number", "minimum": 0, "maximum": 1, "description": "Fraction of screen width. Initial 0.04."},
+    "aim_assist_angle": {"type": "number", "minimum": 0, "maximum": 180, "description": "Degrees. Initial 10."},
+    "aim_assist_range": {"type": "number", "minimum": 0, "maximum": 100, "description": "World units. Initial 7."},
+    "chain_reaim_window": {"type": "number", "minimum": 0, "maximum": 60, "description": "Seconds. Initial 0.30."},
+    "chain_air_hold": {"type": "number", "minimum": 0, "maximum": 60, "description": "Seconds. Initial 0.30."},
+    "chain_kill_interval": {"type": "number", "minimum": 0, "maximum": 60, "description": "Seconds. Initial 1.5."},
+    "score_tiers": {
+      "description": "Initial kills 1/3/5/8/12 give score multipliers 1/1.5/2/3/4.",
+      "type": "array", "minItems": 5, "maxItems": 5, "items": {"$ref": "#/$defs/score_tier"}},
+    "direct_skill_multiplier_cap": {"type": "number", "minimum": 1, "maximum": 3, "description": "Dimensionless multiplier. GDD cap 3."},
+    "indirect_damage_ratio_cap": {"type": "number", "minimum": 0, "maximum": 0.5, "description": "Fraction of direct damage per target per dash. GDD cap 0.5."},
+    "barrier_cap": {"type": "integer", "minimum": 0, "maximum": 1, "description": "Active barriers"},
+    "freeze_cap": {"type": "number", "minimum": 0, "maximum": 0.8, "description": "Seconds per activation on ordinary enemies"},
+    "burn_stack_cap": {"type": "integer", "minimum": 0, "maximum": 3, "description": "Burn marks"},
+    "chill_stack_cap": {"type": "integer", "minimum": 0, "maximum": 3, "description": "Chill marks"},
+    "electric_stack_cap": {"type": "integer", "minimum": 0, "maximum": 2, "description": "Electric marks"}
+  },
+  "$defs": {
+    "score_tier": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["minimum_kills", "multiplier"],
+      "properties": {
+        "minimum_kills": {"type": "integer", "minimum": 1, "maximum": 1000, "description": "Kills"},
+        "multiplier": {"type": "number", "minimum": 1, "maximum": 100, "description": "Score multiplier"}
+      }
     }
   }
 }

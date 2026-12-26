@@ -1,281 +1,109 @@
 {
-  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sandspire.game/schemas/skill.schema.json",
   "title": "Skill definition",
   "type": "object",
   "additionalProperties": false,
-  "required": ["id", "localization_key", "family", "rarity", "first_tower_id", "eligibility", "effect"],
+  "required": ["id", "localization_key", "family", "rarity", "first_tower_id", "levels"],
   "properties": {
-    "id": {"type": "string", "pattern": "^[LFIDS]0[1-8]$(?![\\s\\S])"},
-    "localization_key": {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$(?![\\s\\S])"},
+    "id": {"type": "string", "pattern": "^[LFIDS]0[1-8]$", "minLength": 3, "maxLength": 3},
+    "localization_key": {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$", "minLength": 1, "maxLength": 64},
     "family": {"enum": ["lightning", "fire", "ice", "dash", "survival"]},
     "rarity": {"enum": ["common", "rare", "legendary"]},
-    "first_tower_id": {"type": "string", "pattern": "^T(0[1-9]|10)$(?![\\s\\S])"},
-    "eligibility": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["minimum_remaining_rooms", "requires_enemy_trait", "requires_environment_trait", "conflicts_with", "synergy_tags"],
-      "properties": {
-        "minimum_remaining_rooms": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 100,
-          "description": "Rooms; 0 means no requirement; upper bound is a technical validation limit unless otherwise stated."
-        },
-        "requires_enemy_trait": {"oneOf": [{"type": "null"}, {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$(?![\\s\\S])"}]},
-        "requires_environment_trait": {"oneOf": [{"type": "null"}, {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$(?![\\s\\S])"}]},
-        "conflicts_with": {"type": "array", "maxItems": 40, "uniqueItems": true, "items": {"type": "string", "pattern": "^[LFIDS]0[1-8]$(?![\\s\\S])"}},
-        "synergy_tags": {"type": "array", "maxItems": 32, "uniqueItems": true, "items": {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$(?![\\s\\S])"}}
-      },
-      "description": "Use null for no trait requirement and empty arrays for no conflicts or tags."
-    },
-    "effect": {
-      "oneOf": [
-        {
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["type", "levels"],
-          "properties": {
-            "type": {"const": "progression"},
-            "levels": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"$ref": "#/definitions/effect_list"}}
-          }
-        },
-        {
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["type", "effects"],
-          "properties": {"type": {"const": "immediate"}, "effects": {"$ref": "#/definitions/effect_list"}}
-        }
-      ]
+    "first_tower_id": {"type": "string", "pattern": "^T(0[1-9]|10)$", "minLength": 3, "maxLength": 3},
+    "levels": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "prefixItems": [{"$ref": "#/$defs/level1"}, {"$ref": "#/$defs/level2"}, {"$ref": "#/$defs/level3"}],
+      "items": false
     }
   },
   "allOf": [
-    {"if": {"properties": {"family": {"const": "lightning"}}}, "then": {"properties": {"id": {"type": "string", "pattern": "^L0[1-8]$(?![\\s\\S])"}}}},
-    {"if": {"properties": {"family": {"const": "fire"}}}, "then": {"properties": {"id": {"type": "string", "pattern": "^F0[1-8]$(?![\\s\\S])"}}}},
-    {"if": {"properties": {"family": {"const": "ice"}}}, "then": {"properties": {"id": {"type": "string", "pattern": "^I0[1-8]$(?![\\s\\S])"}}}},
-    {"if": {"properties": {"family": {"const": "dash"}}}, "then": {"properties": {"id": {"type": "string", "pattern": "^D0[1-8]$(?![\\s\\S])"}}}},
-    {"if": {"properties": {"family": {"const": "survival"}}}, "then": {"properties": {"id": {"type": "string", "pattern": "^S0[1-8]$(?![\\s\\S])"}}}}
+    {"if": {"properties": {"family": {"const": "lightning"}}}, "then": {"properties": {"id": {"pattern": "^L0[1-8]$"}}}},
+    {"if": {"properties": {"family": {"const": "fire"}}}, "then": {"properties": {"id": {"pattern": "^F0[1-8]$"}}}},
+    {"if": {"properties": {"family": {"const": "ice"}}}, "then": {"properties": {"id": {"pattern": "^I0[1-8]$"}}}},
+    {"if": {"properties": {"family": {"const": "dash"}}}, "then": {"properties": {"id": {"pattern": "^D0[1-8]$"}}}},
+    {"if": {"properties": {"family": {"const": "survival"}}}, "then": {"properties": {"id": {"pattern": "^S0[1-8]$"}}}}
   ],
-  "definitions": {
-    "effect_list": {
-      "type": "array",
-      "minItems": 1,
-      "maxItems": 16,
-      "description": "Ordered effect data; maximum is a technical limit.",
-      "items": {
-        "oneOf": [
-          {
-            "type": "object",
-            "additionalProperties": false,
-            "required": ["kind", "value"],
-            "properties": {
-              "kind": {"const": "damage_ratio"},
-              "value": {
-                "type": "number",
-                "minimum": 0,
-                "maximum": 0.5,
-                "description": "Dimensionless ratio of direct damage; upper bound is a technical validation limit unless otherwise stated."
-              }
-            }
+  "$defs": {
+    "immediate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "effects"],
+      "properties": {
+        "type": {"const": "immediate"},
+        "effects": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "damage_ratio": {"type": "number", "minimum": 0, "maximum": 0.5, "description": "Fraction of direct damage"},
+            "direct_damage_multiplier": {"type": "number", "minimum": 0, "maximum": 3, "description": "Multiplier"},
+            "duration_seconds": {"type": "number", "minimum": 0, "maximum": 60, "description": "Seconds"},
+            "freeze_seconds": {"type": "number", "minimum": 0, "maximum": 0.8, "description": "Seconds per activation on ordinary enemies"},
+            "distance_units": {"type": "number", "minimum": 0, "maximum": 100, "description": "World units"},
+            "speed_units_per_second": {"type": "number", "minimum": 0, "maximum": 500, "description": "World units per second"},
+            "ratio": {"type": "number", "minimum": 0, "maximum": 1, "description": "Dimensionless fraction"},
+            "heart_count": {"type": "integer", "minimum": 0, "maximum": 6, "description": "Hearts"},
+            "charge_count": {"type": "integer", "minimum": 0, "maximum": 4, "description": "Charges"},
+            "barrier_count": {"type": "integer", "minimum": 0, "maximum": 1, "description": "Active barriers"},
+            "burn_marks": {"type": "integer", "minimum": 0, "maximum": 3, "description": "Burn marks"},
+            "chill_marks": {"type": "integer", "minimum": 0, "maximum": 3, "description": "Chill marks"},
+            "electric_marks": {"type": "integer", "minimum": 0, "maximum": 2, "description": "Electric marks"},
+            "recharge_seconds": {"type": "number", "minimum": 0.8, "maximum": 60, "description": "Seconds"},
+            "count": {"type": "integer", "minimum": 0, "maximum": 100, "description": "Count"}
           },
-          {
-            "type": "object",
-            "additionalProperties": false,
-            "required": ["kind", "value"],
-            "properties": {
-              "kind": {"const": "direct_damage_multiplier"},
-              "value": {
-                "type": "number",
-                "minimum": 0,
-                "maximum": 3,
-                "description": "Dimensionless multiplier; upper bound is a technical validation limit unless otherwise stated."
-              }
-            }
-          },
-          {
-            "type": "object",
-            "additionalProperties": false,
-            "required": ["kind", "value"],
-            "properties": {
-              "kind": {"const": "duration_seconds"},
-              "value": {
-                "type": "number",
-                "minimum": 0,
-                "maximum": 60,
-                "description": "Seconds; upper bound is a technical validation limit unless otherwise stated."
-              }
-            }
-          },
-          {
-            "type": "object",
-            "additionalProperties": false,
-            "required": ["kind", "value"],
-            "properties": {
-              "kind": {"const": "freeze_seconds"},
-              "value": {
-                "type": "number",
-                "minimum": 0,
-                "maximum": 0.8,
-                "description":
-                  "Seconds per activation on normal enemies; bosses cannot freeze; upper bound is a technical validation limit unless otherwise stated."
-              }
-            }
-          },
-          {
-            "type": "object",
-            "additionalProperties": false,
-            "required": ["kind", "value"],
-            "properties": {
-              "kind": {"const": "distance_units"},
-              "value": {
-                "type": "number",
-                "minimum": 0,
-                "maximum": 100,
-                "description": "World units; upper bound is a technical validation limit unless otherwise stated."
-              }
-            }
-          },
-          {
-            "type": "object",
-            "additionalProperties": false,
-            "required": ["kind", "value"],
-            "properties": {
-              "kind": {"const": "speed_units_per_second"},
-              "value": {
-                "type": "number",
-                "minimum": 0,
-                "maximum": 500,
-                "description": "World units per second; upper bound is a technical validation limit unless otherwise stated."
-              }
-            }
-          },
-          {
-            "type": "object",
-            "additionalProperties": false,
-            "required": ["kind", "value"],
-            "properties": {
-              "kind": {"const": "ratio"},
-              "value": {
-                "type": "number",
-                "minimum": 0,
-                "maximum": 1,
-                "description": "Dimensionless ratio; upper bound is a technical validation limit unless otherwise stated."
-              }
-            }
-          },
-          {
-            "type": "object",
-            "additionalProperties": false,
-            "required": ["kind", "value"],
-            "properties": {
-              "kind": {"const": "heart_count"},
-              "value": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 6,
-                "description": "Integer hearts; upper bound is a technical validation limit unless otherwise stated."
-              }
-            }
-          },
-          {
-            "type": "object",
-            "additionalProperties": false,
-            "required": ["kind", "value"],
-            "properties": {
-              "kind": {"const": "charge_count"},
-              "value": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 4,
-                "description": "Charges; upper bound is a technical validation limit unless otherwise stated."
-              }
-            }
-          },
-          {
-            "type": "object",
-            "additionalProperties": false,
-            "required": ["kind", "value"],
-            "properties": {
-              "kind": {"const": "barrier_count"},
-              "value": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 1,
-                "description": "Active barriers; upper bound is a technical validation limit unless otherwise stated."
-              }
-            }
-          },
-          {
-            "type": "object",
-            "additionalProperties": false,
-            "required": ["kind", "value"],
-            "properties": {
-              "kind": {"const": "burn_marks"},
-              "value": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 3,
-                "description": "Burn marks; upper bound is a technical validation limit unless otherwise stated."
-              }
-            }
-          },
-          {
-            "type": "object",
-            "additionalProperties": false,
-            "required": ["kind", "value"],
-            "properties": {
-              "kind": {"const": "cold_marks"},
-              "value": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 3,
-                "description": "Cold marks; upper bound is a technical validation limit unless otherwise stated."
-              }
-            }
-          },
-          {
-            "type": "object",
-            "additionalProperties": false,
-            "required": ["kind", "value"],
-            "properties": {
-              "kind": {"const": "electric_marks"},
-              "value": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 2,
-                "description": "Electric marks; upper bound is a technical validation limit unless otherwise stated."
-              }
-            }
-          },
-          {
-            "type": "object",
-            "additionalProperties": false,
-            "required": ["kind", "value"],
-            "properties": {
-              "kind": {"const": "recharge_seconds"},
-              "value": {
-                "type": "number",
-                "minimum": 0.8,
-                "maximum": 60,
-                "description": "Seconds; design floor 0.8; upper bound is a technical validation limit unless otherwise stated."
-              }
-            }
-          },
-          {
-            "type": "object",
-            "additionalProperties": false,
-            "required": ["kind", "value"],
-            "properties": {
-              "kind": {"const": "count"},
-              "value": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 100,
-                "description": "Count; upper bound is a technical validation limit unless otherwise stated."
-              }
-            }
-          }
-        ]
+          "minProperties": 1
+        }
       }
+    },
+    "persistent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "effects"],
+      "properties": {
+        "type": {"const": "persistent"},
+        "effects": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "damage_ratio": {"type": "number", "minimum": 0, "maximum": 0.5, "description": "Fraction of direct damage"},
+            "direct_damage_multiplier": {"type": "number", "minimum": 0, "maximum": 3, "description": "Multiplier"},
+            "duration_seconds": {"type": "number", "minimum": 0, "maximum": 60, "description": "Seconds"},
+            "freeze_seconds": {"type": "number", "minimum": 0, "maximum": 0.8, "description": "Seconds per activation on ordinary enemies"},
+            "distance_units": {"type": "number", "minimum": 0, "maximum": 100, "description": "World units"},
+            "speed_units_per_second": {"type": "number", "minimum": 0, "maximum": 500, "description": "World units per second"},
+            "ratio": {"type": "number", "minimum": 0, "maximum": 1, "description": "Dimensionless fraction"},
+            "heart_count": {"type": "integer", "minimum": 0, "maximum": 6, "description": "Hearts"},
+            "charge_count": {"type": "integer", "minimum": 0, "maximum": 4, "description": "Charges"},
+            "barrier_count": {"type": "integer", "minimum": 0, "maximum": 1, "description": "Active barriers"},
+            "burn_marks": {"type": "integer", "minimum": 0, "maximum": 3, "description": "Burn marks"},
+            "chill_marks": {"type": "integer", "minimum": 0, "maximum": 3, "description": "Chill marks"},
+            "electric_marks": {"type": "integer", "minimum": 0, "maximum": 2, "description": "Electric marks"},
+            "recharge_seconds": {"type": "number", "minimum": 0.8, "maximum": 60, "description": "Seconds"},
+            "count": {"type": "integer", "minimum": 0, "maximum": 100, "description": "Count"}
+          },
+          "minProperties": 1
+        }
+      }
+    },
+    "level1": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["level", "effect"],
+      "properties": {"level": {"const": 1}, "effect": {"oneOf": [{"$ref": "#/$defs/immediate"}, {"$ref": "#/$defs/persistent"}]}}
+    },
+    "level2": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["level", "effect"],
+      "properties": {"level": {"const": 2}, "effect": {"oneOf": [{"$ref": "#/$defs/immediate"}, {"$ref": "#/$defs/persistent"}]}}
+    },
+    "level3": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["level", "effect"],
+      "properties": {"level": {"const": 3}, "effect": {"oneOf": [{"$ref": "#/$defs/immediate"}, {"$ref": "#/$defs/persistent"}]}}
     }
   }
 }
