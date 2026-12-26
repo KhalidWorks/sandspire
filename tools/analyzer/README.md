@@ -64,7 +64,7 @@ analysis earlier with a nonzero exit.
 
 **Ownership.** The nearest asmdef or asmref determines coverage for source under
 Assets and embedded Packages. The same twelve pure owners as the boundary check
-are included, plus every file owned by Sandspire.Gameplay.Unity. This includes
+are included, plus Gameplay.Unity files except the path and source fingerprints pinned by PR-008B. This includes
 feature Unity folders redirected by asmref, command input, collision candidates
 and spawning. To add an adapter, place it under that asmdef or an asmref to it,
 and show its entry points, data flow and ownership in review. If a simulation

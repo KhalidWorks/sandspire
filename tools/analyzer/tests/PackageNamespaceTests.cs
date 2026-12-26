@@ -50,6 +50,7 @@ static class PackageNamespaceTests
         PreservesPackageSourceCoverage(Path.Combine(root, "coverage"));
         BindsRestrictedSymbols(Path.Combine(root, "binding"));
         AcceptsOnlyCurrentLegacyUses(Path.Combine(root, "legacy"));
+        PreservesOnlyMovedNamespaces(Path.Combine(root, "boundaries"));
     }
 
     static void PreservesPackageSourceCoverage(string root)
@@ -185,6 +186,21 @@ static class PackageNamespaceTests
 
         Write(root, Path.GetDirectoryName(path)! + "/Owner.asmdef", """{"name":"Other"}""");
         Tests.Check(Count(path, original) > 0, "changed owner: " + path);
+    }
+
+    static void PreservesOnlyMovedNamespaces(string root)
+    {
+        const string folder = "Assets/_Sandspire/Runtime/Gameplay.Unity/Build/";
+        const string source = "namespace Sandspire.Infrastructure { class BuildShaLogger {} }";
+        string owner = Write(root, folder + "Owner.asmdef", """{"name":"Sandspire.Gameplay.Unity"}""");
+        int Count(string path, string code) => Boundaries.Check(root, [Write(root, path, code)]).Count;
+        string path = folder + "BuildShaLogger.cs";
+        Tests.Check(Count(path, source) == 0, "preserved BuildShaLogger namespace");
+        Tests.Check(Count(path, source.Replace("Infrastructure", "Core")) == 1, "wrong namespace");
+        Tests.Check(Count(path, source.Replace("BuildShaLogger", "NewType")) == 1, "wrong type");
+        Tests.Check(Count(folder + "Copy.cs", source) == 1, "wrong path");
+        File.WriteAllText(owner, """{"name":"Sandspire.Foundation"}""");
+        Tests.Check(Count(path, source) == 1, "wrong assembly");
     }
 
     static string Write(string root, string path, string text)

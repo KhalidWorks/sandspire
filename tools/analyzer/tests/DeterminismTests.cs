@@ -26,6 +26,7 @@ static class DeterminismTests
         EnumerationOrigins(root);
         CopyKeys(root);
         Scope(root);
+        RelocatedSources(Path.Combine(root, "relocated"));
         return _checks;
     }
 
@@ -209,6 +210,43 @@ static class DeterminismTests
             owner: "Sandspire.Presentation");
         Expect(root, "namespace Sandspire.Content; class C { Missing M() => null; }", "DET901");
         Expect(root, "#if UNITY_ANDROID\nclass C {}\n#endif", "DET900");
+    }
+
+    static void RelocatedSources(string root)
+    {
+        const string prefix = "Assets/_Sandspire/Runtime/Gameplay.Unity/";
+        string[] paths = { "Legacy/Metrics.cs", "Build/BuildShaLogger.cs" };
+        string[] sources = paths.Select(path => WriteRelocation(root, prefix + path,
+            File.ReadAllText(File.Exists(prefix + path) ? prefix + path :
+                "Assets/Scripts/" + Path.GetFileName(path)))).ToArray();
+        string owner = WriteRelocation(root, prefix + "Owner.asmdef", """{"name":"Sandspire.Gameplay.Unity"}""");
+        var references = Determinism.RuntimeReferences().ToArray();
+        var unchanged = Determinism.Check(root, sources, references);
+        Check(unchanged.Count == 0, "pinned sources with no Unity references");
+        const string forbidden = "class NewSource { object Read() => System.DateTime.Now; Missing field; }";
+        string added = WriteRelocation(root, prefix + "Legacy/NewSource.cs", forbidden);
+        var newFindings = Determinism.Check(root, sources.Append(added).ToArray(), references);
+        Check(newFindings.Select(f => f.Rule).Order().SequenceEqual(new[] { "DET001", "DET901" }) &&
+            newFindings.All(f => f.Path == prefix + "Legacy/NewSource.cs"), "new source remains checked");
+        string original = File.ReadAllText(sources[0]);
+        string copied = WriteRelocation(root, prefix + "Legacy/Copy.cs", original);
+        Check(HasClockFinding(root, copied, references), "copy remains checked");
+        File.AppendAllText(sources[0], "// changed");
+        Check(HasClockFinding(root, sources[0], references), "edited relocation remains checked");
+        File.WriteAllText(sources[0], original);
+        File.WriteAllText(owner, """{"name":"Sandspire.Foundation"}""");
+        Check(HasClockFinding(root, sources[0], references), "pure assembly remains checked at exact path");
+    }
+
+    static bool HasClockFinding(string root, string file, MetadataReference[] references) =>
+        Determinism.Check(root, [file], references).Any(f => f.Rule == "DET001" && f.Message.Contains("DateTime.Now"));
+
+    static string WriteRelocation(string root, string path, string source)
+    {
+        string file = Path.Combine(root, path);
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        File.WriteAllText(file, source);
+        return file;
     }
 
     static void WriteSource(string root, string source, string reference)
