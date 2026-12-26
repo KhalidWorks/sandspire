@@ -1,0 +1,281 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Skill definition",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "localization_key", "family", "rarity", "first_tower_id", "eligibility", "effect"],
+  "properties": {
+    "id": {"type": "string", "pattern": "^[LFIDS]0[1-8]$(?![\\s\\S])"},
+    "localization_key": {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$(?![\\s\\S])"},
+    "family": {"enum": ["lightning", "fire", "ice", "dash", "survival"]},
+    "rarity": {"enum": ["common", "rare", "legendary"]},
+    "first_tower_id": {"type": "string", "pattern": "^T(0[1-9]|10)$(?![\\s\\S])"},
+    "eligibility": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["minimum_remaining_rooms", "requires_enemy_trait", "requires_environment_trait", "conflicts_with", "synergy_tags"],
+      "properties": {
+        "minimum_remaining_rooms": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100,
+          "description": "Rooms; 0 means no requirement; upper bound is a technical validation limit unless otherwise stated."
+        },
+        "requires_enemy_trait": {"oneOf": [{"type": "null"}, {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$(?![\\s\\S])"}]},
+        "requires_environment_trait": {"oneOf": [{"type": "null"}, {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$(?![\\s\\S])"}]},
+        "conflicts_with": {"type": "array", "maxItems": 40, "uniqueItems": true, "items": {"type": "string", "pattern": "^[LFIDS]0[1-8]$(?![\\s\\S])"}},
+        "synergy_tags": {"type": "array", "maxItems": 32, "uniqueItems": true, "items": {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$(?![\\s\\S])"}}
+      },
+      "description": "Use null for no trait requirement and empty arrays for no conflicts or tags."
+    },
+    "effect": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "levels"],
+          "properties": {
+            "type": {"const": "progression"},
+            "levels": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"$ref": "#/definitions/effect_list"}}
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "effects"],
+          "properties": {"type": {"const": "immediate"}, "effects": {"$ref": "#/definitions/effect_list"}}
+        }
+      ]
+    }
+  },
+  "allOf": [
+    {"if": {"properties": {"family": {"const": "lightning"}}}, "then": {"properties": {"id": {"type": "string", "pattern": "^L0[1-8]$(?![\\s\\S])"}}}},
+    {"if": {"properties": {"family": {"const": "fire"}}}, "then": {"properties": {"id": {"type": "string", "pattern": "^F0[1-8]$(?![\\s\\S])"}}}},
+    {"if": {"properties": {"family": {"const": "ice"}}}, "then": {"properties": {"id": {"type": "string", "pattern": "^I0[1-8]$(?![\\s\\S])"}}}},
+    {"if": {"properties": {"family": {"const": "dash"}}}, "then": {"properties": {"id": {"type": "string", "pattern": "^D0[1-8]$(?![\\s\\S])"}}}},
+    {"if": {"properties": {"family": {"const": "survival"}}}, "then": {"properties": {"id": {"type": "string", "pattern": "^S0[1-8]$(?![\\s\\S])"}}}}
+  ],
+  "definitions": {
+    "effect_list": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 16,
+      "description": "Ordered effect data; maximum is a technical limit.",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "value"],
+            "properties": {
+              "kind": {"const": "damage_ratio"},
+              "value": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 0.5,
+                "description": "Dimensionless ratio of direct damage; upper bound is a technical validation limit unless otherwise stated."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "value"],
+            "properties": {
+              "kind": {"const": "direct_damage_multiplier"},
+              "value": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 3,
+                "description": "Dimensionless multiplier; upper bound is a technical validation limit unless otherwise stated."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "value"],
+            "properties": {
+              "kind": {"const": "duration_seconds"},
+              "value": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 60,
+                "description": "Seconds; upper bound is a technical validation limit unless otherwise stated."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "value"],
+            "properties": {
+              "kind": {"const": "freeze_seconds"},
+              "value": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 0.8,
+                "description":
+                  "Seconds per activation on normal enemies; bosses cannot freeze; upper bound is a technical validation limit unless otherwise stated."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "value"],
+            "properties": {
+              "kind": {"const": "distance_units"},
+              "value": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100,
+                "description": "World units; upper bound is a technical validation limit unless otherwise stated."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "value"],
+            "properties": {
+              "kind": {"const": "speed_units_per_second"},
+              "value": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 500,
+                "description": "World units per second; upper bound is a technical validation limit unless otherwise stated."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "value"],
+            "properties": {
+              "kind": {"const": "ratio"},
+              "value": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "Dimensionless ratio; upper bound is a technical validation limit unless otherwise stated."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "value"],
+            "properties": {
+              "kind": {"const": "heart_count"},
+              "value": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 6,
+                "description": "Integer hearts; upper bound is a technical validation limit unless otherwise stated."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "value"],
+            "properties": {
+              "kind": {"const": "charge_count"},
+              "value": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4,
+                "description": "Charges; upper bound is a technical validation limit unless otherwise stated."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "value"],
+            "properties": {
+              "kind": {"const": "barrier_count"},
+              "value": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "Active barriers; upper bound is a technical validation limit unless otherwise stated."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "value"],
+            "properties": {
+              "kind": {"const": "burn_marks"},
+              "value": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 3,
+                "description": "Burn marks; upper bound is a technical validation limit unless otherwise stated."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "value"],
+            "properties": {
+              "kind": {"const": "cold_marks"},
+              "value": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 3,
+                "description": "Cold marks; upper bound is a technical validation limit unless otherwise stated."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "value"],
+            "properties": {
+              "kind": {"const": "electric_marks"},
+              "value": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2,
+                "description": "Electric marks; upper bound is a technical validation limit unless otherwise stated."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "value"],
+            "properties": {
+              "kind": {"const": "recharge_seconds"},
+              "value": {
+                "type": "number",
+                "minimum": 0.8,
+                "maximum": 60,
+                "description": "Seconds; design floor 0.8; upper bound is a technical validation limit unless otherwise stated."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "value"],
+            "properties": {
+              "kind": {"const": "count"},
+              "value": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100,
+                "description": "Count; upper bound is a technical validation limit unless otherwise stated."
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

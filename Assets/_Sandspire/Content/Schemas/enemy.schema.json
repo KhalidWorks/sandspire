@@ -1,0 +1,159 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Enemy definition",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "localization_key", "faction", "first_tower_id", "durability", "behavior_modules"],
+  "properties": {
+    "id": {"type": "string", "pattern": "^E(0[1-9]|1[0-9]|2[0-8])$(?![\\s\\S])"},
+    "localization_key": {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$(?![\\s\\S])"},
+    "faction": {"enum": ["qarin", "mirage_beasts", "machines_constructs", "spirits_smoke"]},
+    "first_tower_id": {"type": "string", "pattern": "^T(0[1-9]|10)$(?![\\s\\S])"},
+    "durability": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["base_sword_hits"],
+      "properties": {
+        "base_sword_hits": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 3,
+          "description": "Successful unmodified sword hits; design range; upper bound is a technical validation limit unless otherwise stated."
+        }
+      }
+    },
+    "behavior_modules": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 16,
+      "description": "Ordered modules; maximum is a technical limit.",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["type", "parameters"],
+            "properties": {
+              "type": {"const": "approach"},
+              "parameters": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["trigger_distance", "speed"],
+                "properties": {
+                  "trigger_distance": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 100,
+                    "description": "World units; upper bound is a technical validation limit unless otherwise stated."
+                  },
+                  "speed": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 100,
+                    "description": "World units per second; upper bound is a technical validation limit unless otherwise stated."
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["type", "parameters"],
+            "properties": {
+              "type": {"const": "melee_attack"},
+              "parameters": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["telegraph_duration", "range", "damage"],
+                "properties": {
+                  "telegraph_duration": {
+                    "type": "number",
+                    "minimum": 0.001,
+                    "maximum": 60,
+                    "description": "Seconds; positive warning required; upper bound is a technical validation limit unless otherwise stated."
+                  },
+                  "range": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 100,
+                    "description": "World units; upper bound is a technical validation limit unless otherwise stated."
+                  },
+                  "damage": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 6,
+                    "description": "Integer hearts; upper bound is a technical validation limit unless otherwise stated."
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["type", "parameters"],
+            "properties": {
+              "type": {"const": "ranged_attack"},
+              "parameters": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["telegraph_duration", "range", "projectile_speed", "damage"],
+                "properties": {
+                  "telegraph_duration": {
+                    "type": "number",
+                    "minimum": 0.001,
+                    "maximum": 60,
+                    "description": "Seconds; positive warning required; upper bound is a technical validation limit unless otherwise stated."
+                  },
+                  "range": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 100,
+                    "description": "World units; upper bound is a technical validation limit unless otherwise stated."
+                  },
+                  "projectile_speed": {
+                    "type": "number",
+                    "minimum": 0.001,
+                    "maximum": 500,
+                    "description": "World units per second; upper bound is a technical validation limit unless otherwise stated."
+                  },
+                  "damage": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 6,
+                    "description": "Integer hearts; upper bound is a technical validation limit unless otherwise stated."
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["type", "parameters"],
+            "properties": {
+              "type": {"const": "directional_shield"},
+              "parameters": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["protected_side", "exposed_sides", "exposure_triggers", "exposure_duration"],
+                "properties": {
+                  "protected_side": {"enum": ["front", "back"]},
+                  "exposed_sides": {"type": "array", "minItems": 1, "maxItems": 3, "uniqueItems": true, "items": {"enum": ["front", "back", "above"]}},
+                  "exposure_triggers": {"type": "array", "minItems": 1, "maxItems": 2, "uniqueItems": true, "items": {"enum": ["turning", "after_attack"]}},
+                  "exposure_duration": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 60,
+                    "description": "Seconds; upper bound is a technical validation limit unless otherwise stated."
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,207 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Balance settings",
+  "description": "Validation limits are not playable tuning. Semantic validation must check initial values against maxima and dash minimum against maximum.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "dash_min_distance",
+    "dash_max_distance",
+    "dash_speed",
+    "initial_charges",
+    "maximum_charges",
+    "recharge_interval",
+    "kill_refund",
+    "gravity",
+    "maximum_fall_speed",
+    "wall_hold_duration",
+    "wall_slide_speed",
+    "aim_time_scale",
+    "aim_budget",
+    "aim_refill_amount",
+    "aim_refill_interval",
+    "initial_hearts",
+    "maximum_hearts",
+    "hit_stop_ms",
+    "killing_hit_stop_ms",
+    "post_hit_invulnerability",
+    "player_hit_radius",
+    "sword_hit_reach",
+    "enemy_hit_damage",
+    "projectile_damage",
+    "trap_damage",
+    "boss_heavy_damage",
+    "pit_damage",
+    "shield_recoil_distance"
+  ],
+  "properties": {
+    "dash_min_distance": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100,
+      "description": "World units; upper bound is a technical validation limit unless otherwise stated."
+    },
+    "dash_max_distance": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100,
+      "description": "World units; upper bound is a technical validation limit unless otherwise stated."
+    },
+    "dash_speed": {
+      "type": "number",
+      "minimum": 0.001,
+      "maximum": 500,
+      "description": "World units per second; upper bound is a technical validation limit unless otherwise stated."
+    },
+    "initial_charges": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4,
+      "description": "Charges; design cap 4; upper bound is a technical validation limit unless otherwise stated."
+    },
+    "maximum_charges": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 4,
+      "description": "Charges; design cap 4; upper bound is a technical validation limit unless otherwise stated."
+    },
+    "recharge_interval": {
+      "type": "number",
+      "minimum": 0.8,
+      "maximum": 60,
+      "description": "Seconds; design floor 0.8; upper bound is a technical validation limit unless otherwise stated."
+    },
+    "kill_refund": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4,
+      "description": "Charges per kill; upper bound is a technical validation limit unless otherwise stated."
+    },
+    "gravity": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 500,
+      "description": "World units per second squared; upper bound is a technical validation limit unless otherwise stated."
+    },
+    "maximum_fall_speed": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 500,
+      "description": "World units per second; upper bound is a technical validation limit unless otherwise stated."
+    },
+    "wall_hold_duration": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 60,
+      "description": "Seconds; upper bound is a technical validation limit unless otherwise stated."
+    },
+    "wall_slide_speed": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 500,
+      "description": "World units per second; upper bound is a technical validation limit unless otherwise stated."
+    },
+    "aim_time_scale": {
+      "type": "number",
+      "minimum": 0.001,
+      "maximum": 1,
+      "description": "Dimensionless ratio; upper bound is a technical validation limit unless otherwise stated."
+    },
+    "aim_budget": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 60,
+      "description": "Seconds; upper bound is a technical validation limit unless otherwise stated."
+    },
+    "aim_refill_amount": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 60,
+      "description": "Seconds of budget; upper bound is a technical validation limit unless otherwise stated."
+    },
+    "aim_refill_interval": {
+      "type": "number",
+      "minimum": 0.001,
+      "maximum": 60,
+      "description": "Seconds; upper bound is a technical validation limit unless otherwise stated."
+    },
+    "initial_hearts": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 6,
+      "description": "Integer hearts; design cap 6; upper bound is a technical validation limit unless otherwise stated."
+    },
+    "maximum_hearts": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 6,
+      "description": "Integer hearts; design cap 6; upper bound is a technical validation limit unless otherwise stated."
+    },
+    "hit_stop_ms": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000,
+      "description": "Milliseconds; upper bound is a technical validation limit unless otherwise stated."
+    },
+    "killing_hit_stop_ms": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000,
+      "description": "Milliseconds; upper bound is a technical validation limit unless otherwise stated."
+    },
+    "post_hit_invulnerability": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 60,
+      "description": "Seconds; upper bound is a technical validation limit unless otherwise stated."
+    },
+    "player_hit_radius": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100,
+      "description": "World units; upper bound is a technical validation limit unless otherwise stated."
+    },
+    "sword_hit_reach": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100,
+      "description": "World units; upper bound is a technical validation limit unless otherwise stated."
+    },
+    "enemy_hit_damage": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 6,
+      "description": "Integer hearts; upper bound is a technical validation limit unless otherwise stated."
+    },
+    "projectile_damage": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 6,
+      "description": "Integer hearts; upper bound is a technical validation limit unless otherwise stated."
+    },
+    "trap_damage": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 6,
+      "description": "Integer hearts; upper bound is a technical validation limit unless otherwise stated."
+    },
+    "boss_heavy_damage": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 6,
+      "description": "Integer hearts; upper bound is a technical validation limit unless otherwise stated."
+    },
+    "pit_damage": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 6,
+      "description": "Integer hearts; upper bound is a technical validation limit unless otherwise stated."
+    },
+    "shield_recoil_distance": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100,
+      "description": "World units; upper bound is a technical validation limit unless otherwise stated."
+    }
+  }
+}
