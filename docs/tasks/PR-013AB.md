@@ -1,6 +1,6 @@
 # PR-013AB — Runs
 
-<!-- Controller spec SHA-256: c2ae15a64b825d0f396b51268a3f6ee2803e0ee636043352801a7f507560db00 -->
+<!-- Controller spec SHA-256: d3949531a74b15c3e3bf1dd7b329a444753144cc0572d9f53aac864700911814 -->
 
 ## Scope
 
@@ -70,7 +70,7 @@ The gate runs tools/ci from main; your tools/ci edits apply after merge. Do not 
 
 Use C# 9 block-scoped namespaces. Unity is pinned to 6000.6.10f1 (40e81493c67d). In Tests.Core use `com.unity.test-framework` 1.8.0, its locked `com.unity.ext.nunit` 2.1.0 and `com.unity.test-framework.performance` 6.6.0 via the existing asmdef references. BCL use follows CONTRACTS §1. No new dependencies, hot-path allocations or Unity engine references in Runs. Use existing tools for regeneration and validation. CLI parsing, serialization, validation, source parsing and file I/O need no new implementation.
 
-In `TestAssemblyReferenceAllowlist.cs`, grant `Sandspire.Tests.Core` → `Sandspire.Runs` with consuming row PR-013AB, shared source quota 5 and baseline provenance PR-013AB. Preserve existing grants. Record any further necessary internal edge discovered during implementation in the same source with the real assemblies, PR-013AB and its shared quota. Coordinate any additional affected paths or quota changes with the controller before editing them. External references stay in `FoundationLayout.cs`. Regenerate atomically, preserving all existing GUIDs and companion bytes. Generated inventory is one modified `Sandspire.Tests.Core.asmdef`, zero added or deleted outputs, zero changed generated companions, and the single corresponding digest update. New handwritten Unity sources receive fresh .meta GUIDs. No migrations, new folders or binary changes.
+In `TestAssemblyReferenceAllowlist.cs`, grant `Sandspire.Tests.Core` → `Sandspire.Runs` with consuming row PR-013AB, shared source quota 35 (the one quota that every `Sandspire.Tests.Core` grant must share) and baseline provenance PR-013AB. Preserve existing grants. Record any further necessary internal edge discovered during implementation in the same source with the real assemblies, PR-013AB and its shared quota. Coordinate any additional affected paths or quota changes with the controller before editing them. External references stay in `FoundationLayout.cs`. Regenerate atomically, preserving all existing GUIDs and companion bytes. Generated inventory is one modified `Sandspire.Tests.Core.asmdef`, zero added or deleted outputs, zero changed generated companions, and the single corresponding digest update. New handwritten Unity sources receive fresh .meta GUIDs. No migrations, new folders or binary changes.
 
 Architecture §1 caps logic and Editor tools at 350 lines per file, Unity adapters and MonoBehaviours at 250, Composition at 300, tests at 400, generated C# at 600 and contracts at 300. Functions are capped at 40 lines, four parameters and nesting depth three. Keep cyclomatic/cognitive complexity at 10/15 or less, one public and at most three nonpublic top-level types, 12 fields (20 for logic-free DTOs/records), five constructor dependencies, ten public methods and three implemented interfaces.
 
@@ -90,7 +90,6 @@ File estimates count additions and deletions. Each budget caps their sum. The 39
 - `tools/ci/generated_baseline.json` | +1 -1 | budget 10
 - `Assets/_Sandspire/Tests/Core/SimulationHostTests.cs` | +208 -0 | budget 208
 - `Assets/_Sandspire/Tests/Core/SimulationHostTests.cs.meta` | +2 -0 | budget 2
-
 ## Evidence
 
 - List the changed files.
