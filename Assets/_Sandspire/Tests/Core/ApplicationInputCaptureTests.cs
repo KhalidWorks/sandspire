@@ -6,7 +6,7 @@ namespace Sandspire.Tests.Core
 {
     public sealed class ApplicationInputCaptureTests
     {
-        private static readonly DateTimeOffset Timestamp = DateTimeOffset.UnixEpoch.AddSeconds(42);
+        private static readonly DateTimeOffset _timestamp = DateTimeOffset.UnixEpoch.AddSeconds(42);
         [Test]
         public void GuidIdGenerator_ReturnsDistinctOpaqueIds()
         {
@@ -31,13 +31,13 @@ namespace Sandspire.Tests.Core
             Assert.That((sources.IdReads, sources.ClockReads), Is.EqualTo((2, 1)));
         }
         private static void Consume(string run, ulong seed, string id, DateTimeOffset utc)
-            => Assert.That((run, seed, id, utc.EqualsExact(Timestamp)), Is.EqualTo(("run", 73UL, "ledger", true)));
+            => Assert.That((run, seed, id, utc.EqualsExact(_timestamp)), Is.EqualTo(("run", 73UL, "ledger", true)));
         private sealed class FixedSources : IIdGenerator, IUtcClock
         {
             public int IdReads { get; private set; }
             public int ClockReads { get; private set; }
             public string NewId() => ++IdReads == 1 ? "run" : "ledger";
-            public DateTimeOffset UtcNow { get { ClockReads++; return Timestamp; } }
+            public DateTimeOffset UtcNow { get { ClockReads++; return _timestamp; } }
         }
     }
 }
