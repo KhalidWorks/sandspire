@@ -57,7 +57,6 @@ namespace Sandspire.Foundation
             return Admit(elapsedSeconds - _remainingHitStopSeconds, _stepCap);
         }
 
-        // Drain retained steps before converting fresh time so admission sees their consequences.
         public void Advance(double elapsedSeconds, Func<bool> canStep, Action executeStep)
         {
             ValidateDuration(elapsedSeconds, nameof(elapsedSeconds));
@@ -66,10 +65,13 @@ namespace Sandspire.Foundation
             double eligible = Math.Max(0, elapsedSeconds - _remainingHitStopSeconds);
             _remainingHitStopSeconds = Math.Max(0, _remainingHitStopSeconds - elapsedSeconds);
             if (_remainingHitStopSeconds > 0) return;
-
             int executed = ExecutePending(_stepCap, canStep, executeStep);
-            if (eligible == 0 || _remainingHitStopSeconds > 0 || !canStep()) return;
-
+            if (eligible == 0) return;
+            if (_remainingHitStopSeconds > 0 || !canStep())
+            {
+                _log.RecordSimulationOverrun(eligible);
+                return;
+            }
             int budget = _stepCap - executed;
             _pendingSteps += Admit(eligible, budget);
             ExecutePending(budget, canStep, executeStep);
@@ -84,7 +86,6 @@ namespace Sandspire.Foundation
                 executeStep();
                 executed++;
             }
-
             return executed;
         }
 

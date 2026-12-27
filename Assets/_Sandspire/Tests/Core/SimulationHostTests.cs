@@ -23,13 +23,11 @@ namespace Sandspire.Tests.Core
             f.Add(Phase.Movement, dt => { Assert.That(dt, Is.EqualTo(Step)); order.Add(2); });
             f.Add(Phase.TrainingHits, _ => order.Add(5));
             f.Add(Phase.Movement, _ => order.Add(3));
-            using var subscription = f.Bus.SubscribeQueued<int>(0, (id, value) =>
-            {
-                Assert.That(id, Is.EqualTo(new EventId(attempt, 17, 0)));
-                order.Add(value);
-            });
+            EventId dispatchedId = default;
+            using var sub = f.Bus.SubscribeQueued<int>(0, (id, n) => { dispatchedId = id; order.Add(n); });
             Assert.That(f.Host.TrySubmit(SimCommand.SetWalk(WalkIntent.Left)), Is.True);
             f.Host.Tick(Step);
+            Assert.That(dispatchedId, Is.EqualTo(new EventId(attempt, 17, 0)));
             Assert.That(order, Is.EqualTo(new[] { 1, 2, 3, 4, 5, 6 }));
         }
         [Test]
@@ -37,8 +35,7 @@ namespace Sandspire.Tests.Core
         {
             var actual = new List<SimCommand>();
             var f = new Fixture(w => actual.Add(SimCommand.SetWalk(w)), actual.Add);
-            var commands = new[]
-            {
+            var commands = new[] {
                 SimCommand.SetWalk(WalkIntent.Right), SimCommand.SetWalk(WalkIntent.Neutral),
                 SimCommand.AimStart(17, -3), SimCommand.AimUpdate(-4, 5), SimCommand.AimCancel(),
                 SimCommand.AimStart(-7, 9), SimCommand.AimRelease(short.MinValue, short.MaxValue)
@@ -106,7 +103,7 @@ namespace Sandspire.Tests.Core
             f.Add(Phase.TrainingHits, _ =>
             {
                 f.Bus.Enqueue(TypedEventBus.Partition.Combat, 1);
-                if (f.Steps != 1) return;
+                if (f.Steps is not (1 or 2)) return;
                 f.Host.RequestHitStop(0.25);
                 f.Host.RequestHitStop(0.125);
             });
@@ -116,8 +113,11 @@ namespace Sandspire.Tests.Core
             f.Host.Tick(0.125);
             Assert.That(f.Steps, Is.EqualTo(1));
             f.Host.Tick(0.15625); // 125 ms of stop and 31.25 ms of fresh time.
-            Assert.That(flushed, Is.EqualTo(7));
-            Assert.That(f.Overrun, Is.EqualTo(3 * Step).Within(1e-12));
+            Assert.That(flushed, Is.EqualTo(2));
+            Assert.That(f.Overrun, Is.EqualTo(0.03125));
+            f.Host.Tick(0.28125); // The new 250 ms stop preserves the four remaining steps.
+            Assert.That(flushed, Is.EqualTo(8));
+            Assert.That(f.Overrun, Is.EqualTo(0.03125 + 2 * Step).Within(1e-12));
             Assert.That(f.Host.InterpolationFraction, Is.EqualTo(0.25).Within(1e-12));
         }
         [Test]
