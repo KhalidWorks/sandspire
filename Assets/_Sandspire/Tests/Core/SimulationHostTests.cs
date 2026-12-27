@@ -140,17 +140,17 @@ namespace Sandspire.Tests.Core
         [Test]
         public void Tick_PauseFreezesTimeAndAllowsResume()
         {
-            var f = new Fixture();
-            IRunPauseView pause = f.Run;
+            var f = new Fixture(aim: _ => Assert.Fail("Pause must clear queued aim input."));
             f.Host.Tick(Step / 2);
             f.Host.RequestHitStop(0.125);
+            Assert.That(f.Host.TrySubmit(SimCommand.AimRelease(4, 8)), Is.True);
             f.Host.TrySubmit(SimCommand.Pause());
             f.Host.Tick(1);
-            Assert.That(pause.IsPaused, Is.True);
+            Assert.That(((IRunPauseView)f.Run).IsPaused, Is.True);
             Assert.That(f.Host.TrySubmit(SimCommand.AimRelease(4, 8)), Is.False);
             f.Host.TrySubmit(SimCommand.Resume());
             f.Host.Tick(0);
-            Assert.That(pause.IsPaused, Is.False);
+            Assert.That(((IRunPauseView)f.Run).IsPaused, Is.False);
             f.Host.Tick(0.125);
             Assert.That(f.Steps, Is.Zero);
             Assert.That(f.Host.InterpolationFraction, Is.EqualTo(0.5));
