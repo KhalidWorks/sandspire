@@ -7,6 +7,7 @@ namespace Sandspire.Contracts
     {
         public SimCommandKind Kind { get; }
         public WalkIntent Walk { get; }
+        public InputSampleId SampleId { get; }
 
         // Signed displacement in units of 1/4096 safe-area widths. The adapter quantizes both axes.
         public short AimX { get; }
@@ -18,7 +19,20 @@ namespace Sandspire.Contracts
             Walk = walk;
             AimX = aimX;
             AimY = aimY;
+            SampleId = default;
         }
+
+        private SimCommand(SimCommand command, InputSampleId sampleId)
+        {
+            Kind = command.Kind;
+            Walk = command.Walk;
+            AimX = command.AimX;
+            AimY = command.AimY;
+            SampleId = sampleId;
+        }
+
+        // Tag every command from a sample, including cancel and both ordered promotion commands.
+        public SimCommand WithSampleId(InputSampleId sampleId) => new SimCommand(this, sampleId);
 
         public static SimCommand SetWalk(WalkIntent intent)
         {
