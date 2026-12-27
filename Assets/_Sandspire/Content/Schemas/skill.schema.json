@@ -1,0 +1,109 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sandspire.game/schemas/skill.schema.json",
+  "title": "Skill definition",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "localization_key", "family", "rarity", "first_tower_id", "levels"],
+  "properties": {
+    "id": {"type": "string", "pattern": "^[LFIDS]0[1-8]$", "minLength": 3, "maxLength": 3},
+    "localization_key": {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$", "minLength": 1, "maxLength": 64},
+    "family": {"enum": ["lightning", "fire", "ice", "dash", "survival"]},
+    "rarity": {"enum": ["common", "rare", "legendary"]},
+    "first_tower_id": {"type": "string", "pattern": "^T(0[1-9]|10)$", "minLength": 3, "maxLength": 3},
+    "levels": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "prefixItems": [{"$ref": "#/$defs/level1"}, {"$ref": "#/$defs/level2"}, {"$ref": "#/$defs/level3"}],
+      "items": false
+    }
+  },
+  "allOf": [
+    {"if": {"properties": {"family": {"const": "lightning"}}}, "then": {"properties": {"id": {"pattern": "^L0[1-8]$"}}}},
+    {"if": {"properties": {"family": {"const": "fire"}}}, "then": {"properties": {"id": {"pattern": "^F0[1-8]$"}}}},
+    {"if": {"properties": {"family": {"const": "ice"}}}, "then": {"properties": {"id": {"pattern": "^I0[1-8]$"}}}},
+    {"if": {"properties": {"family": {"const": "dash"}}}, "then": {"properties": {"id": {"pattern": "^D0[1-8]$"}}}},
+    {"if": {"properties": {"family": {"const": "survival"}}}, "then": {"properties": {"id": {"pattern": "^S0[1-8]$"}}}}
+  ],
+  "$defs": {
+    "immediate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "effects"],
+      "properties": {
+        "type": {"const": "immediate"},
+        "effects": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "damage_ratio": {"type": "number", "minimum": 0, "maximum": 0.5, "description": "Fraction of direct damage"},
+            "direct_damage_multiplier": {"type": "number", "minimum": 0, "maximum": 3, "description": "Multiplier"},
+            "duration_seconds": {"type": "number", "minimum": 0, "maximum": 60, "description": "Seconds"},
+            "freeze_seconds": {"type": "number", "minimum": 0, "maximum": 0.8, "description": "Seconds per activation on ordinary enemies"},
+            "distance_units": {"type": "number", "minimum": 0, "maximum": 100, "description": "World units"},
+            "speed_units_per_second": {"type": "number", "minimum": 0, "maximum": 500, "description": "World units per second"},
+            "ratio": {"type": "number", "minimum": 0, "maximum": 1, "description": "Dimensionless fraction"},
+            "heart_count": {"type": "integer", "minimum": 0, "maximum": 6, "description": "Hearts"},
+            "charge_count": {"type": "integer", "minimum": 0, "maximum": 4, "description": "Charges"},
+            "barrier_count": {"type": "integer", "minimum": 0, "maximum": 1, "description": "Active barriers"},
+            "burn_marks": {"type": "integer", "minimum": 0, "maximum": 3, "description": "Burn marks"},
+            "chill_marks": {"type": "integer", "minimum": 0, "maximum": 3, "description": "Chill marks"},
+            "electric_marks": {"type": "integer", "minimum": 0, "maximum": 2, "description": "Electric marks"},
+            "recharge_seconds": {"type": "number", "minimum": 0.8, "maximum": 60, "description": "Seconds"},
+            "count": {"type": "integer", "minimum": 0, "maximum": 100, "description": "Count"}
+          },
+          "minProperties": 1
+        }
+      }
+    },
+    "persistent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "effects"],
+      "properties": {
+        "type": {"const": "persistent"},
+        "effects": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "damage_ratio": {"type": "number", "minimum": 0, "maximum": 0.5, "description": "Fraction of direct damage"},
+            "direct_damage_multiplier": {"type": "number", "minimum": 0, "maximum": 3, "description": "Multiplier"},
+            "duration_seconds": {"type": "number", "minimum": 0, "maximum": 60, "description": "Seconds"},
+            "freeze_seconds": {"type": "number", "minimum": 0, "maximum": 0.8, "description": "Seconds per activation on ordinary enemies"},
+            "distance_units": {"type": "number", "minimum": 0, "maximum": 100, "description": "World units"},
+            "speed_units_per_second": {"type": "number", "minimum": 0, "maximum": 500, "description": "World units per second"},
+            "ratio": {"type": "number", "minimum": 0, "maximum": 1, "description": "Dimensionless fraction"},
+            "heart_count": {"type": "integer", "minimum": 0, "maximum": 6, "description": "Hearts"},
+            "charge_count": {"type": "integer", "minimum": 0, "maximum": 4, "description": "Charges"},
+            "barrier_count": {"type": "integer", "minimum": 0, "maximum": 1, "description": "Active barriers"},
+            "burn_marks": {"type": "integer", "minimum": 0, "maximum": 3, "description": "Burn marks"},
+            "chill_marks": {"type": "integer", "minimum": 0, "maximum": 3, "description": "Chill marks"},
+            "electric_marks": {"type": "integer", "minimum": 0, "maximum": 2, "description": "Electric marks"},
+            "recharge_seconds": {"type": "number", "minimum": 0.8, "maximum": 60, "description": "Seconds"},
+            "count": {"type": "integer", "minimum": 0, "maximum": 100, "description": "Count"}
+          },
+          "minProperties": 1
+        }
+      }
+    },
+    "level1": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["level", "effect"],
+      "properties": {"level": {"const": 1}, "effect": {"oneOf": [{"$ref": "#/$defs/immediate"}, {"$ref": "#/$defs/persistent"}]}}
+    },
+    "level2": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["level", "effect"],
+      "properties": {"level": {"const": 2}, "effect": {"oneOf": [{"$ref": "#/$defs/immediate"}, {"$ref": "#/$defs/persistent"}]}}
+    },
+    "level3": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["level", "effect"],
+      "properties": {"level": {"const": 3}, "effect": {"oneOf": [{"$ref": "#/$defs/immediate"}, {"$ref": "#/$defs/persistent"}]}}
+    }
+  }
+}

@@ -1,0 +1,157 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Enemy definition",
+  "$defs": {"tower_id": {"type": "string", "pattern": "^T(0[1-9]|10)$", "minLength": 3, "maxLength": 3}},
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "localization_key", "faction", "first_tower_id", "durability", "behavior_modules"],
+  "properties": {
+    "id": {"type": "string", "pattern": "^E(0[1-9]|1[0-9]|2[0-8])$", "minLength": 3, "maxLength": 3},
+    "localization_key": {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$"},
+    "faction": {"enum": ["qarin", "mirage_beasts", "machines_constructs", "spirits_smoke"]},
+    "first_tower_id": {"$ref": "#/$defs/tower_id"},
+    "durability": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["base_sword_hits"],
+      "properties": {"base_sword_hits": {"type": "integer", "minimum": 1, "maximum": 3, "description": "Successful unmodified sword hits."}}
+    },
+    "behavior_modules": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 16,
+      "description": "Ordered modules.",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["type", "parameters"],
+            "properties": {
+              "type": {"const": "approach"},
+              "parameters": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["trigger_distance", "speed"],
+                "properties": {
+                  "trigger_distance": {"type": "number", "minimum": 0, "maximum": 100, "description": "World units."},
+                  "speed": {"type": "number", "minimum": 0, "maximum": 100, "description": "World units per second."}
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["type", "parameters"],
+            "properties": {
+              "type": {"const": "melee_attack"},
+              "parameters": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["telegraph_duration", "range", "damage"],
+                "properties": {
+                  "telegraph_duration": {"type": "number", "minimum": 0.001, "maximum": 60, "description": "Seconds."},
+                  "range": {"type": "number", "minimum": 0, "maximum": 100, "description": "World units."},
+                  "damage": {"type": "integer", "minimum": 0, "maximum": 6, "description": "Integer hearts."}
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["type", "parameters"],
+            "properties": {
+              "type": {"const": "ranged_attack"},
+              "parameters": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["telegraph_duration", "range", "projectile_speed", "damage"],
+                "properties": {
+                  "telegraph_duration": {"type": "number", "minimum": 0.001, "maximum": 60, "description": "Seconds."},
+                  "range": {"type": "number", "minimum": 0, "maximum": 100, "description": "World units."},
+                  "projectile_speed": {"type": "number", "minimum": 0.001, "maximum": 500, "description": "World units per second."},
+                  "damage": {"type": "integer", "minimum": 0, "maximum": 6, "description": "Integer hearts."}
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["type", "parameters"],
+            "properties": {
+              "type": {"const": "directional_shield"},
+              "parameters": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["protected_side", "exposed_sides", "exposure_triggers", "exposure_duration"],
+                "properties": {
+                  "protected_side": {"enum": ["front", "back"]},
+                  "exposed_sides": {"type": "array", "minItems": 1, "maxItems": 3, "uniqueItems": true, "items": {"enum": ["front", "back", "above"]}},
+                  "exposure_triggers": {"type": "array", "minItems": 1, "maxItems": 2, "uniqueItems": true, "items": {"enum": ["turning", "after_attack"]}},
+                  "exposure_duration": {"type": "number", "minimum": 0, "maximum": 60, "description": "Seconds."}
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["type", "parameters"],
+            "properties": {
+              "type": {"const": "weak_point"},
+              "parameters": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["exposure_duration", "sword_hits"],
+                "properties": {
+                  "exposure_duration": {"type": "number", "minimum": 0, "maximum": 60, "description": "Seconds."},
+                  "sword_hits": {"type": "integer", "minimum": 1, "maximum": 3, "description": "Basic sword hits."}
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["type", "parameters"],
+            "properties": {
+              "type": {"const": "summon"},
+              "parameters": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["enemy_id", "interval", "active_limit"],
+                "properties": {
+                  "enemy_id": {"type": "string", "pattern": "^E(0[1-9]|1[0-9]|2[0-8])$", "minLength": 3, "maxLength": 3},
+                  "interval": {"type": "number", "minimum": 0.001, "maximum": 60, "description": "Seconds."},
+                  "active_limit": {"type": "integer", "minimum": 0, "maximum": 6, "description": "Active summoned enemies."}
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["type", "parameters"],
+            "properties": {
+              "type": {"const": "revival"},
+              "parameters": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["duration", "active_limit", "revivals_per_target"],
+                "properties": {
+                  "duration": {"type": "number", "minimum": 0.001, "maximum": 60, "description": "Seconds."},
+                  "active_limit": {"type": "integer", "minimum": 0, "maximum": 6, "description": "Active revived enemies."},
+                  "revivals_per_target": {"type": "integer", "minimum": 0, "maximum": 6, "description": "Revivals per target."}
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "$id": "https://sandspire.game/schemas/enemy.schema.json"
+}
