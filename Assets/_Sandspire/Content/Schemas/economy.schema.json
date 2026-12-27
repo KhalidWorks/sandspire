@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sandspire.game/schemas/economy.schema.json",
+  "title": "Tower reward balance",
+  "type": "object", "additionalProperties": false,
+  "required": ["tower_id", "ordinary_rooms", "mini_boss", "final_boss", "first_clear", "safe", "risky"],
+  "properties": {
+    "tower_id": {"type": "string", "pattern": "^T(0[1-9]|10)$", "minLength": 3, "maxLength": 3},
+    "ordinary_rooms": {
+      "type": "array", "minItems": 10, "maxItems": 10, "items": {"$ref": "#/$defs/room_reward"},
+      "description": "Ordered rewards for rooms 1–8 and 10–11."
+    },
+    "mini_boss": {"$ref": "#/$defs/reward"},
+    "final_boss": {"$ref": "#/$defs/reward"},
+    "first_clear": {
+      "type": "object", "additionalProperties": false, "required": ["gold", "gems"],
+      "properties": {"gold": {"$ref": "#/$defs/amount"}, "gems": {"$ref": "#/$defs/amount"}}
+    },
+    "safe": {"$ref": "#/$defs/multipliers"},
+    "risky": {"$ref": "#/$defs/multipliers"}
+  },
+  "$defs": {
+    "amount": {"type": "integer", "minimum": 0, "description": "Whole currency units or XP points."},
+    "reward": {
+      "type": "object", "additionalProperties": false, "required": ["gold", "xp"],
+      "properties": {"gold": {"$ref": "#/$defs/amount"}, "xp": {"$ref": "#/$defs/amount"}}
+    },
+    "room_reward": {
+      "type": "object", "additionalProperties": false, "required": ["gold", "xp"],
+      "properties": {"gold": {"$ref": "#/$defs/amount"}, "xp": {"$ref": "#/$defs/amount"}}
+    },
+    "multipliers": {
+      "type": "object", "additionalProperties": false, "required": ["gold", "xp"],
+      "properties": {
+        "gold": {"type": "number", "minimum": 1, "maximum": 1.5, "description": "Dimensionless multiplier."},
+        "xp": {"type": "number", "minimum": 1, "maximum": 1.25, "description": "Dimensionless multiplier."}
+      }
+    }
+  }
+}
