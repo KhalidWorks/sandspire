@@ -14,6 +14,7 @@ namespace Sandspire.Foundation
         private readonly ISimulationLog _log;
         private readonly int _stepCap;
         private readonly Func<double, double> _convertAdmittedSeconds;
+        private int _pendingSteps;
         private double _remainderSeconds;
         private double _remainingHitStopSeconds;
 
@@ -53,7 +54,43 @@ namespace Sandspire.Foundation
                 return 0;
             }
 
-            double eligible = elapsedSeconds - _remainingHitStopSeconds;
+            return Admit(elapsedSeconds - _remainingHitStopSeconds, _stepCap);
+        }
+
+        public void Advance(double elapsedSeconds, Func<bool> canStep, Action executeStep)
+        {
+            ValidateDuration(elapsedSeconds, nameof(elapsedSeconds));
+            if (canStep == null) throw new ArgumentNullException(nameof(canStep));
+            if (executeStep == null) throw new ArgumentNullException(nameof(executeStep));
+            double eligible = Math.Max(0, elapsedSeconds - _remainingHitStopSeconds);
+            _remainingHitStopSeconds = Math.Max(0, _remainingHitStopSeconds - elapsedSeconds);
+            if (_remainingHitStopSeconds > 0) return;
+            int executed = ExecutePending(_stepCap, canStep, executeStep);
+            if (eligible == 0) return;
+            if (_remainingHitStopSeconds > 0 || !canStep())
+            {
+                _log.RecordSimulationOverrun(eligible);
+                return;
+            }
+            int budget = _stepCap - executed;
+            _pendingSteps += Admit(eligible, budget);
+            ExecutePending(budget, canStep, executeStep);
+        }
+
+        private int ExecutePending(int budget, Func<bool> canStep, Action executeStep)
+        {
+            int executed = 0;
+            while (executed < budget && _pendingSteps > 0 && _remainingHitStopSeconds == 0 && canStep())
+            {
+                _pendingSteps--;
+                executeStep();
+                executed++;
+            }
+            return executed;
+        }
+
+        private int Admit(double eligible, int budget)
+        {
             double admitted = Math.Min(eligible, AdmissionLimitSeconds);
             double converted = ConvertAdmittedTime(admitted);
             _remainingHitStopSeconds = 0;
@@ -65,7 +102,7 @@ namespace Sandspire.Foundation
 
             // Take out the frame's whole steps before combining fractions to preserve the carried time.
             wholeSteps += AccumulateFraction(converted - wholeSteps * StepSeconds);
-            int steps = Math.Min(wholeSteps, _stepCap);
+            int steps = Math.Min(wholeSteps, budget);
             double discarded = (eligible - admitted) + (wholeSteps - steps) * StepSeconds;
             if (discarded > 0)
                 _log.RecordSimulationOverrun(discarded);
