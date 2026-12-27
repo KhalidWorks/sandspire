@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sandspire.game/schemas/tower.schema.json",
+  "title": "Tower definition",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "localization_key", "rooms", "mini_boss_id", "final_boss_id", "branches"],
+  "properties": {
+    "id": {"$ref": "#/$defs/tower_id"},
+    "localization_key": {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$", "maxLength": 64},
+    "rooms": {
+      "type": "array", "minItems": 12, "maxItems": 12, "items": {"$ref": "#/$defs/room_id"},
+      "description": "Ordered campaign slots; semantic validation assigns mini-boss to 9 and final boss to 12."
+    },
+    "mini_boss_id": {"type": "string", "pattern": "^M(0[1-9]|10)$", "minLength": 3, "maxLength": 3},
+    "final_boss_id": {"type": "string", "pattern": "^B(0[1-9]|10)$", "minLength": 3, "maxLength": 3},
+    "branches": {
+      "type": "array", "minItems": 2, "maxItems": 2,
+      "prefixItems": [{"$ref": "#/$defs/fork4"}, {"$ref": "#/$defs/fork8"}], "items": false
+    }
+  },
+  "$defs": {
+    "tower_id": {"type": "string", "pattern": "^T(0[1-9]|10)$", "minLength": 3, "maxLength": 3},
+    "room_id": {"type": "string", "pattern": "^T(0[1-9]|10)-(0[1-9]|1[0-2])$", "minLength": 6, "maxLength": 6},
+    "fork4": {
+      "type": "object", "additionalProperties": false, "required": ["after_room", "safe_room_id", "risky_room_id"],
+      "properties": {
+        "after_room": {"const": 4}, "safe_room_id": {"$ref": "#/$defs/room_id"},
+        "risky_room_id": {"$ref": "#/$defs/room_id"}
+      }
+    },
+    "fork8": {
+      "type": "object", "additionalProperties": false, "required": ["after_room", "safe_room_id", "risky_room_id"],
+      "properties": {
+        "after_room": {"const": 8}, "safe_room_id": {"$ref": "#/$defs/room_id"},
+        "risky_room_id": {"$ref": "#/$defs/room_id"}
+      }
+    }
+  }
+}

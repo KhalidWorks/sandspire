@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sandspire.game/schemas/boss.schema.json",
+  "title": "Boss definition",
+  "type": "object", "additionalProperties": false,
+  "required": ["id", "tower_id", "localization_key", "base_sword_hits", "exposure_seconds", "phases"],
+  "properties": {
+    "id": {"type": "string", "pattern": "^[MB](0[1-9]|10)$", "minLength": 3, "maxLength": 3},
+    "tower_id": {"type": "string", "pattern": "^T(0[1-9]|10)$", "minLength": 3, "maxLength": 3},
+    "localization_key": {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$", "maxLength": 64},
+    "base_sword_hits": {
+      "type": "integer", "minimum": 6, "maximum": 24,
+      "description": "Successful base sword hits, excluding hits disabling parts."
+    },
+    "exposure_seconds": {
+      "type": "number", "minimum": 1.0, "maximum": 60,
+      "description": "Seconds; design references: early towers 2.0, advanced towers 1.5."
+    },
+    "phases": {
+      "type": "array", "minItems": 1, "maxItems": 3, "items": {"$ref": "#/$defs/phase"},
+      "description": "Ordered phases; final boss transition references are 70% and 35% health."
+    }
+  },
+  "allOf": [{
+    "if": {"properties": {"id": {"pattern": "^B"}}, "required": ["id"]},
+    "then": {"properties": {"phases": {"minItems": 3, "maxItems": 3}}}
+  }],
+  "$defs": {
+    "phase": {
+      "type": "object", "additionalProperties": false, "required": ["start_health_fraction", "attack_patterns"],
+      "properties": {
+        "start_health_fraction": {
+          "type": "number", "minimum": 0, "maximum": 1,
+          "description": "Fraction of health; final boss design references: 1.0, 0.70, 0.35."
+        },
+        "attack_patterns": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/attack"}}
+      }
+    },
+    "attack": {
+      "type": "object", "additionalProperties": false, "required": ["type", "parameters"],
+      "properties": {
+        "type": {"enum": ["melee", "ranged", "charge", "area", "summon"]},
+        "parameters": {
+          "type": "object", "additionalProperties": false, "required": ["telegraph_seconds", "recovery_seconds"],
+          "properties": {
+            "telegraph_seconds": {
+              "type": "number", "minimum": 0, "maximum": 60,
+              "description": "Seconds; normal and heavy design references are 0.7 and 1.0."
+            },
+            "recovery_seconds": {"type": "number", "minimum": 0, "maximum": 60, "description": "Seconds."}
+          }
+        }
+      }
+    }
+  }
+}
