@@ -127,6 +127,7 @@ namespace Sandspire.Runs
 
         private void ClearRoomParticipants()
         {
+            if (_stepping) return;
             _participants.Clear();
             Rooms.ClearRegistrations();
         }
@@ -182,6 +183,7 @@ namespace Sandspire.Runs
             finally
             {
                 _stepping = false;
+                if (!_run.Attempt.IsValid) ClearRoomParticipants();
                 _probe?.MarkStepEnd(attempt, index);
             }
         }
