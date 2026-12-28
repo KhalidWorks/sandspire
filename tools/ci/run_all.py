@@ -15,7 +15,7 @@ try:
         os.environ["PYTHONPATH"] = target + os.pathsep + os.environ.get("PYTHONPATH", "")
         for c in checks:
             fail |= subprocess.call([sys.executable, str(here / c)])
-except (OSError, subprocess.CalledProcessError) as exc:
+except (OSError, ValueError, subprocess.CalledProcessError) as exc:
     print("Locked Python package installation failed:", exc, file=sys.stderr)
     sys.exit(1)
 fail |= subprocess.call([sys.executable, str(root / "tools/analyzer/tests/runner_test.py")], cwd=root)
