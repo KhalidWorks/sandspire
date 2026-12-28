@@ -2,7 +2,11 @@ from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO; import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from unittest import TestCase, main as run_tests
+from unittest import TestCase, main as run_tests, mock
+import os
+import runpy
+import subprocess
+import sys
 from dependency_gate import LOCK, MANIFEST, POLICY, main
 from toolchain_locks import ANALYZER, TESTS
 ROOT = Path(__file__).resolve().parents[2]
@@ -65,5 +69,26 @@ class ToolchainTests(TestCase):
                 if valid: check_python(path, approved)
                 else:
                     with self.assertRaises(ValueError): check_python(path, approved)
+    def test_locked_install_sources_and_failure(self):
+        from toolchain_locks import prepare_python
+        for staged in (True, False):
+            with self.subTest(staged=staged), mock.patch.object(Path, "is_dir", return_value=staged):
+                with mock.patch("subprocess.run") as install, mock.patch.dict(os.environ, {"PYTHONPATH": "bad"}):
+                    prepare_python(ROOT, "/tmp/target")
+                args, kwargs = install.call_args
+                self.assertIn("--require-hashes", args[0])
+                self.assertIn("--only-binary=:all:", args[0])
+                self.assertIn("--no-deps", args[0])
+                self.assertEqual("--no-index" in args[0], staged)
+                self.assertEqual("--find-links" in args[0], staged)
+                if staged: self.assertIn("/opt/sandspire-libs/python-wheels", args[0])
+                self.assertNotIn("PYTHONPATH", kwargs["env"])
+                self.assertTrue(kwargs["check"])
+        script = ROOT / "tools/ci/run_all.py"
+        with mock.patch("subprocess.run", side_effect=subprocess.CalledProcessError(1, "pip")):
+            with redirect_stderr(StringIO()) as error, self.assertRaises(SystemExit) as result:
+                runpy.run_path(str(script), run_name="__main__")
+        self.assertEqual(result.exception.code, 1)
+        self.assertIn("Locked Python package installation failed", error.getvalue())
 if __name__ == "__main__":
     run_tests()

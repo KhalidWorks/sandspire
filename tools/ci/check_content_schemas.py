@@ -1,7 +1,12 @@
 """Validate content schemas and their routed documents without network access."""
 import argparse
 import json
+from importlib.metadata import version
+import sys
 from pathlib import Path
+
+if version("jsonschema") != "4.26.0":
+    sys.exit("content schemas: expected jsonschema 4.26.0 from the Python lock")
 
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import SchemaError

@@ -2,6 +2,10 @@
 
 import hashlib
 import re
+import os
+import subprocess
+import sys
+from pathlib import Path
 
 ANALYZER = "tools/analyzer/Analyzer.csproj"
 TESTS = "tools/analyzer/tests/Analyzer.Tests.csproj"
@@ -12,6 +16,17 @@ PROJECTS = {
 RESTORE_OVERRIDES = {"nuget.config", "directory.build.props", "directory.build.targets",
                      "directory.build.rsp", "directory.packages.props"}
 PYTHON_PIN = re.compile(r"[a-zA-Z0-9][\w.-]*==[0-9]+(?:\.[0-9]+)+(?:[a-z]+[0-9]+)? --hash=sha256:[0-9a-f]{64}")
+
+def prepare_python(root, target):
+    wheels = Path("/opt/sandspire-libs/python-wheels")
+    command = [sys.executable, "-m", "pip", "install", "--require-hashes", "--only-binary=:all:",
+               "--no-deps", "--target", str(target), "-r", str(root / "requirements.txt")]
+    if wheels.is_dir():
+        command.extend(["--no-index", "--find-links", str(wheels)])
+    env = os.environ.copy()
+    env.pop("PYTHONPATH", None)
+    subprocess.run(command, env=env, check=True)
+
 
 def compare(actual, expected, entry):
     if type(actual) is not type(expected):
