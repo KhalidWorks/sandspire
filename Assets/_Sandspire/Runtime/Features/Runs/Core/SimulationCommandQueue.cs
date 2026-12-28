@@ -1,4 +1,3 @@
-using System;
 using Sandspire.Contracts;
 using Sandspire.Foundation;
 
@@ -39,7 +38,7 @@ namespace Sandspire.Runs
             RejectPending(_gameplay);
             if (_walk == WalkIntent.Neutral) return;
             _walk = WalkIntent.Neutral;
-            _routes.Walk(_walk);
+            _routes.ClearWalk?.Invoke();
         }
 
         private void RejectPending(FixedBuffer<SimCommand> queue)

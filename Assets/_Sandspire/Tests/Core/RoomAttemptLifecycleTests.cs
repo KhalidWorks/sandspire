@@ -179,8 +179,8 @@ namespace Sandspire.Tests.Core
             {
                 Run = new RunManager(this);
                 Run.StartRun(new RunStartRequest(42), restore ? new RunId("recorded") : default);
-                Host = new SimulationHost(Run, Bus, this,
-                    new SimulationHost.CommandRoutes(w => Intent = w, c => Aim(c), () => { }, this));
+                var routes = new SimulationHost.CommandRoutes(w => Intent = w, c => Aim(c), () => { }, this);
+                Host = new SimulationHost(Run, Bus, this, new(routes, () => Intent = WalkIntent.Neutral));
                 if (!restore) Room.Enter(1);
             }
             internal void Add(Action step) =>

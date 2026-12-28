@@ -25,6 +25,7 @@ namespace Sandspire.Runs
             internal readonly Action<SimCommand> Aim;
             internal readonly Action Recenter;
             internal readonly IMeasurementProbe Probe;
+            internal readonly Action ClearWalk;
 
             public CommandRoutes(Action<WalkIntent> walk, Action<SimCommand> aim, Action recenter,
                 IMeasurementProbe probe = null)
@@ -33,7 +34,13 @@ namespace Sandspire.Runs
                 Aim = aim ?? throw new ArgumentNullException(nameof(aim));
                 Recenter = recenter ?? throw new ArgumentNullException(nameof(recenter));
                 Probe = probe;
+                ClearWalk = null;
             }
+
+            // Lifecycle cleanup is separate from dispatching submitted walk commands.
+            public CommandRoutes(CommandRoutes routes, Action clearWalk)
+                : this(routes.Walk, routes.Aim, routes.Recenter, routes.Probe) =>
+                ClearWalk = clearWalk ?? throw new ArgumentNullException(nameof(clearWalk));
 
             internal bool IsValid => Walk != null && Aim != null && Recenter != null;
         }
