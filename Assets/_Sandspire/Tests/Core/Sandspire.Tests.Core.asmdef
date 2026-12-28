@@ -1,6 +1,7 @@
 {
     "name": "Sandspire.Tests.Core",
     "references": [
+        "Sandspire.Content",
         "Sandspire.Contracts",
         "Sandspire.Foundation",
         "Sandspire.Gameplay.Unity",
