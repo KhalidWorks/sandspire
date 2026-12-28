@@ -5,6 +5,7 @@
         "Sandspire.Foundation",
         "Sandspire.Gameplay.Unity",
         "Sandspire.Infrastructure",
+        "Sandspire.Movement",
         "Sandspire.Runs",
         "Unity.PerformanceTesting",
         "UnityEditor.TestRunner",
