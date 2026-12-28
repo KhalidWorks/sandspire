@@ -33,6 +33,13 @@ namespace Sandspire.Foundation
 
         public double InterpolationFraction => _remainderSeconds / StepSeconds;
 
+        public void Reset()
+        {
+            _pendingSteps = 0;
+            _remainderSeconds = 0;
+            _remainingHitStopSeconds = 0;
+        }
+
         public void RequestHitStop(double durationSeconds)
         {
             ValidateDuration(durationSeconds, nameof(durationSeconds));
