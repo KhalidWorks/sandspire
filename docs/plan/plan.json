@@ -1090,7 +1090,7 @@
     "PLAN-INTEGRATED.md": "0968098fe5c261ec52627f2e6e6a838c68cc9dbbb5b9ebeb3b6f80e3271f6696",
     "plan-meta.json": "0af59a42ca088344e365a54350d1d336ff185a4c8c78c2a7d05b32cd98f6c6cc"
   },
-  "markdown_sha256": "3319bcf2562d94b6e0aa76336615e79f9cea7a19b0626fea9e143af32196d245",
+  "markdown_sha256": "a2d825e3f9974ed92ac34f64a2ee88d9eada497f63df7dd6d3d4edc9ed876845",
   "owner_gates": {
     "android-audit-tools": {
       "decision_stage": "pre_merge_owner",
@@ -7046,14 +7046,47 @@
       "writer": "Terra 6.2"
     },
     {
+      "cap": 800,
+      "category": "tools",
+      "code_lines": 160,
+      "content": "Close the analyzer binding gap for approved Input System 1.20.1. Load real pinned Unity.InputSystem metadata from the controller offline mount for default strict local analysis when present. Keep explicit reference override semantics. In the BCL-only GitHub Actions Gameplay.Unity probe add the exact EnhancedTouch adapter surface and reuse rebound checks. Preserve strict partial-reference and pure-owner behavior, forbidden-symbol and package checks, legacy fingerprints and runner inventory. Exercise EnhancedTouchBinding in the locked harness and both aggregate modes. Changed-line budgets in path order are 20, 20, 85, 35, 5, 145. No dependencies, binaries, workflow or Unity project edits.",
+      "deps": [
+        "PR-008CS"
+      ],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.foundation"
+      ],
+      "id": "PR-022A",
+      "libraries": [],
+      "merge_gate_keys": [],
+      "module": "CI",
+      "paths": [
+        "tools/analyzer/Determinism.cs",
+        "tools/analyzer/MissingUnity.cs",
+        "tools/analyzer/UnityApiNames.cs",
+        "tools/analyzer/README.md",
+        "tools/analyzer/tests/DeterminismTests.cs",
+        "tools/analyzer/tests/EnhancedTouchBindingTests.cs"
+      ],
+      "phase": "p0",
+      "source_line": null,
+      "spec_allowance": 20,
+      "status": "pending",
+      "test_lines": 150,
+      "visual": false,
+      "writer": "Sol 6.2"
+    },
+    {
       "cap": 1000,
       "category": "gameplay",
       "code_lines": 460,
-      "content": "محول EnhancedTouch خلف `IInputSource` إلى `ISimCommandSink` بمرجع PR-008B. افحص `IPointerOverUi` عند بدء اللمسة واعزل الإصبع الذي بدأ فوق عنصر تفاعلي حتى الإفلات أو الإلغاء ولو خرج من الزر. اكتب `InputSampleId` في كل أمر صادر عن عينة وسجّل الالتقاط بنفس المعرّف. اختبر العزل وحفظ بيانات الإفلات ومعرفه وترتيبه خلال التوقف والإطارات بلا خطوة. بعد PR-008B وPR-013AB وPR-013AE Implement safe-area gesture classification, UI capture, cancellation and quantization.",
+      "content": "محول EnhancedTouch خلف `IInputSource` إلى `ISimCommandSink` بمرجع PR-008B. افحص `IPointerOverUi` عند بدء اللمسة واعزل الإصبع الذي بدأ فوق عنصر تفاعلي حتى الإفلات أو الإلغاء ولو خرج من الزر. اكتب `InputSampleId` في كل أمر صادر عن عينة وسجّل الالتقاط بنفس المعرّف. اختبر العزل وحفظ بيانات الإفلات ومعرفه وترتيبه خلال التوقف والإطارات بلا خطوة. بعد PR-008B وPR-013AB وPR-013AE Implement safe-area gesture classification, UI capture, cancellation and quantization. Use PR-022A analyzer coverage. Preserve ordered samples with preallocated storage and explicit overflow cleanup. Carry forward all six assertions from the prior pinned scope through a synthetic feed sharing production dispatch. On pause, room exit and run end the adapter clears its held state and any walk intent through the PR-013AC route.",
       "deps": [
         "PR-008B",
         "PR-013AB",
-        "PR-013AE"
+        "PR-013AE",
+        "PR-022A"
       ],
       "evidence_for": [],
       "gate_keys": [
@@ -7075,7 +7108,7 @@
       "status": "pending",
       "test_lines": 200,
       "visual": false,
-      "writer": "Terra 6.2"
+      "writer": "Sol 6.2"
     },
     {
       "cap": 1000,
@@ -7105,7 +7138,7 @@
       "status": "pending",
       "test_lines": 165,
       "visual": false,
-      "writer": "Terra 6.2"
+      "writer": "Sol 6.2"
     },
     {
       "cap": 1000,
