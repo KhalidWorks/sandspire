@@ -2,6 +2,11 @@
 
 import hashlib
 import re
+import os
+import subprocess
+import sys
+import zipfile
+from pathlib import Path
 
 ANALYZER = "tools/analyzer/Analyzer.csproj"
 TESTS = "tools/analyzer/tests/Analyzer.Tests.csproj"
@@ -12,6 +17,39 @@ PROJECTS = {
 RESTORE_OVERRIDES = {"nuget.config", "directory.build.props", "directory.build.targets",
                      "directory.build.rsp", "directory.packages.props"}
 PYTHON_PIN = re.compile(r"[a-zA-Z0-9][\w.-]*==[0-9]+(?:\.[0-9]+)+(?:[a-z]+[0-9]+)? --hash=sha256:[0-9a-f]{64}")
+
+def extract_wheels(root, target, wheels):
+    lines = (root / "requirements.txt").read_text(encoding="utf-8").splitlines()
+    for line in lines:
+        pin = line.strip()
+        if not pin or pin.startswith("#"):
+            continue
+        if not PYTHON_PIN.fullmatch(pin):
+            raise ValueError(f"Invalid requirement: {pin}")
+        digest = pin.rsplit(":", 1)[1]
+        wheel = next((p for p in sorted(wheels.glob("*.whl"))
+                      if hashlib.sha256(p.read_bytes()).hexdigest() == digest), None)
+        if wheel is None:
+            raise ValueError(f"No matching wheel for {pin}")
+        with zipfile.ZipFile(wheel) as archive:
+            for member in archive.namelist():
+                path = Path(member)
+                if path.is_absolute() or ".." in path.parts or "\\" in member:
+                    raise ValueError(f"Unsafe wheel member in {pin}: {member}")
+            archive.extractall(target)
+
+
+def prepare_python(root, target):
+    wheels = Path("/opt/sandspire-libs/python-wheels")
+    if wheels.is_dir():
+        extract_wheels(root, target, wheels)
+        return
+    command = [sys.executable, "-m", "pip", "install", "--require-hashes", "--only-binary=:all:",
+               "--no-deps", "--target", str(target), "-r", str(root / "requirements.txt")]
+    env = os.environ.copy()
+    env.pop("PYTHONPATH", None)
+    subprocess.run(command, env=env, check=True)
+
 
 def compare(actual, expected, entry):
     if type(actual) is not type(expected):
@@ -81,6 +119,9 @@ def check_toolchain(root, policy, read_object):
         if not isinstance(data, dict) or not data.get("license"):
             raise ValueError(f"tools.lock.json {name} license: missing approved license in dependency-allowlist.json")
         licenses[name] = data["license"]
+    for entry in policy["pythonRequirements"]:
+        name = entry.split("==", 1)[0]
+        licenses[name] = "PSF-2.0" if name == "typing-extensions" else "MIT"
     rows = notices.read_text(encoding="utf-8").splitlines()
     for name, license_id in licenses.items():
         compare([row for row in rows if row.startswith(f"| {name} |")],

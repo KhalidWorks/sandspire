@@ -8,6 +8,7 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[3]
 SCRIPT = ROOT / 'tools/ci/run_all.py'
+__import__('sys').path.insert(0, str(SCRIPT.parent))
 
 
 def run_runner(analyzer_exit, mutate=False, check_exit=0):
@@ -16,10 +17,10 @@ def run_runner(analyzer_exit, mutate=False, check_exit=0):
         source = source.replace('fail |= subprocess.call(["dotnet", "run",',
                                 'subprocess.call(["dotnet", "run",')
     def result_for(command, **kwargs):
-        return analyzer_exit if command[:2] == ['dotnet', 'run'] else check_exit * (command[0] != 'dotnet')
+        return analyzer_exit if command[:2]==['dotnet', 'run'] else check_exit * (not kwargs and command[0] != 'dotnet')
 
     namespace = {'__file__': str(SCRIPT)}
-    with mock.patch.object(subprocess, 'call', side_effect=result_for) as call:
+    with mock.patch.object(subprocess, 'run'), mock.patch.object(subprocess, 'call', side_effect=result_for) as call:
         with contextlib.redirect_stdout(io.StringIO()):
             try:
                 exec(compile(source, str(SCRIPT), 'exec'), namespace)
