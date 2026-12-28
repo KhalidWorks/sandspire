@@ -14,7 +14,8 @@ namespace Sandspire.Contracts
     {
         internal static readonly bool IsEligible = !RuntimeHelpers.IsReferenceOrContainsReferences<T>()
             || IsCombatContract || typeof(T) == typeof(RoomCleared) || typeof(T) == typeof(RunEnded)
-            || typeof(T) == typeof(RewardGranted) || typeof(T) == typeof(SaveCompleted);
+            || typeof(T) == typeof(RewardGranted) || typeof(T) == typeof(SaveCompleted)
+            || typeof(T) == typeof(TrainingResetCompleted);
 
         private static bool IsCombatContract => typeof(T) == typeof(DashStarted) || typeof(T) == typeof(HitResolved)
             || typeof(T) == typeof(TrainingHitConfirmed) || typeof(T) == typeof(TrainingTargetKilled)
