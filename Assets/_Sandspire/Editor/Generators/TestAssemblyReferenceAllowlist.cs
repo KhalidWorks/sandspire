@@ -10,6 +10,7 @@ namespace Sandspire.Editor.Generators
             ("Sandspire.Tests.Core", "Sandspire.Gameplay.Unity", "PR-008B", 35, "PR-008B"),
             ("Sandspire.Tests.Core", "Sandspire.Runs", "PR-013AB", 35, "PR-013AB"),
             ("Sandspire.Tests.Core", "Sandspire.Infrastructure", "PR-013AD", 35, "PR-013AD"),
+            ("Sandspire.Tests.Core", "Sandspire.Movement", "PR-019B", 35, "PR-019B"),
             ("Sandspire.Tests.PlayMode", "Sandspire.Foundation", "PR-006EAAA", 35, "PR-006EAA"),
             ("Sandspire.Tests.PlayMode", "Sandspire.Gameplay.Unity", "PR-006EAAA", 35, "PR-006EAA"),
             ("Sandspire.Tests.Editor", "Sandspire.Foundation", "PR-006EAAA", 35, "PR-006EAA"),
