@@ -9,11 +9,16 @@ checks = ["dependency_gate.py", "check_line_limit.py", "check_readmes.py", "chec
           "test_dependency_gate.py", "test_toolchain_locks.py", "test_plugin_inventory.py"]
 fail = 0
 root = here.parent.parent.resolve()
+gate_env = os.environ.copy()
+gate_env.pop("PYTHONPATH", None)
+gate = subprocess.call([sys.executable, str(here / checks[0])], env=gate_env)
+if gate:
+    sys.exit(gate)
 try:
     with tempfile.TemporaryDirectory() as target:
         prepare_python(root, target)
         os.environ["PYTHONPATH"] = target + os.pathsep + os.environ.get("PYTHONPATH", "")
-        for c in checks:
+        for c in checks[1:]:
             fail |= subprocess.call([sys.executable, str(here / c)])
 except (OSError, ValueError, subprocess.CalledProcessError) as exc:
     print("Locked Python package installation failed:", exc, file=sys.stderr)
