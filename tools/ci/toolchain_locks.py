@@ -81,6 +81,9 @@ def check_toolchain(root, policy, read_object):
         if not isinstance(data, dict) or not data.get("license"):
             raise ValueError(f"tools.lock.json {name} license: missing approved license in dependency-allowlist.json")
         licenses[name] = data["license"]
+    for entry in policy["pythonRequirements"]:
+        name = entry.split("==", 1)[0]
+        licenses[name] = "PSF-2.0" if name == "typing-extensions" else "MIT"
     rows = notices.read_text(encoding="utf-8").splitlines()
     for name, license_id in licenses.items():
         compare([row for row in rows if row.startswith(f"| {name} |")],

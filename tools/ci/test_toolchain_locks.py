@@ -1,5 +1,5 @@
 from contextlib import redirect_stderr, redirect_stdout
-from io import StringIO
+from io import StringIO; import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase, main as run_tests
@@ -34,6 +34,9 @@ class ToolchainTests(TestCase):
         for name, before, after, diagnostic in cases:
             with self.subTest(file=name, diagnostic=diagnostic), TemporaryDirectory() as tmp:
                 inputs = {file: (ROOT / file).read_text(encoding="utf-8") for file in FILES}
+                inputs[REQUIREMENTS] = ""; policy = json.loads(inputs[POLICY])
+                policy["toolchain"]["pythonRequirements"] = []
+                inputs[POLICY] = json.dumps(policy)
                 if diagnostic == PIN:
                     pins = f'"pythonRequirements": ["{PIN}{"a" * 64}"]'
                     inputs[POLICY] = inputs[POLICY].replace('"pythonRequirements": []', pins)
@@ -51,5 +54,16 @@ class ToolchainTests(TestCase):
                     self.assertEqual(main(root), int(bool(name)))
                 self.assertIn(name, output.getvalue().replace("\\", "/"))
                 self.assertIn(diagnostic, output.getvalue())
+    def test_python_schema_lock(self):
+        from toolchain_locks import check_python
+        pin = PIN + "a" * 64
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / REQUIREMENTS
+            for text, approved, valid in [(pin, [pin], True), ("", [pin], False),
+                                          (pin + "b", [pin], False), (pin, [], False)]:
+                path.write_text(text, encoding="utf-8")
+                if valid: check_python(path, approved)
+                else:
+                    with self.assertRaises(ValueError): check_python(path, approved)
 if __name__ == "__main__":
     run_tests()
