@@ -154,7 +154,8 @@ Require (!$LASTEXITCODE -and $digest -cmatch '\A[0-9a-f]{64}\z') 'Cannot bind ex
 $dummy = Join-Path $root 'Unity.Licensing.Client.exe'
 $csc = "$env:SystemRoot/Microsoft.NET/Framework64/v4.0.30319/csc.exe"
 Require (Test-Path -LiteralPath $csc -PathType Leaf) 'Windows x64 Framework compiler is missing'
-& $csc /nologo /target:exe /reference:System.Management.dll "/out:$dummy" (Join-Path $PSScriptRoot 'UnityAndroidWorkerProbe.cs')
+$source = Join-Path $PSScriptRoot 'UnityAndroidWorkerProbe.cs'
+& $csc /nologo /target:exe /reference:System.Management.dll "/out:$dummy" $source
 Require (!$LASTEXITCODE) 'Stand-in compilation failed'
 $env:UNITY_LICENSING_CLIENT_PATH = $dummy
 $env:LICENSE_CLIENT_SHA256 = Sha $dummy
