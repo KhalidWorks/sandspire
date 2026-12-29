@@ -56,6 +56,7 @@ public static class PackageNamespaces
         string configured = Environment.GetEnvironmentVariable("SANDSPIRE_ANALYZER_REFERENCES");
         var files = configured?.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
             ?? (Directory.Exists(staged) ? Directory.GetFiles(staged, "UnityEngine.*Module.dll") : []);
+        if (configured == null) files = files.Concat(UnityPackageReferences.Newtonsoft()).ToArray();
         return Determinism.RuntimeReferences().Concat(files.Distinct(StringComparer.Ordinal)
             .OrderBy(file => file, StringComparer.Ordinal).Select(file => MetadataReference.CreateFromFile(file)));
     }
