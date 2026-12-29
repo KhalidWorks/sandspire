@@ -143,7 +143,8 @@ class FastChecks(unittest.TestCase):
         tree = ast.parse(script.read_text(encoding='utf-8'))
         checks = next(node.value for node in tree.body if isinstance(node, ast.Assign)
                       and any(isinstance(target, ast.Name) and target.id == 'checks' for target in node.targets))
-        call_count = len(ast.literal_eval(checks)) + 3  # Analyzer runner, restore, and run.
+        analyzer_steps = 3  # Analyzer runner, restore, and run.
+        call_count = len(ast.literal_eval(checks)) + analyzer_steps
         results = [0] * call_count
         results[0] = 8
         with mock.patch('subprocess.run'), mock.patch('subprocess.call', side_effect=[0] + results) as calls:
