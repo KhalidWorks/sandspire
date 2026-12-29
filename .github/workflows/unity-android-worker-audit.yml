@@ -21,7 +21,7 @@ jobs:
   audit:
     if: github.event_name == 'workflow_dispatch' && github.repository == 'KhalidWorks/sandspire' && github.ref == 'refs/heads/claude/audit-rehearsal' && github.run_attempt == 1
     runs-on: windows-2022
-    timeout-minutes: 40
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
