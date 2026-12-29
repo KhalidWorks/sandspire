@@ -1090,7 +1090,7 @@
     "PLAN-INTEGRATED.md": "0968098fe5c261ec52627f2e6e6a838c68cc9dbbb5b9ebeb3b6f80e3271f6696",
     "plan-meta.json": "0af59a42ca088344e365a54350d1d336ff185a4c8c78c2a7d05b32cd98f6c6cc"
   },
-  "markdown_sha256": "2d251d8c5f36e34fd303ae6f7bf93e18340105ce06865b8cc543bfed2e87291e",
+  "markdown_sha256": "052753e7e3ef17e47b285ad1dcd7ce1f9e6cabd324dab43a15ab03853a2598eb",
   "owner_gates": {
     "android-audit-tools": {
       "decision_stage": "pre_merge_owner",
@@ -4087,6 +4087,35 @@
       "spec_allowance": 0,
       "status": "pending",
       "test_lines": 0,
+      "visual": false,
+      "writer": "Controller"
+    },
+    {
+      "cap": 800,
+      "category": "tools",
+      "code_lines": 64,
+      "content": "Sol wrote the manual unlicensed worker audit and its PowerShell and native stand-in files. The owner reviewed them and the Controller delivers the exact bytes through the closed protected audit intake. Require keyed exact-scope approval, exact-head Fast checks, pinned Windows runner validation and readback of all three paths. Give the audit no Unity ID environment or licence credentials. Retain provenance and sanitized dummy-worker evidence for independent review before licensed dispatch.",
+      "deps": [
+        "PR-008CU"
+      ],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts"
+      ],
+      "id": "PR-008CT",
+      "libraries": [],
+      "merge_gate_keys": [],
+      "module": "CI",
+      "paths": [
+        ".github/workflows/unity-android-worker-audit.yml",
+        "tools/ci/unity-android-worker-probe.ps1",
+        "tools/ci/UnityAndroidWorkerProbe.cs"
+      ],
+      "phase": "foundation",
+      "source_line": null,
+      "spec_allowance": 0,
+      "status": "pending",
+      "test_lines": 310,
       "visual": false,
       "writer": "Controller"
     },
