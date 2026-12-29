@@ -1,7 +1,10 @@
+using System;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 using Sandspire.Analyzer;
-
 static class GameplayBindingTests
 {
     const string Source = """
@@ -21,12 +24,13 @@ static class GameplayBindingTests
             }
         }
         """;
-
     static readonly (string Source, string Rule, string Text)[] Cases =
     [
         (Source.Replace("Vector3 origin", "Vectro3 origin"), "DET901", "Vectro3"),
         (Source.Replace("Vector3 origin", "MissingProjectType origin"), "DET901", "MissingProjectType"),
         (Source.Replace("Area.center", "Area.centre"), "DET901", "centre"),
+        (Source.Replace("physics.IsValid()", "physics.IsValid(1)"), "DET901", "CS1501"),
+        (Source.Replace("Vector3.up", """new Vector3(0, 0, "bad")"""), "DET901", "CS1503"),
         (Source.Replace("Vector3.up", "new Vector3(UnityEngine.Random.Range(0, 1), 0, 0)"), "DET001",
             "UnityEngine.Random"),
         (Source.Replace("Vector3.up", "new Vector3(DateTime.UtcNow.Second, 0, 0)"), "DET001",
@@ -37,36 +41,114 @@ static class GameplayBindingTests
         (Source + "class Dispatch { void M(dynamic x, Vector3 v) { x.Run(v); } }",
             "DET900", "dynamic dispatch"),
     ];
-
+    const string Refs = "SANDSPIRE_ANALYZER_REFERENCES";
+    const string Stage = "SANDSPIRE_NEWTONSOFT_REFERENCE", Hosted = "GITHUB_ACTIONS";
+    const string Content = "Sandspire.Content", Gameplay = "Sandspire.Gameplay.Unity";
+    const string Json = """
+        class Reader {
+            static Newtonsoft.Json.Reader Open() => new();
+            bool Read() { var reader = Open(); return reader.Read(); }
+        }
+        """;
     internal static void Run(string root)
     {
-        var assets = Path.Combine(root, "Assets");
-        Directory.CreateDirectory(assets);
-        var owner = Path.Combine(assets, "Adapter.asmdef");
-        var file = Path.Combine(assets, "Adapter.cs");
-        File.WriteAllText(owner, """{"name":"Sandspire.Gameplay.Unity"}""");
-        var references = Determinism.RuntimeReferences().ToArray();
-
-        Determinism.Diagnostic[] Check(string source)
+        Directory.CreateDirectory(Path.Combine(root, "Assets"));
+        string[] settings = [Refs, Stage, Hosted];
+        var saved = settings.Select(Environment.GetEnvironmentVariable).ToArray();
+        try
         {
-            File.WriteAllText(file, source);
-            return Determinism.Check(root, [file], references, allowMissingUnity: true).ToArray();
+            var json = Emit(root, "Newtonsoft.Json",
+                "namespace Newtonsoft.Json { public class Reader { public bool Read() => true; } }");
+            Environment.SetEnvironmentVariable(Stage, json);
+            Environment.SetEnvironmentVariable(Refs, null);
+            Environment.SetEnvironmentVariable(Hosted, "true");
+            StagedNewtonsoft_BindsBothCompilations(root);
+            Environment.SetEnvironmentVariable(Refs, json);
+            HostedGameplay_ReportsUnityDeferrals(root);
+            InvalidBinding_RemainsFatal(root, json);
         }
-
-        var valid = Check(Source);
-        Tests.Check(valid.Any(d => d.Rule == "DET902" && d.Message.StartsWith("CS0019")) &&
-            valid.All(d => d.Rule == "DET902"),
-            "Expected only covered deferrals.\n" + string.Join("\n", valid.AsEnumerable()));
-        foreach (var (source, rule, text) in Cases)
+        finally
         {
-            var findings = Check(source);
-            Tests.Check(findings.Any(d => d.Rule == rule && d.Message.Contains(text)),
-                $"Expected {rule} {text}.\n" + string.Join("\n", findings.AsEnumerable()));
+            for (int i = 0; i < settings.Length; i++)
+                Environment.SetEnvironmentVariable(settings[i], saved[i]);
         }
-
-        File.WriteAllText(owner, """{"name":"Sandspire.Content"}""");
-        var strict = Check("using UnityEngine; class C { float Read() => Time.deltaTime; }");
-        Tests.Check(strict.Any(d => d.Rule == "DET901") && strict.All(d => d.Rule != "DET902"),
-            "Expected a strict Pure owner.\n" + string.Join("\n", strict.AsEnumerable()));
+    }
+    static void StagedNewtonsoft_BindsBothCompilations(string root)
+    {
+        Expect(root, Content, Json, (0, "Analyzer: PASS"));
+        Expect(root, Gameplay, Json,
+            (1, "Assets/Adapter.cs:3: Sandspire.Gameplay.Unity: Newtonsoft.Json: API forbidden"));
+    }
+    static void HostedGameplay_ReportsUnityDeferrals(string root)
+    {
+        var (exit, output) = Analyze(root, Gameplay, "#line 200\n" + Source);
+        var deferred = output.Split('\n').Where(line => line.Contains(": DET902 ")).ToArray();
+        Tests.Check(exit == 0 && deferred.All(line => Regex.IsMatch(line,
+            @"^Assets/Adapter\.cs:(?:[4-9]|1[0-4]): DET902 CS\d{4} requires Unity metadata: .+")) &&
+            deferred.Any(line => line.StartsWith("Assets/Adapter.cs:10: DET902 CS0019 ")) &&
+            output.Split('\n').Any(line => line.TrimEnd() ==
+                $"Analyzer: {deferred.Length} diagnostics require Unity metadata"), output);
+    }
+    static void InvalidBinding_RemainsFatal(string root, string json)
+    {
+        foreach (var (source, rule, reason) in Cases)
+        {
+            var (exit, output) = Analyze(root, Gameplay, source);
+            Tests.Check(exit == (rule == "DET900" ? 0 : 1) && output.Split('\n').Any(line =>
+                line.StartsWith("Assets/Adapter.cs:") && line.Contains(": " + rule + " ") &&
+                line.Contains(reason)), output);
+        }
+        Expect(root, Content, "using UnityEngine; class C { float Read() => Time.deltaTime; }", (1, ": DET901 "));
+        Environment.SetEnvironmentVariable(Hosted, null);
+        Expect(root, Gameplay, Source, (1, ": DET901 "));
+        Environment.SetEnvironmentVariable(Hosted, "true");
+        InvalidReferences(root, json);
+    }
+    static void InvalidReferences(string root, string json)
+    {
+        var engine = Emit(root, "UnityEngine.CoreModule", "namespace UnityEngine { public class Anchor {} }");
+        foreach (var (refs, owner, source, exit, finding) in new[]
+        {
+            (engine + Path.PathSeparator + json, Gameplay, Source, 1, ": DET901 "),
+            (engine + Path.PathSeparator + json, Gameplay, "class C { UnityEngine.Anchor Value; }", 0,
+                "Analyzer: PASS"),
+            ("", Content, Json, 1, ": DET901 "),
+            (json, Content, Json, 0, "Analyzer: PASS"),
+            ("relative.dll", Content, Json, 2, "absolute DLL paths"),
+            (json + Path.PathSeparator, Content, Json, 2, "absolute DLL paths"),
+        })
+        {
+            Environment.SetEnvironmentVariable(Refs, refs);
+            Expect(root, owner, source, (exit, finding));
+        }
+        Environment.SetEnvironmentVariable(Refs, null);
+        var bad = Path.Combine(root, "Assets", "Newtonsoft.Json.dll");
+        foreach (var stage in new[] { "Newtonsoft.Json.dll", bad, bad })
+        {
+            Environment.SetEnvironmentVariable(Stage, stage);
+            Expect(root, Content, "class C {}", (2, "Analyzer error"));
+            File.WriteAllText(bad, "not metadata");
+        }
+    }
+    static string Emit(string root, string name, string source)
+    {
+        var file = Path.Combine(root, name + ".dll");
+        var compilation = CSharpCompilation.Create(name, [CSharpSyntaxTree.ParseText(source)],
+            Determinism.RuntimeReferences(), new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+        var result = compilation.Emit(file);
+        Tests.Check(result.Success, string.Join("\n", result.Diagnostics));
+        return file;
+    }
+    static (int, string) Analyze(string root, string owner, string source)
+    {
+        File.WriteAllText(Path.Combine(root, "Assets", "Adapter.asmdef"), $$"""{"name":"{{owner}}"}""");
+        File.WriteAllText(Path.Combine(root, "Assets", "Adapter.cs"), source);
+        return Tests.Run("dotnet", $"\"{Path.Combine(AppContext.BaseDirectory, "Analyzer.dll")}\" \"{root}\"", root);
+    }
+    static void Expect(string root, string owner, string source, (int Exit, string Finding) expected)
+    {
+        var (exit, output) = Analyze(root, owner, source);
+        Tests.Check(exit == expected.Exit && output.Contains(expected.Finding) &&
+            !output.Contains(": DET902 "), output);
     }
 }
