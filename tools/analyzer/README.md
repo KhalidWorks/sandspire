@@ -133,7 +133,13 @@ global and static imports, aliases, and members on inferred receivers. The
 default metadata comes from the pinned .NET runtime and staged Unity engine
 modules when present. Use `SANDSPIRE_ANALYZER_REFERENCES` to replace the staged
 module list with OS path separator-delimited absolute DLL paths from the pinned
-Unity build, including the approved packages and their dependencies. The local
+Unity build, including the approved packages and their dependencies. Without that override,
+both analyzer compilations also use the approved staged Newtonsoft.Json 3.2.2
+package's editor/runtime DLL at
+`/opt/sandspire-libs/unity-src/com.unity.nuget.newtonsoft-json@3.2.2/Runtime/Newtonsoft.Json.dll`
+when present. An authorized runner can supply the same DLL with
+`SANDSPIRE_NEWTONSOFT_REFERENCE` as an existing absolute path. Missing
+Newtonsoft names in pure owners remain errors. The local
 compilation includes sibling source from the same owner. Supply compiled Unity
 assemblies for cross-owner dependencies.
 
@@ -168,25 +174,35 @@ absolute DLL paths. Empty entries and invalid DLLs are fatal. Local runs and
 runs with any engine or Input System metadata use strict compiler diagnostics.
 Pure owners stay strict.
 
-Roslyn binds the source again against a small surface of pinned built-in APIs
-and the EnhancedTouch adapter signatures from Input System 1.20.1. The touch
-surface covers Enable/Disable, active touch count, indexing and enumeration,
-typed finger event subscription and removal, and reads of finger index,
-current touch, touch ID, package phase and built-in Vector2 positions.
-An eligible compiler error becomes DET902 when the second binding removes it
-and identifies a Unity origin at the affected use. DET902 means "not verified here".
-Each entry includes a relative path, line, compiler ID and reason. The analyzer
-counts these entries separately from violations.
+Roslyn rebinds covered source against a small, hand-authored metadata surface
+emitted in memory. The declarations carry type relationships and signatures for
+the startup and EnhancedTouch adapters, vector and rectangle operations, screen
+layout changes, scenes, and 3D collision queries. They contain no Unity
+implementation. When a compiler error disappears on rebinding and Roslyn
+identifies the target as a known Unity namespace, type or member, the analyzer
+reports DET902 with the relative path, line, original compiler ID and reason.
+A dependent delegate conversion can be deferred when its successfully rebound
+type contains one of the known Unity gameplay types. DET902 entries are counted
+separately from violations. An ordinary misspelling, a missing project type or
+an unavailable probe signature remains fatal.
 
-Both bindings are checked for determinism, including Time and Random and Unity
-types reached through another owner. Metrics, ownership and package namespace
-checks still run. Downstream compiler errors and unsupported uses remain fatal.
+The original and rebound trees both run all determinism rules. The rebound
+check uses typed Unity expressions for forbidden API, hash and unordered
+enumeration checks wherever Roslyn can resolve them. Inactive and dynamic code
+still receive DET900. Metrics, source ownership, assembly boundaries and package
+namespace rules still run. Gameplay.Unity is the only Unity-facing owner covered
+by determinism binding. Other Unity-facing owners already use the public
+ownership and package rules without a fatal compiler-binding pass.
 
-The reduced binding pass can accept source that real Unity metadata rejects.
-Overload resolution, pattern reachability, constraints and ambiguity are known
-and accepted limits of the reduced pass. The reference-backed local gate and
-hosted Unity compile are both required before merge and decide these cases.
+The local reference-backed gate checks the real Unity type identities, overload
+sets, member lookup, implicit conversions, generic constraints and inheritance.
+It also repeats every determinism rule on the symbols selected by those
+references. A real member or conversion outside the probe can change which API
+the compiler selects, which may affect determinism findings. Hosted Unity
+compilation checks actual asmdef visibility, defines, package resolution,
+Editor/Player configuration and any resulting real compiler diagnostics.
+Hosted tests cover behavior; the probe cannot exercise the implementation.
 
 For the reference-backed run, set `SANDSPIRE_ANALYZER_REFERENCES` to the absolute
-paths of the pinned Unity DLLs, joined by the OS path separator, and run
-`python3 tools/ci/run_all.py`.
+paths of the pinned Unity and approved package DLLs, joined by the OS path
+separator, and run `python3 tools/ci/run_all.py`.
