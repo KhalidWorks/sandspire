@@ -1090,7 +1090,7 @@
     "PLAN-INTEGRATED.md": "0968098fe5c261ec52627f2e6e6a838c68cc9dbbb5b9ebeb3b6f80e3271f6696",
     "plan-meta.json": "0af59a42ca088344e365a54350d1d336ff185a4c8c78c2a7d05b32cd98f6c6cc"
   },
-  "markdown_sha256": "a2d825e3f9974ed92ac34f64a2ee88d9eada497f63df7dd6d3d4edc9ed876845",
+  "markdown_sha256": "df96ffcb6795e26b2625ae1910bb88e72352305aecb5e82e12692da430307fcf",
   "owner_gates": {
     "android-audit-tools": {
       "decision_stage": "pre_merge_owner",
@@ -3313,6 +3313,41 @@
       "spec_allowance": 20,
       "status": "pending",
       "test_lines": 20,
+      "visual": false,
+      "writer": "Terra 6.2"
+    },
+    {
+      "cap": 800,
+      "category": "tools",
+      "code_lines": 650,
+      "content": "Bind staged Newtonsoft in both analyzer compilations and extend GitHub reduced Unity binding with authored signatures. Keep full-reference behavior and pure-owner strictness. Report and count Unity-origin deferrals and verify both candidate merge trees and negative cases.",
+      "deps": [
+        "PR-006EC"
+      ],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts"
+      ],
+      "id": "PR-005NJ",
+      "libraries": [],
+      "merge_gate_keys": [],
+      "module": "CI",
+      "paths": [
+        "tools/analyzer/Determinism.cs",
+        "tools/analyzer/MissingUnity.cs",
+        "tools/analyzer/PackageNamespaces.cs",
+        "tools/analyzer/README.md",
+        "tools/analyzer/UnityApiNames.cs",
+        "tools/analyzer/UnityBindingSurface.cs",
+        "tools/analyzer/UnityPackageReferences.cs",
+        "tools/analyzer/tests/GameplayBindingTests.cs",
+        "tools/analyzer/tests/Program.cs"
+      ],
+      "phase": "foundation",
+      "source_line": null,
+      "spec_allowance": 20,
+      "status": "pending",
+      "test_lines": 100,
       "visual": false,
       "writer": "Terra 6.2"
     },
