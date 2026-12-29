@@ -7,7 +7,6 @@ using Sandspire.Runs;
 using UnityEngine;
 using Kind = Sandspire.Contracts.SimCommandKind;
 using Walk = Sandspire.Contracts.WalkIntent;
-using Phase = Sandspire.Gameplay.Unity.TouchInputAdapter.Phase;
 using Sample = Sandspire.Gameplay.Unity.TouchInputAdapter.TouchSample;
 using static Sandspire.Gameplay.Unity.TouchInputAdapter.Phase;
 namespace Sandspire.Tests.Core
@@ -32,7 +31,7 @@ namespace Sandspire.Tests.Core
             Assert.That(f.Kinds.GetRange(4, f.Commands.Count - 4), Is.EqualTo(new[] { Kind.AimStart }));
         }
         [TestCase(End), TestCase(Cancel)]
-        public void UiDown_IsIsolatedUntilEndOrCancel(Phase end)
+        public void UiDown_IsIsolatedUntilEndOrCancel(TouchInputAdapter.Phase end)
         {
             var f = new Fixture();
             f.Frame(At(Down, 120, 50), At(Move, 130, 50));
@@ -63,24 +62,25 @@ namespace Sandspire.Tests.Core
             Assert.That(f.Commands.ConvertAll(c => c.SampleId), Is.EqualTo(f.Marks).And.Unique);
             Assert.That(f.Marks, Has.None.EqualTo(default(InputSampleId)));
         }
-        [TestCase("touch", false, 0, Kind.AimStart, Kind.AimCancel)]
+        [TestCase("touch", false, -1, Kind.AimStart, Kind.AimCancel), TestCase("reset", false, -1, Kind.AimStart)]
         [TestCase("focus", false, 1, Kind.AimCancel), TestCase("layout", false, 1, Kind.AimCancel)]
-        [TestCase("reset", false, 0, Kind.AimStart), TestCase("focus", true, 2), TestCase("layout", true, 2)]
-        public void Cancellation_ClearsHeldStateWithoutRelease(string cause, bool release, int rejected,
+        [TestCase("focus", true, 2), TestCase("layout", true, 2)]
+        public void Cancellation_ClearsHeldStateWithoutRelease(string cause, bool release, int discardedAt,
             params Kind[] expected)
         {
             var f = new Fixture(realHost: true);
             if (release) f.Host.RequestHitStop(2 * Step);
             f.Frame(At(Down, 150, 100), At(release ? End : Move, 156, 100));
-            f.Host.Tick(rejected == 1 ? 0 : Step);
+            f.Host.Tick(discardedAt == 1 ? 0 : Step);
             Assert.That(f.Rejected, Is.Zero);
             if (cause == "touch") f.Frame(At(Cancel, 160, 100));
             if (cause == "reset") f.Input.ResetTraining(default);
             if (cause == "focus") { f.Input.FocusChanged(false); f.Input.FocusChanged(true); }
             if (cause == "layout") { f.Width++; f.Input.Sample(0); }
+            Assert.That(f.DiscardedAt, Is.EqualTo(discardedAt));
             f.Frame(At(End, 160, 100), At(Down, 150, 50));
             f.Host.Tick(2 * Step);
-            Assert.That((f.Intent, f.Rejected), Is.EqualTo((Walk.Right, rejected)));
+            Assert.That((f.Intent, f.Rejected), Is.EqualTo((Walk.Right, System.Math.Max(0, discardedAt))));
             Assert.That(f.Routed.ConvertAll(r => r.Command.Kind), Is.EqualTo(expected));
         }
         [TestCase("pause"), TestCase("exit"), TestCase("end")]
@@ -130,12 +130,12 @@ namespace Sandspire.Tests.Core
             f.Reject = Kind.AimStart;
             f.Frame(At(End, 160, 50));
             f.Input.Sample(0);
-            Kind[] expected = { Kind.Walk, Kind.Walk, Kind.AimCancel, Kind.Walk, Kind.Walk, Kind.AimCancel };
-            Assert.That(f.Kinds, Is.EqualTo(expected));
+            Assert.That(f.Kinds, Is.EqualTo(new[] { Kind.Walk, Kind.Walk, Kind.AimCancel,
+                Kind.Walk, Kind.Walk, Kind.AimCancel }));
             Assert.That(f.Rejected, Is.EqualTo(2));
         }
-        private static Sample At(Phase phase, float x, float y, (int Id, double Elapsed) p = default) =>
-            new(phase, p.Id, new Vector2(x, y), p.Elapsed);
+        private static Sample At(TouchInputAdapter.Phase phase, float x, float y, (int Id, double Time) p = default) =>
+            new(phase, p.Id, new Vector2(x, y), p.Time);
         private sealed class Fixture : IPointerOverUi, IMeasurementProbe, ISimCommandSink
         {
             public readonly TouchInputAdapter Input;
@@ -148,19 +148,19 @@ namespace Sandspire.Tests.Core
             public int Hits { get; private set; }
             public int Rejected { get; private set; }
             public Kind? Reject { get; set; }
-            public int Width { get; set; } = 150;
+            public int Width = 150, DiscardedAt = -1;
             private readonly RunManager _run = new RunManager();
             private int _step, _ordinal;
             public Fixture(double hold = 0, bool realHost = false, int capacity = 16)
             {
                 var routes = new SimulationHost.CommandRoutes(w => Intent = w,
                     c => Routed.Add((_step, _ordinal++, c)), () => { }, this);
-                Host = new(_run, new TypedEventBus(), new Log(), new(routes, () => Intent = Walk.Neutral));
-                Rearm("end");
-                Input = new TouchInputAdapter(new(0.28f, hold, 0.04f, 0.02f),
-                    (this, realHost ? (ISimCommandSink)Host : this, this,
-                        () => { Host.SetDurableSaveWait(true); Host.SetDurableSaveWait(false); }), capacity,
-                    () => (new Rect(100, 50, 100, 100), Width));
+                if (realHost) Host = new(_run, new(), new Log(), new(routes, () => Intent = Walk.Neutral));
+                if (Host != null) Rearm("end");
+                Input = new TouchInputAdapter(new(0.28f, hold, 0.04f, 0.02f), (this, this, this, () => {
+                    DiscardedAt = Commands.Count;
+                    Host?.SetDurableSaveWait(true); Host?.SetDurableSaveWait(false);
+                }), capacity, () => (new Rect(100, 50, 100, 100), Width));
                 Input.Activate();
             }
             public void Rearm(string boundary)
@@ -179,7 +179,7 @@ namespace Sandspire.Tests.Core
             {
                 if (c.Kind == Reject) { Rejected++; return false; }
                 Commands.Add(c);
-                return true;
+                return Host?.TrySubmit(c) ?? true;
             }
             void IMeasurementProbe.MarkCaptured(InputSampleId id) => Marks.Add(id);
             void IMeasurementProbe.MarkRejected(InputSampleId id, Kind kind) => Rejected++;
