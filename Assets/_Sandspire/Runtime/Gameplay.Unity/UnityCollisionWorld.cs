@@ -71,7 +71,6 @@ namespace Sandspire.Gameplay.Unity
                 candidates[written++] = new CollisionCandidate(hit.EntityId, _motion[i].Start,
                     _motion[i].Delta, hit.TimeOfImpact);
             }
-
             return ProbeSupport(center + step, radius, out SupportContact support)
                 ? new CollisionResult(barrier, support, written, false)
                 : Incomplete;
@@ -91,13 +90,14 @@ namespace Sandspire.Gameplay.Unity
                 int count = _bindings.PhysicsScene.OverlapSphere(start, body.Radius, _overlaps, mask,
                     QueryTriggerInteraction.Ignore);
                 if (count == _overlaps.Length) return false;
-                if (Array.IndexOf(_overlaps, binding.Collider, 0, count) >= 0)
+                bool overlaps = false;
+                for (int i = 0; i < count; i++) overlaps |= FindBinding(_overlaps[i]) == index;
+                if (overlaps)
                 {
                     hit = new CollisionBarrier(binding.Id, default, default, 0f);
                     return true;
                 }
             }
-
             return CastBinding(index, (start, travel, body.Radius), out hit);
         }
 
@@ -114,7 +114,7 @@ namespace Sandspire.Gameplay.Unity
             for (int j = 0; j < count; j++)
             {
                 RaycastHit contact = _hits[j];
-                if (contact.collider != binding.Collider) continue;
+                if (FindBinding(contact.collider) != index) continue;
                 Vector3 surface = contact.distance > 0f ? contact.point : binding.Collider.ClosestPoint(body.Start);
                 Vector3 outward = contact.distance > 0f ? contact.normal : body.Start - surface;
                 Vec2 normal = Project(outward.sqrMagnitude > 0f ? outward : contact.normal).Normalized;
@@ -137,9 +137,10 @@ namespace Sandspire.Gameplay.Unity
             for (int i = 0; i < count; i++)
             {
                 RaycastHit contact = _hits[i];
+                int index = FindBinding(contact.collider);
+                if (index < 0) continue;
                 Vec2 normal = Project(contact.normal).Normalized;
                 if (contact.distance <= 0f || normal.Y <= 0f) continue;
-                int index = FindBinding(contact.collider);
                 float time = contact.distance / (2f * _supportReach);
                 var hit = new CollisionBarrier(_bindings.Entries[index].Id, default, normal, time);
                 if (!Earlier(hit, best)) continue;
@@ -151,6 +152,7 @@ namespace Sandspire.Gameplay.Unity
 
         private int FindBinding(Collider collider)
         {
+            if (collider.gameObject.scene != _bindings.Scene) return -1;
             for (int i = 0; i < _motion.Length; i++)
                 if (_bindings.Entries[i].Collider == collider) return i;
             throw new InvalidOperationException($"Queryable collider '{collider.name}' needs a collision binding.");
@@ -161,7 +163,6 @@ namespace Sandspire.Gameplay.Unity
                 QueryTriggerInteraction.Ignore);
 
         private Vector3 Lift(Vec2 value) => _rotation * new Vector3(value.X, value.Y, 0f);
-
         private Vec2 Project(Vector3 value)
         {
             Vector3 local = _inverse * value;

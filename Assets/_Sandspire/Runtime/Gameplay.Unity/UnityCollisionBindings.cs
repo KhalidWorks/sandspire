@@ -16,6 +16,7 @@ namespace Sandspire.Gameplay.Unity
 
         internal readonly Binding[] Entries;
         internal readonly PhysicsScene PhysicsScene;
+        internal readonly Scene Scene;
         internal readonly int Barriers;
         internal readonly int Targets;
 
@@ -23,6 +24,7 @@ namespace Sandspire.Gameplay.Unity
         {
             if (!scene.IsValid() || !scene.isLoaded)
                 throw new ArgumentException("Supply a loaded collision scene.", nameof(scene));
+            Scene = scene;
             PhysicsScene = scene.GetPhysicsScene();
             if (!PhysicsScene.IsValid())
                 throw new ArgumentException("The collision scene needs a valid 3D physics context.", nameof(scene));
@@ -35,7 +37,6 @@ namespace Sandspire.Gameplay.Unity
             ValidateEntries(scene);
             ValidateGeometry(scene);
         }
-
         internal static int Layer(Collider collider) => 1 << collider.gameObject.layer;
 
         private bool Eligible(Collider collider) =>
@@ -70,7 +71,6 @@ namespace Sandspire.Gameplay.Unity
                     throw new ArgumentException($"Queryable collider '{collider.name}' needs a collision binding.");
                 hasBarrier |= (Layer(collider) & Barriers) != 0;
             }
-
             if (!hasBarrier)
                 throw new ArgumentException("The scene needs at least one bound barrier collider.");
         }
