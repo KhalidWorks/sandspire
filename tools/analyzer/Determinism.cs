@@ -97,6 +97,7 @@ public static class Determinism
             ? Directory.GetFiles(staged, "UnityEngine.*Module.dll") : [];
         var extra = string.IsNullOrEmpty(configured) ? [] : configured.Split(Path.PathSeparator);
         if (configured == null && File.Exists(input)) unity = [.. unity, input];
+        if (configured == null) unity = unity.Concat(UnityPackageReferences.Newtonsoft()).ToArray();
         if (extra.Any(path => !Path.IsPathFullyQualified(path) ||
             !string.Equals(Path.GetExtension(path), ".dll", StringComparison.OrdinalIgnoreCase)))
             throw new InvalidDataException("Analyzer references must be absolute DLL paths.");
