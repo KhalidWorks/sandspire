@@ -60,6 +60,8 @@ Downstream references at the task base: `Assets/_Sandspire/Runtime/Foundation/Fi
 (`DashModel.TryDash`, legacy behavior), and `Assets/_Sandspire/Runtime/Gameplay.Unity/Build/BuildSha.cs`
 (`BuildSha.IsValid`, SHA evidence). Preserve the stable-step 0 B and CPU budgets.
 
+Aim correction publication and its phone tuning are governed by [ADR-0008](0008-aim-correction-publication.md).
+
 ## Replay checklist for PR-026C–E
 
 - Record initial state, run seed, content, balance, generator and RNG versions and the pinned environment.
