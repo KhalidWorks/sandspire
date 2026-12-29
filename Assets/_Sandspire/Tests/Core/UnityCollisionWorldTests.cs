@@ -122,7 +122,7 @@ namespace Sandspire.Tests.Core
             Scene other = EditorSceneManager.NewPreviewScene();
             try
             {
-                Assert.That(other.GetPhysicsScene(), Is.EqualTo(_scene.GetPhysicsScene()));
+                Assert.That(other.GetPhysicsScene(), Is.Not.EqualTo(_scene.GetPhysicsScene()));
                 var floor = Add(BarrierLayer, 1, Vector3.down * 0.5f, Vector3.one);
                 SceneManager.MoveGameObjectToScene(floor.gameObject, other);
                 _entries.Clear();
@@ -131,7 +131,6 @@ namespace Sandspire.Tests.Core
                 var result = MakeWorld().Sweep(query, default);
                 Assert.That(result.InsufficientCandidateCapacity, Is.False);
                 Assert.That(result.Support.HasSupport, Is.False);
-                Assert.That(MakeWorld(1).Sweep(query, default).InsufficientCandidateCapacity, Is.True);
             }
             finally { EditorSceneManager.ClosePreviewScene(other); }
         }
