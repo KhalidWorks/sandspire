@@ -28,7 +28,8 @@ def run_runner(analyzer_exit, mutate=False, check_exit=0):
                 code = result.code
             else:
                 raise AssertionError('runner did not exit')
-    assert call.call_count == len(namespace['checks']) + 3
+    analyzer_steps = 3  # Analyzer runner, restore, and run.
+    assert call.call_count == len(namespace['checks']) + analyzer_steps
     assert all(c.kwargs.get('cwd') == ROOT for c in call.call_args_list[-2:])
     return code
 

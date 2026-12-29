@@ -3,8 +3,9 @@ import subprocess, sys, pathlib, os, tempfile
 from toolchain_locks import prepare_python
 here = pathlib.Path(__file__).parent
 checks = ["dependency_gate.py", "check_line_limit.py", "check_readmes.py", "check_generated.py",
-          "check_asmdef_deps.py", "test_asmdef_deps.py", "check_content_ids.py",
+          "check_asmdef_deps.py", "test_asmdef_deps.py",
           "check_content_schemas.py", "test_content_schemas.py",
+          "check_content_index.py", "test_content_index.py",
           "test_fast_checks.py", "test_pr_checks.py",
           "test_dependency_gate.py", "test_toolchain_locks.py", "test_plugin_inventory.py"]
 fail = 0
