@@ -24,14 +24,13 @@ namespace Sandspire.Tests.Core
         public void OpenScene()
         {
             _entries.Clear();
-            _scene = SceneManager.CreateScene(nameof(UnityCollisionWorldTests),
-                new CreateSceneParameters(LocalPhysicsMode.Physics3D));
+            _scene = EditorSceneManager.NewPreviewScene();
         }
 
         [TearDown]
         public void CloseScene()
         {
-            if (_scene.IsValid()) EditorSceneManager.CloseScene(_scene, true);
+            if (_scene.IsValid()) EditorSceneManager.ClosePreviewScene(_scene);
         }
 
         [Test]
