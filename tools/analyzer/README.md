@@ -159,13 +159,20 @@ Type arguments, other declarations, compiler errors, inactive and dynamic source
 ### Fast checks without Unity references
 
 On GitHub Actions, Gameplay.Unity can report DET902 when the effective compilation
-resolves no Unity engine assembly. An unset `SANDSPIRE_ANALYZER_REFERENCES` uses
-staged modules if present. An empty override selects no additional references.
-A nonempty override selects the listed DLLs. Empty entries and invalid DLLs are fatal.
-Local runs and resolved engine identities (UnityEngine and UnityEngine.*Module)
-use strict compiler diagnostics, including with partial metadata. Pure owners stay strict.
+resolves neither a Unity engine assembly nor `Unity.InputSystem`. With
+`SANDSPIRE_ANALYZER_REFERENCES` unset, determinism analysis uses the staged
+engine modules and the mounted `unity-packages/1.20.1/Unity.InputSystem.dll`
+under `/opt/sandspire-libs`, when present. An empty override selects only BCL
+references. A nonempty override replaces the staged list with OS-separated
+absolute DLL paths. Empty entries and invalid DLLs are fatal. Local runs and
+runs with any engine or Input System metadata use strict compiler diagnostics.
+Pure owners stay strict.
 
-Roslyn binds the source again against a small surface of pinned built-in APIs.
+Roslyn binds the source again against a small surface of pinned built-in APIs
+and the EnhancedTouch adapter signatures from Input System 1.20.1. The touch
+surface covers Enable/Disable, active touch count, indexing and enumeration,
+typed finger event subscription and removal, and reads of finger index,
+current touch, touch ID, package phase and built-in Vector2 positions.
 An eligible compiler error becomes DET902 when the second binding removes it
 and identifies a Unity origin at the affected use. DET902 means "not verified here".
 Each entry includes a relative path, line, compiler ID and reason. The analyzer

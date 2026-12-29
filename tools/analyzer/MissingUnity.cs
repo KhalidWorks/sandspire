@@ -23,14 +23,14 @@ internal static class MissingUnity
         if (invalid != null)
             throw new InvalidDataException("Invalid analyzer metadata reference: " + invalid);
         if (!hosted || references.OfType<IAssemblySymbol>().Any(symbol =>
-            IsEngineAssembly(symbol.Name)))
+            HasUnityMetadata(symbol.Name)))
             return null;
         if (references.OfType<IAssemblySymbol>().Any(symbol => symbol.Name == ProbeAssembly))
             throw new InvalidDataException("Analyzer references contain the reserved binding probe assembly.");
         return compilation.AddReferences(Surface.Value);
     }
 
-    static bool IsEngineAssembly(string name) => name == "UnityEngine" ||
+    static bool HasUnityMetadata(string name) => name is "UnityEngine" or "Unity.InputSystem" ||
         name.StartsWith("UnityEngine.", StringComparison.Ordinal) && name.EndsWith("Module", StringComparison.Ordinal);
 
     static MetadataReference CreateSurface()

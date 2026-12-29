@@ -91,10 +91,15 @@ public static class Determinism
     static IEnumerable<MetadataReference> References()
     {
         const string staged = "/opt/sandspire-libs/unity-builtin/Managed/UnityEngine";
+        const string input = "/opt/sandspire-libs/unity-packages/1.20.1/Unity.InputSystem.dll";
         var configured = Environment.GetEnvironmentVariable("SANDSPIRE_ANALYZER_REFERENCES");
         var unity = configured == null && Directory.Exists(staged)
             ? Directory.GetFiles(staged, "UnityEngine.*Module.dll") : [];
         var extra = string.IsNullOrEmpty(configured) ? [] : configured.Split(Path.PathSeparator);
+        if (configured == null && File.Exists(input)) unity = [.. unity, input];
+        if (extra.Any(path => !Path.IsPathFullyQualified(path) ||
+            !string.Equals(Path.GetExtension(path), ".dll", StringComparison.OrdinalIgnoreCase)))
+            throw new InvalidDataException("Analyzer references must be absolute DLL paths.");
         return RuntimeReferences().Concat(unity.Concat(extra).Distinct(StringComparer.Ordinal)
             .OrderBy(f => f, StringComparer.Ordinal).Select(f => MetadataReference.CreateFromFile(f)));
     }
