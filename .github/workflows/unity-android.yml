@@ -44,8 +44,7 @@ jobs:
               $env:CANDIDATE -cnotmatch '\A[0-9a-f]{40}\z' -or $env:TREE -cnotmatch '\A[0-9a-f]{40}\z' -or
               $env:LOCK_SHA -cnotmatch '\A[0-9a-f]{64}\z' -or
               $env:DEADLINE -cnotmatch '\A[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z\z') { throw 'Invalid dispatch fields' }
-          $now = [DateTimeOffset]::UtcNow
-          $end = [DateTimeOffset]::Parse($env:DEADLINE)
+          $now = [DateTimeOffset]::UtcNow; $end = [DateTimeOffset]::Parse($env:DEADLINE)
           if ($end -le $now.AddMinutes(55) -or $end -gt $now.AddMinutes(70)) { throw 'Completion deadline is outside the permitted window' }
           $uri = "$env:GITHUB_API_URL/repos/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID/attempts/1/jobs"
           $metadata = Invoke-RestMethod $uri -Headers @{Authorization="Bearer $env:JOB_METADATA_TOKEN"} -TimeoutSec 15
@@ -97,8 +96,7 @@ jobs:
             }
           }
           '@ | Set-Content "$env:RUNNER_TEMP/android-helpers.ps1"
-          $digest = (Get-FileHash -LiteralPath "$env:RUNNER_TEMP/android-helpers.ps1").Hash
-          Add-Content $env:GITHUB_ENV "ANDROID_HELPERS_SHA256=$digest"
+          Add-Content $env:GITHUB_ENV "ANDROID_HELPERS_SHA256=$((Get-FileHash "$env:RUNNER_TEMP/android-helpers.ps1").Hash)"
       - name: Check pinned runner and toolchain admission
         env: {ANDROID_TOOLCHAIN: '${{ vars.UNITY_ANDROID_TOOLCHAIN_JSON }}',
           EDITOR_INSTALLER: '${{ vars.UNITY_REMOTE_EDITOR_INSTALLER_SHA256 }}', LICENSE_CLIENT: '${{ vars.UNITY_REMOTE_LICENSE_CLIENT_SHA256 }}'}
@@ -106,15 +104,17 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $lockBytes = [Text.Encoding]::UTF8.GetBytes($env:ANDROID_TOOLCHAIN)
           $hash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($lockBytes)).ToLowerInvariant()
-          if ($hash -cne $env:LOCK_SHA) { throw 'Toolchain lock differs from controller approval' }
+          if ($lockBytes.Length -gt 48KB -or $hash -cne $env:LOCK_SHA) { throw 'Toolchain lock differs from controller approval' }
           $lock = $env:ANDROID_TOOLCHAIN | ConvertFrom-Json -AsHashtable
           $observe = $env:PURPOSE -ceq 'preflight'
+          if ($observe -and ($lock.Keys.Count -ne 6 -or $lock.moduleArchives -isnot [Collections.IDictionary] -or
+              $lock.moduleArchives.Count -ne 10 -or ($lock.moduleArchives.Values | Where-Object { $_ -cnotmatch '\A[0-9a-f]{64}\z' }))) {
+            throw 'Incomplete reviewed bootstrap lock' }
           if (!$env:ImageVersion -or (!$observe -and $env:ImageVersion -cne $lock.image) -or $env:RUNNER_ARCH -cne 'X64') { throw 'Unqualified runner image' }
           if ($lock.editor -cnotmatch '\A[0-9a-f]{64}\z' -or $lock.editor -ine $env:EDITOR_INSTALLER -or
               $lock.client -cnotmatch '\A[0-9a-f]{64}\z' -or $lock.client -ine $env:LICENSE_CLIENT -or
-              (!$observe -and (
-              (@($lock.android,$lock.androidTree,$lock.templates,$lock.gradleFiles,$lock.editorPublisher,$lock.androidPublisher) |
-               Where-Object { $_ -cnotmatch '\A[0-9a-f]{64}\z' }) -or
+              (@($lock.android,$lock.editorPublisher,$lock.androidPublisher) | Where-Object { $_ -cnotmatch '\A[0-9a-f]{64}\z' }) -or
+              (!$observe -and ((@($lock.androidTree,$lock.templates,$lock.gradleFiles) | Where-Object { $_ -cnotmatch '\A[0-9a-f]{64}\z' }) -or
               $lock.buildTools -cnotmatch '\A[0-9]+\.[0-9]+\.[0-9]+\z' -or
               $lock.setupFreeBytes -isnot [Collections.IDictionary] -or $lock.buildFreeBytes -isnot [Collections.IDictionary]))) {
             throw 'Incomplete toolchain lock'
@@ -167,12 +167,9 @@ jobs:
             $publisher = if ($sig.SignerCertificate) {
               $sig.SignerCertificate.GetCertHashString([Security.Cryptography.HashAlgorithmName]::SHA256).ToLowerInvariant()
             }
-            if (($hash -ine $module.hash -and (!$observe -or $module.hash)) -or
-                $sig.Status -ne 'Valid' -or (!$observe -and $publisher -cne $module.publisher) -or
-                ($observe -and $editorSubject -and $sig.SignerCertificate.Subject -cne $editorSubject)) { throw 'Installer provenance check failed' }
-            if (!$editorSubject) { $editorSubject = $sig.SignerCertificate.Subject }
-            $timer = [Diagnostics.Stopwatch]::StartNew()
-            $setup = Start-Process $exe -ArgumentList "/S /D=$install" -PassThru
+            if ($hash -ine $module.hash -or
+                $sig.Status -ne 'Valid' -or $publisher -cne $module.publisher) { throw 'Installer provenance check failed' }
+            $timer = [Diagnostics.Stopwatch]::StartNew(); $setup = Start-Process $exe -ArgumentList "/S /D=$install" -PassThru
             if (!$setup.WaitForExit($module.timeout_ms)) { $setup.Kill($true); throw "Install timed out: $($module.file)" }
             if ($setup.ExitCode) { throw 'Toolchain installation failed' }
             if ($observe) {
@@ -183,14 +180,13 @@ jobs:
             Remove-Item -LiteralPath $exe -Force
           }
           $editor = Join-Path $install 'Editor/Unity.exe'
-          $client = Join-Path $install 'Editor/Data/Resources/Licensing/Client/Unity.Licensing.Client.exe'
+          $client = "$install/Editor/Data/Resources/Licensing/Client/Unity.Licensing.Client.exe"
           if (!(Test-Path -LiteralPath $editor -PathType Leaf) -or (Get-FileHash $client).Hash -ine $lock.client) {
             throw 'Editor or licence client verification failed'
           }
           $android = Join-Path $install 'Editor/Data/PlaybackEngines/AndroidPlayer'
           if ($observe) {
-            $manifest = "$evidence/release.json"
-            $api = 'https://services.api.unity.com/unity/editor/release/v1/releases'
+            $manifest = "$evidence/release.json"; $api = 'https://services.api.unity.com/unity/editor/release/v1/releases'
             Invoke-WebRequest "${api}?version=6000.6.10f1&platform=WINDOWS&architecture=X86_64" `
               -OutFile $manifest -MaximumRedirection 0 -TimeoutSec 30
             $release = @((Get-Content -LiteralPath $manifest -Raw | ConvertFrom-Json).results |
@@ -202,83 +198,117 @@ jobs:
             })
             if ($windows.Count -ne 1) { throw 'Exact Windows Editor unavailable' }
             ConvertTo-Json -InputObject @($windows[0].modules) -Depth 100 | Set-Content "$evidence/modules-raw.json"
-            function Find-Modules($Items) {
-              foreach ($item in $Items) { if ($item) { $item; Find-Modules $item.subModules } }
+            function Find-Modules($Items,$Depth=0) {
+              if ($Depth -gt 16 -or @($Items).Count -gt 256) { throw 'Catalogue nesting exceeds bounds' }
+              foreach ($item in $Items) { if ($item) { $item; Find-Modules $item.subModules ($Depth+1) } }
             }
-            function Relative-ModulePath([string]$Path) {
-              if (!$Path) { return $null }
+            function Relative-ModulePath($Path) {
+              if ($null -eq $Path) { return $null }
               $prefix = '^\{UNITY_PATH\}/(?:(?:Editor/)?Data/)?PlaybackEngines/AndroidPlayer(?:/|$)'
-              if ($Path -cnotmatch $prefix) { throw 'Unrecognized manifest installation root' }
+              if ($Path -isnot [string] -or $Path -cnotmatch $prefix) { throw 'Unrecognized manifest installation root' }
               $relative = $Path -creplace $prefix,''
               if ($relative) { $relative } else { '.' }
             }
             $all = @(Find-Modules $windows[0].modules)
-            $support = @($all | Where-Object id -CEQ 'android')
+            $ids = @{}; $catalogueUrls = @{}
+            foreach ($item in $all) {
+              if ($item.id -isnot [string] -or !$item.id -or $ids.ContainsKey($item.id) -or $all.Count -gt 256 -or
+                  $item.url -isnot [string] -or ($item.url -and $catalogueUrls.ContainsKey($item.url))) { throw 'Ambiguous module identity' }
+              $ids[$item.id] = $true; if ($item.url) { $catalogueUrls[$item.url] = $true }
+            }
+            $support = @($windows[0].modules | Where-Object id -CEQ 'android')
             if ($support.Count -ne 1 -or $support[0].url -cne
                 "$url/TargetSupportInstaller/UnitySetup-Android-Support-for-Editor-6000.6.10f1.exe") { throw 'Exact Android support module unavailable' }
-            $roots = foreach ($id in @('android-sdk-ndk-tools','android-open-jdk')) {
-              $match = @($all | Where-Object id -CEQ $id)
+            $roots = foreach ($id in @('android-sdk-ndk-tools','android-open-jdk-17.0.21+9')) {
+              $match = @($support[0].subModules | Where-Object id -CEQ $id)
               if ($match.Count -ne 1) { throw 'Exact SDK/NDK or OpenJDK module unavailable' }
               $match[0]
             }
-            $lock | Add-Member -NotePropertyName modules -NotePropertyValue @(foreach ($item in (Find-Modules $roots)) {
-              if (!$item.url) { continue }
-              $from = Relative-ModulePath $item.extractedPathRename.from
-              $to = Relative-ModulePath $item.extractedPathRename.to
-              $legacyFrom = Relative-ModulePath $item.renameFrom
-              $legacyTo = Relative-ModulePath $item.renameTo
+            $selected = @($roots[0]) + @($roots[0].subModules) + @($roots[1])
+            $ids = 'android-sdk-ndk-tools,android-ndk-r27c,cmake-3.22.1,android-sdk-build-tools-36.0.0,' +
+              'android-sdk-platform-tools-37.0.1,android-sdk-platforms-34,android-sdk-platforms-36,android-sdk-platforms-37.0,' +
+              'android-sdk-command-line-tools-21.0,android-open-jdk-17.0.21+9'
+            if (($selected.id -join ',') -cne $ids -or @($selected | Select-Object -Skip 1 | Where-Object subModules).Count) {
+              throw 'Unexpected Android archive order or nesting' }
+            $lock | Add-Member -NotePropertyName modules -NotePropertyValue @(foreach ($item in $selected) {
+              if ($item.url -cnotin $lock.moduleArchives.PSObject.Properties.Name) { throw 'Missing exact module pin' }
+              $from = Relative-ModulePath $item.extractedPathRename.from; $to = Relative-ModulePath $item.extractedPathRename.to
+              $legacyFrom = Relative-ModulePath $item.renameFrom; $legacyTo = Relative-ModulePath $item.renameTo
               if (($from -and $legacyFrom -and $from -cne $legacyFrom) -or
                   ($to -and $legacyTo -and $to -cne $legacyTo)) { throw 'Conflicting catalogue rename paths' }
               @{url=$item.url; integrity=$item.integrity; destination=(Relative-ModulePath $item.destination)
-                renameFrom=($from ?? $legacyFrom); renameTo=($to ?? $legacyTo)}
+                renameFrom=($from ?? $legacyFrom); renameTo=($to ?? $legacyTo)
+                sha256=$lock.moduleArchives.PSObject.Properties[$item.url].Value}
             })
+            if (@($lock.moduleArchives.PSObject.Properties).Count -ne $lock.modules.Count) { throw 'Module pin coverage differs' }
             ConvertTo-Json -InputObject @($lock.modules) -Depth 4 | Set-Content "$evidence/modules.json"
           }
-          if (!$lock.modules.Count -or $lock.modules.Count -gt 24) { throw 'Incomplete Android module recipe' }
+          if (!$lock.modules.Count -or $lock.modules.Count -ne 10) { throw 'Incomplete Android module recipe' }
           foreach ($module in $lock.modules) {
             $integrity = [regex]::Match($module.integrity, '^(md5|sha1|sha256|sha384|sha512)-([A-Za-z0-9+/]+={0,2})$')
             $hosts = 'download\.unity3d\.com|download\.unity\.com|dl\.google\.com|storage\.googleapis\.com'
-            if (!$integrity.Success -or $module.url -cnotmatch "^https://(?:$hosts)/[^?#]+[.]zip$") { throw 'Invalid module URL or manifest integrity' }
-            $algorithm = $integrity.Groups[1].Value.ToUpperInvariant()
-            $decoded = [Convert]::FromBase64String($integrity.Groups[2].Value)
-            $hex = [Text.Encoding]::ASCII.GetString($decoded).TrimEnd("`r","`n")
-            $length = @{MD5=32; SHA1=40; SHA256=64; SHA384=96; SHA512=128}[$algorithm]
-            $expected = if ($hex -cmatch "\A[0-9a-fA-F]{$length}\z") { $hex } else { [Convert]::ToHexString($decoded) }
-            if ($expected.Length -ne $length) { throw 'Unexpected catalogue checksum encoding' }
-            $destination = if ($module.destination -ceq '.') { $android } else { Join-Path $android $module.destination }
-            foreach ($relative in @($module.destination,$module.renameTo)) {
-              if ($relative -ceq '.' -and $module.destination -ceq '.') { continue }
-              if ($relative -and $relative -cnotmatch '^(SDK|NDK|OpenJDK)(/[A-Za-z0-9_+-][A-Za-z0-9_.+-]*)*$') { throw 'Unsafe module destination' }
+            if (($module -is [Collections.IDictionary] -and $module.Count -ne 6) -or $module.integrity -isnot [string] -or
+                ($module.integrity -cne '' -and !$integrity.Success) -or $module.sha256 -cnotmatch '\A[0-9a-f]{64}\z' -or
+                $module.url -cnotmatch "^https://(?:$hosts)/[a-zA-Z0-9_./+%-]+[.]zip$") { throw 'Invalid module URL or manifest integrity' }
+            if ($integrity.Success) {
+              $algorithm = $integrity.Groups[1].Value.ToUpperInvariant()
+              $bytes = [Convert]::FromBase64String($integrity.Groups[2].Value); $expected = [Convert]::ToHexString($bytes)
+              if ([Convert]::ToBase64String($bytes) -cne $integrity.Groups[2].Value) { throw 'Noncanonical catalogue checksum' }
+              if ($expected.Length -ne @{MD5=32; SHA1=40; SHA256=64; SHA384=96; SHA512=128}[$algorithm]) { throw 'Bad catalogue checksum' }
             }
-            $from = $module.renameFrom
-            $prefix = if ($module.destination -ceq '.') { '' } else { $module.destination + '/' }
-            if (!$module.destination -or $module.renameTo -ceq '.' -or [bool]$from -ne [bool]$module.renameTo -or
-                ($from -and (!$from.StartsWith($prefix,[StringComparison]::Ordinal) -or
-                $from -cnotmatch '^[A-Za-z0-9_+-][A-Za-z0-9_.+-]*(/[A-Za-z0-9_+-][A-Za-z0-9_.+-]*)*$' -or
-                $from -match '[. ](/|$)')) -or $module.renameTo -match '[. ](/|$)' -or
-                ($module.destination -cne '.' -and $module.destination -match '[. ](/|$)')) { throw 'Invalid module layout' }
+            $destination = Join-Path $android $module.destination
+            $unsafeName = '[. ](/|$)|(^|/)(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])([./]|$)'
+            foreach ($relative in @($module.destination,$module.renameTo,$module.renameFrom)) {
+              if ($null -ne $relative -and ($relative -isnot [string] -or $relative -match $unsafeName -or
+                  $relative -cnotmatch '^(SDK|NDK|OpenJDK)(/[A-Za-z0-9_+-][A-Za-z0-9_.+-]*)*$')) { throw 'Unsafe module destination' }
+            }
+            $from = $module.renameFrom; $prefix = $module.destination + '/'; $whole = $from -ceq $module.destination
+            $root = if ($from -and !$whole) { $from.Substring([Math]::Min($prefix.Length,$from.Length)) }
+            $rootPattern = if ($root) { [regex]::Escape($root) }
+            if (!$module.destination -or [bool]$from -ne [bool]$module.renameTo -or ($from -and ($from -ieq $module.renameTo -or
+                (!$whole -and (!$from.StartsWith($prefix,[StringComparison]::Ordinal) -or $root.Contains('/')))))) { throw 'Invalid module layout' }
             $zip = "$env:RUNNER_TEMP/android-module.zip"
             $timer = [Diagnostics.Stopwatch]::StartNew()
             Invoke-WebRequest $module.url -OutFile $zip -MaximumRedirection 0 -TimeoutSec 360
-            if ((Get-FileHash -LiteralPath $zip -Algorithm $algorithm).Hash -ine $expected) { throw 'Module integrity differs' }
+            if ($integrity.Success -and (Get-FileHash -LiteralPath $zip -Algorithm $algorithm).Hash -ine $expected) { throw 'Module integrity differs' }
             $hash = (Get-FileHash -LiteralPath $zip).Hash.ToLowerInvariant()
-            if (!$observe -and $hash -cne $module.sha256) { throw 'Module archive differs from qualification' }
-            $rootPattern = if ($from) { [regex]::Escape($from.Substring($prefix.Length)) } else { 'SDK|NDK|OpenJDK' }
+            if ($hash -cne $module.sha256) { throw 'Module archive differs from qualification' }
             $archive = [IO.Compression.ZipFile]::OpenRead($zip)
             try {
+              $seen = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+              $expanded = 0L; $spellings = @{}
+              if (!$archive.Entries.Count) { throw 'Empty module archive' }
               foreach ($entry in $archive.Entries) {
+                $expanded += $entry.Length
                 $path = $entry.FullName.TrimEnd('/')
                 if ($path -cnotmatch '\A[A-Za-z0-9_.+@ /()-]+\z' -or $path.StartsWith('/') -or
-                    ($path.Split('/') | Where-Object { !$_ -or $_ -match '[. ]$' }) -or
-                    (($from -or $module.destination -ceq '.') -and $path -cnotmatch "^(?:$rootPattern)(/|$)") -or
-                    (($entry.ExternalAttributes -shr 16) -band 0xF000) -eq 0xA000) { throw 'Unsafe module archive entry' }
+                    ($path.Split('/') | Where-Object { !$_ -or $_ -match '[. ]$|^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:[.]|$)' }) -or
+                    (!$seen.Add($path) -or $seen.Count -gt 250000 -or $expanded -gt 16GB) -or
+                    ($rootPattern -and $path -cnotmatch "^(?:$rootPattern)(/|$)") -or
+                    ($entry.ExternalAttributes -band 0x400 -or (($entry.ExternalAttributes -shr 16) -band 0xF000) -notin @(0,0x4000,0x8000))) {
+                  throw 'Unsafe module archive entry'
+                }
+                do {
+                  if ($spellings.ContainsKey($path) -and $spellings[$path] -cne $path) { throw 'Case-colliding module path' }
+                  $spellings[$path] = $path; $path = $path -creplace '(?:^|/)[^/]+$',''
+                } while ($path)
               }
             } finally { $archive.Dispose() }
-            [IO.Compression.ZipFile]::ExtractToDirectory($zip, $destination, $false)
-            if ($module.renameFrom) {
-              $target = Join-Path $android $module.renameTo
-              if (Test-Path -LiteralPath $target) { throw 'Module rename target already exists' }
-              Move-Item -LiteralPath (Join-Path $android $from) -Destination $target
+            if (!$from) {
+              [IO.Compression.ZipFile]::ExtractToDirectory($zip, $destination, $false)
+            } else {
+              $stage = Join-Path (Split-Path $android) ('android-module-' + [guid]::NewGuid().ToString('N'))
+              try {
+                [IO.Compression.ZipFile]::ExtractToDirectory($zip, $stage, $false)
+                $target = Join-Path $android $module.renameTo
+                if (Test-Path -LiteralPath $target) { throw 'Module rename target already exists' }
+                $payload = if ($whole) { $stage } else { Join-Path $stage $root }
+                if (!(Test-Path -LiteralPath $payload -PathType Container)) { throw 'Missing module archive root' }
+                New-Item -ItemType Directory -Force (Split-Path $target) | Out-Null
+                Move-Item -LiteralPath $payload -Destination $target
+              } finally {
+                if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
+              }
             }
             if ($observe) {
               @{file=$module.url; sha256=$hash; publisher='Unity release manifest'; integrity=$module.integrity
@@ -294,15 +324,21 @@ jobs:
           }
           foreach ($child in @("SDK/build-tools/$buildTools/apksigner.bat",
               "SDK/build-tools/$buildTools/aapt.exe",'SDK/platforms/android-36/android.jar',
-              'NDK/source.properties','OpenJDK/bin/java.exe')) {
+              'NDK/source.properties','OpenJDK/bin/java.exe','SDK/cmake/3.22.1/bin/cmake.exe')) {
             if (!(Test-Path -LiteralPath (Join-Path $android $child) -PathType Leaf)) { throw 'Pinned Android SDK, NDK or OpenJDK is missing' }
           }
+          if ((Get-Content "$android/OpenJDK/release") -cnotcontains 'JAVA_RUNTIME_VERSION="17.0.21+9"') { throw 'Unexpected JDK release' }
+          $java = & "$android/OpenJDK/bin/java.exe" --version; if ($LASTEXITCODE) { throw 'JDK version check failed' }
+          $cmake = & "$android/SDK/cmake/3.22.1/bin/cmake.exe" --version
+          if ($LASTEXITCODE -or "$java" -cnotmatch '17\.0\.21\+9\b' -or "$cmake" -cnotmatch '^cmake version 3\.22\.1\b' -or
+              !(Select-String '^Pkg.Revision\s*=\s*27\.2\.12479018$' "$android/NDK/source.properties") -or
+              !(Select-String '^Pkg.Revision\s*=\s*36\.0\.0$' "$android/SDK/build-tools/$buildTools/source.properties") -or
+              !(Select-String '^AndroidVersion.ApiLevel\s*=\s*36$' "$android/SDK/platforms/android-36/source.properties")) { throw 'Unexpected tool versions' }
+          $timer = [Diagnostics.Stopwatch]::StartNew(); $lines = [string[]]@(Read-FileInventory $android)
+          $treeHash = Get-InventoryDigest $lines
+          if (!$observe -and $treeHash -cne $lock.androidTree) { throw 'Installed Android tree differs from qualification' }
           if ($observe) {
-            $timer = [Diagnostics.Stopwatch]::StartNew()
-            $lines = [string[]]@(Read-FileInventory $android)
-            [Array]::Sort($lines,[StringComparer]::Ordinal)
             $treeBytes = [Text.Encoding]::UTF8.GetBytes(($lines -join "`n") + "`n")
-            $treeHash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($treeBytes)).ToLowerInvariant()
             [IO.File]::WriteAllBytes("$evidence/android-tree.txt", $treeBytes)
             @{schema=1; image=$env:ImageVersion; arch=$env:RUNNER_ARCH; source=$env:CANDIDATE; tree=$env:TREE
               workflow_sha=$env:GITHUB_WORKFLOW_SHA; attempt=$env:ATTEMPT; lock_sha256=$env:LOCK_SHA
@@ -374,7 +410,7 @@ jobs:
             @{lfs_files=$paths.Count; lfs_bytes=[long]$bytes} | ConvertTo-Json | Set-Content "$env:RUNNER_TEMP/android-preflight/source-storage.json"
           }
       - name: Inventory locked Unity packages
-        timeout-minutes: 8
+        timeout-minutes: 14
         run: |
           $ErrorActionPreference = 'Stop'
           . "$env:RUNNER_TEMP/android-helpers.ps1"
@@ -392,10 +428,41 @@ jobs:
             foreach ($hit in ([regex]::Matches($text,$pattern).Value | Sort-Object -Unique)) { @{path=$Path; marker=$hit} }
           }
           $external = '(?i)\.gradle(?:\.kts)?$|\.(aar|androidlib)$|Dependencies\.xml$'
+          $packageEnd = [Math]::Min([long]$env:EDITOR_DEADLINE,[DateTimeOffset]::UtcNow.AddMinutes(13).ToUnixTimeSeconds())
+          function PackageTimeout {
+            $left = $packageEnd - [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+            if ($left -le 0) { throw 'Package inventory budget expired' }; [Math]::Min(45,$left)
+          }
+          function Read-Registry($Uri,$AllowedRedirect) {
+            $handler = [Net.Http.HttpClientHandler]::new(); $handler.AllowAutoRedirect = $false
+            $client = [Net.Http.HttpClient]::new($handler); $body = [IO.MemoryStream]::new()
+            try {
+              for ($hop = 0; $hop -le 1; $hop++) {
+                $token = [Threading.CancellationTokenSource]::new([TimeSpan]::FromSeconds((PackageTimeout)))
+                try {
+                  $reply = $client.GetAsync($Uri,[Net.Http.HttpCompletionOption]::ResponseHeadersRead,$token.Token).GetAwaiter().GetResult()
+                  try {
+                    if ($hop -eq 0 -and [int]$reply.StatusCode -eq 302) {
+                      $Uri = $reply.Headers.Location.OriginalString
+                      if ($Uri -cnotmatch $AllowedRedirect) { throw 'Unexpected Unity registry redirect' }
+                      continue
+                    }
+                    if ([int]$reply.StatusCode -ne 200 -or $reply.Content.Headers.ContentLength -gt 128MB) { throw 'Invalid registry response' }
+                    $stream = $reply.Content.ReadAsStream($token.Token); $buffer = [byte[]]::new(65536)
+                    while ($read = $stream.ReadAsync($buffer,0,$buffer.Length,$token.Token).GetAwaiter().GetResult()) {
+                      if ($body.Length + $read -gt 128MB) { throw 'Registry package exceeds download bound' }
+                      $body.Write($buffer,0,$read)
+                    }
+                    if (!$body.Length) { throw 'Empty Unity registry package' }; $body.Position = 0; return ,$body
+                  } finally { $reply.Dispose() }
+                } finally { $token.Dispose() }
+              }
+            } catch { $body.Dispose(); throw } finally { $client.Dispose() }
+          }
           $installed = if ($observe) {
             foreach ($directory in Get-ChildItem -LiteralPath $builtin -Directory -Force) {
               if ($directory.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Built-in package directory has a redirect' }
-              $path = Join-Path $directory.FullName 'package.json'
+              $null = PackageTimeout; $path = Join-Path $directory.FullName 'package.json'
               if (!(Test-Path -LiteralPath $path -PathType Leaf)) { continue }
               $package = Get-Content -LiteralPath $path -Raw | ConvertFrom-Json
               @{directory=$directory.Name; name=$package.name; version=$package.version; manifest_sha256=Get-Digest $path}
@@ -403,7 +470,7 @@ jobs:
           }
           $registryPackages = @{}; $builtinPackages = @{}
           $inventory = foreach ($entry in $locked.dependencies.PSObject.Properties) {
-            $id = $entry.Name; $version = $entry.Value.version
+            $null = PackageTimeout; $id = $entry.Name; $version = $entry.Value.version
             if ($id -cnotmatch '\Acom\.unity\.[a-z0-9]+(?:[.-][a-z0-9]+)*\z' -or
                 $version -cnotmatch '\A[0-9]+\.[0-9]+\.[0-9]+(?:-[a-zA-Z0-9.-]+)?\z') { throw 'Invalid locked package identity' }
             $archiveSha = $null; $findings = @(); $hooks = @()
@@ -422,24 +489,16 @@ jobs:
               }
             } elseif ($entry.Value.source -cne 'registry' -or $entry.Value.url -cne 'https://packages.unity.com') { throw 'Unexpected registry' }
             elseif ($observe) {
-              $options = @{MaximumRedirection=0; TimeoutSec=45; SkipHttpErrorCheck=$true; ErrorAction='Ignore'}
-              $response = Invoke-WebRequest "https://packages.unity.com/$id/-/$id-$version.tgz" @options
-              if ($response.StatusCode -eq 302) {
-                $location = $response.BaseResponse.Headers.Location
-                $prefix = [regex]::Escape("https://cdn.packages.unity.com/tarballs/$id/$version/")
-                if (!$location -or $location.OriginalString -cnotmatch "\A$prefix[0-9a-fA-F]{40}\.tgz\z") { throw 'Unexpected Unity registry redirect' }
-                $response = Invoke-WebRequest $location @options
-              }
-              if ($response.StatusCode -ne 200) { throw 'Unity registry download failed' }
-              if ($response.RawContentStream.Length -gt 128MB) { throw 'Registry package exceeds download bound' }
-              $archiveSha = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($response.RawContentStream)).ToLowerInvariant()
-              $response.RawContentStream.Position = 0
-              $gzip = [IO.Compression.GZipStream]::new($response.RawContentStream,[IO.Compression.CompressionMode]::Decompress)
+              $prefix = [regex]::Escape("https://cdn.packages.unity.com/tarballs/$id/$version/")
+              $body = Read-Registry "https://packages.unity.com/$id/-/$id-$version.tgz" "\A$prefix[0-9a-fA-F]{40}\.tgz\z"
+              $archiveSha = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($body)).ToLowerInvariant()
+              $body.Position = 0; $gzip = [IO.Compression.GZipStream]::new($body,[IO.Compression.CompressionMode]::Decompress)
               $tar = [System.Formats.Tar.TarReader]::new($gzip)
               $seen = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
               $package = $null; $expanded = 0L; $entries = 0
               try {
                 $records = @(while ($item = $tar.GetNextEntry()) {
+                  $null = PackageTimeout
                   if (++$entries -gt 50000) { throw 'Registry package exceeds entry bound' }
                   if ($item.EntryType -eq 'GlobalExtendedAttributes') { continue }
                   $name = $item.Name.TrimEnd('/')
@@ -470,9 +529,11 @@ jobs:
               $registryPackages[$id] = $digest
               continue
             }
+            Write-Host "Inventoried $id at $($timer.ElapsedMilliseconds) ms"
             if ($package.name -cne $id -or $package.version -cne $version) { throw 'Wrong package identity' }
             @{name=$id; version=$version; source=$entry.Value.source; archive_sha256=$archiveSha
-              files=$records; gradle_findings=$findings; gradle_hooks=$hooks; manifest=$package; tree_sha256=($builtinPackages[$id] ?? $registryPackages[$id])}
+              files=@($records); gradle_findings=@($findings); gradle_hooks=@($hooks); manifest=$package
+              tree_sha256=($builtinPackages[$id] ?? $registryPackages[$id])}
           }
           if ($observe) {
             @{registryPackages=$registryPackages; builtinPackages=$builtinPackages; packages=@($inventory)
@@ -489,14 +550,11 @@ jobs:
         timeout-minutes: 12
         env: {ARTIFACT_TOKEN: '${{ github.token }}'}
         run: |
-          $ErrorActionPreference = 'Stop'
-          $observe = $env:PURPOSE -ceq 'preflight'
+          $ErrorActionPreference = 'Stop'; $observe = $env:PURPOSE -ceq 'preflight'
           $lock = Get-Content "$env:RUNNER_TEMP/android-lock.json" -Raw | ConvertFrom-Json
-          $timer = [Diagnostics.Stopwatch]::StartNew()
-          $fixture = New-Item -ItemType Directory "$env:RUNNER_TEMP/android-gradle-probe"
+          $timer = [Diagnostics.Stopwatch]::StartNew(); $fixture = New-Item -ItemType Directory "$env:RUNNER_TEMP/android-gradle-probe"
           $env:GRADLE_USER_HOME = New-Item -ItemType Directory "$env:RUNNER_TEMP/android-gradle-home"
-          $env:JAVA_HOME = "$env:ANDROID_ROOT/OpenJDK"
-          $env:ANDROID_SDK_ROOT = $env:ANDROID_HOME = "$env:ANDROID_ROOT/SDK"
+          $env:JAVA_HOME = "$env:ANDROID_ROOT/OpenJDK"; $env:ANDROID_SDK_ROOT = $env:ANDROID_HOME = "$env:ANDROID_ROOT/SDK"
           $env:JAVA_TOOL_OPTIONS = $env:SDKMANAGER_OPTS = '-Duser.language=en -Duser.country=US -Duser.region=US'
           $templates = "$env:ANDROID_ROOT/Tools/GradleTemplates"
           $templateFiles = @('baseProjectTemplate.gradle','settingsTemplate.gradle','mainTemplate.gradle',
@@ -516,8 +574,7 @@ jobs:
             ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
           if ($versions.Count -ne 1) { throw 'Cannot identify one Android Gradle plugin version' }
           $agp = $versions[0]
-          $source = "$env:GITHUB_WORKSPACE/candidate"
-          $settingsPath = "$source/ProjectSettings/ProjectSettings.asset"
+          $source = "$env:GITHUB_WORKSPACE/candidate"; $settingsPath = "$source/ProjectSettings/ProjectSettings.asset"
           if (Select-String -LiteralPath $settingsPath -Quiet -Pattern 'useCustom.*: 1$') {
             throw 'Custom Android templates are outside the qualified fixture'
           }
@@ -548,8 +605,7 @@ jobs:
           }
           $coordinates = foreach ($group in @('appcompat:appcompat','core:core','constraintlayout:constraintlayout','games:games-activity')) {
             $coordinate = "androidx.$group"
-            $pattern = '^' + [regex]::Escape($coordinate) + ':[0-9]+\.[0-9]+\.[0-9]+(?:-[a-zA-Z0-9.-]+)?$'
-            $matchesForCoordinate = @($hits -cmatch $pattern)
+            $pattern = '^' + [regex]::Escape($coordinate) + ':[0-9]+\.[0-9]+\.[0-9]+(?:-[a-zA-Z0-9.-]+)?$'; $matchesForCoordinate = @($hits -cmatch $pattern)
             if ($matchesForCoordinate.Count -ne 1) { throw "Missing or ambiguous GameActivity coordinate: $coordinate" }
             $matchesForCoordinate[0]
           }
@@ -558,8 +614,7 @@ jobs:
           if ($cmake.Count -ne 1) { throw 'Cannot identify one bundled Android CMake' }
           $native = 'buildFeatures { prefab true }; externalNativeBuild { cmake { path "src/main/CMakeLists.txt"; version "' +
             $cmake[0].Name + '" } }'
-          $gradle = "$env:ANDROID_ROOT/Tools/gradle/bin/gradle.bat"
-          $settings = Get-Content -LiteralPath "$templates/settingsTemplate.gradle" -Raw
+          $gradle = "$env:ANDROID_ROOT/Tools/gradle/bin/gradle.bat"; $settings = Get-Content -LiteralPath "$templates/settingsTemplate.gradle" -Raw
           $settings = $settings.Replace('**INCLUDES**','').Replace('**ARTIFACTORYREPOSITORY**','')
           $includeLines = $settings -creplace '(?s)/\*.*?\*/|//[^\r\n]*', ''
           foreach ($project in @('launcher','unityLibrary')) {
@@ -569,13 +624,10 @@ jobs:
           $properties = Get-Content -LiteralPath "$templates/gradleTemplate.properties" -Raw
           $properties = $properties.Replace('**JVM_HEAP_SIZE**','4096').Replace('**ADDITIONAL_PROPERTIES**',"android.useAndroidX=true`nunityStreamingAssets=")
           if (($settings + $baseTemplate + $properties) -match '\*\*[A-Z_]+\*\*') { throw 'Unsupported Gradle template token' }
-          Set-Content "$fixture/settings.gradle" $settings
-          Set-Content "$fixture/build.gradle" $baseTemplate
+          Set-Content "$fixture/settings.gradle" $settings; Set-Content "$fixture/build.gradle" $baseTemplate
           Set-Content "$fixture/gradle.properties" $properties
           function Get-StockDependencies([string]$Text) {
-            # Mask comments and quoted strings with same-length spaces before counting braces.
-            $quoted = '(?s)/\*.*?\*/|//[^\r\n]*|''(?:\\.|[^''\\])*''|"(?:\\.|[^"\\])*"'
-            $masked = [regex]::Replace($Text,$quoted,{ param($m) ' ' * $m.Length })
+            $quoted = '(?s)/\*.*?\*/|//[^\r\n]*|''(?:\\.|[^''\\])*''|"(?:\\.|[^"\\])*"'; $masked = [regex]::Replace($Text,$quoted,{ param($m) ' ' * $m.Length })
             $depth = 0; $start = -1; $blocks = @()
             foreach ($token in [regex]::Matches($masked,'\bdependencies\s*\{|[{}]')) {
               if ($token.Value -ceq '}') {
@@ -596,9 +648,7 @@ jobs:
             New-Item -ItemType Directory "$fixture/$module/src/main" -Force | Out-Null
             $kind = if ($module -ceq 'launcher') { 'application' } else { 'library' }
             $name = if ($module -ceq 'launcher') { 'launcherTemplate.gradle' } else { 'mainTemplate.gradle' }
-            $stock = Get-Content -LiteralPath "$templates/$name" -Raw
-            $block = Get-StockDependencies $stock
-            $injected = if ($module -ceq 'unityLibrary') {
+            $stock = Get-Content -LiteralPath "$templates/$name" -Raw; $block = Get-StockDependencies $stock; $injected = if ($module -ceq 'unityLibrary') {
               (($coordinates | ForEach-Object { "    api '$_'" }) -join "`n") + "`n"
             } else { '' }
             $dependencies = $block.Replace('**DEPS**',$injected)
@@ -627,12 +677,10 @@ jobs:
           add_library(closure SHARED closure.c)
           '@ | Set-Content "$fixture/unityLibrary/src/main/CMakeLists.txt"
           'int sandspire_closure(void) { return 0; }' | Set-Content "$fixture/unityLibrary/src/main/closure.c"
-          $releaseTask = 'assembleRelease'
-          $taskProducer = [bool]($encoded | Where-Object { $_ -cmatch 'assembleRelease|assemble\{0\}' })
+          $releaseTask = 'assembleRelease'; $taskProducer = [bool]($encoded | Where-Object { $_ -cmatch 'assembleRelease|assemble\{0\}' })
           if ($observe) {
             Remove-Item Env:ARTIFACT_TOKEN
-            # Only the fixed fixture runs online. The protected checkout is never a Gradle input here.
-            & $gradle -p $fixture.FullName --no-daemon --console=plain $releaseTask
+            & $gradle -p $fixture.FullName --no-daemon --no-configuration-cache --console=plain $releaseTask
             if ($LASTEXITCODE) { throw 'Cold Gradle dependency seed failed' }
           } else {
             if ($lock.gradleArtifact -notmatch '\A[1-9][0-9]{0,18}\z' -or
@@ -659,8 +707,7 @@ jobs:
             if ((Get-FileHash -LiteralPath $zip).Hash -ine $lock.gradleArchive) { throw 'Gradle seed archive differs' }
             $archive = [IO.Compression.ZipFile]::OpenRead($zip)
             try {
-              $seen = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
-              $size = 0L
+              $seen = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase); $size = 0L
               foreach ($entry in $archive.Entries) {
                 if ($entry.FullName -cnotmatch '\A(?:[A-Za-z0-9_.+@-]+/)*[A-Za-z0-9_.+@-]+/?\z' -or
                     ($entry.FullName.Split('/') | Where-Object { $_ -in @('.','..') -or $_.EndsWith('.') }) -or !$seen.Add($entry.FullName.TrimEnd('/')) -or
@@ -673,8 +720,7 @@ jobs:
             [IO.Compression.ZipFile]::ExtractToDirectory($zip,$cache.FullName)
             Remove-Item -LiteralPath $zip -Force
           }
-          $seedMs = $timer.ElapsedMilliseconds
-          $modules = "$env:GRADLE_USER_HOME/caches/modules-2/files-2.1"
+          $seedMs = $timer.ElapsedMilliseconds; $modules = "$env:GRADLE_USER_HOME/caches/modules-2/files-2.1"
           $records = [string[]]@(Get-ChildItem -LiteralPath $modules -File -Force -Recurse | ForEach-Object {
             if ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Gradle seed has a redirect' }
             $relative = [IO.Path]::GetRelativePath($modules,$_.FullName).Replace('\','/')
@@ -687,9 +733,7 @@ jobs:
           if (!$observe -and $digest -cne $lock.gradleFiles) { throw 'Dependency bytes differ from qualified Gradle closure' }
           $seed = "$env:RUNNER_TEMP/android-gradle-seed"
           Move-Item -LiteralPath "$env:GRADLE_USER_HOME/caches/modules-2" -Destination $seed
-          if ($observe) {
-            Get-ChildItem -LiteralPath $seed -File | Where-Object Name -In @('modules-2.lock','gc.properties') | Remove-Item -Force
-          }
+          Get-ChildItem -LiteralPath $seed -File | Where-Object Name -In @('modules-2.lock','gc.properties') | Remove-Item -Force
           $env:GRADLE_USER_HOME = "$env:RUNNER_TEMP/android-gradle-replay"
           New-Item -ItemType Directory "$env:GRADLE_USER_HOME/caches" -Force | Out-Null
           Copy-Item -LiteralPath $seed -Destination "$env:GRADLE_USER_HOME/caches/modules-2" -Recurse
@@ -713,8 +757,7 @@ jobs:
           '@ | Set-Content "$env:GRADLE_USER_HOME/init.d/sandspire-evidence.gradle"
           Set-NetFirewallProfile -Profile Domain,Private,Public -Enabled True
           $offlineRule = "sandspire-gradle-$env:GITHUB_RUN_ID"
-          $java = (Get-Item -LiteralPath (Join-Path $env:JAVA_HOME 'bin/java.exe')).FullName
-          $probe = "$fixture/Egress.java"
+          $java = (Get-Item -LiteralPath (Join-Path $env:JAVA_HOME 'bin/java.exe')).FullName; $probe = "$fixture/Egress.java"
           @'
           class Egress {
               public static void main(String[] args) throws Exception {
@@ -741,7 +784,7 @@ jobs:
               $PSNativeCommandUseErrorActionPreference = $false
               & $java $probe $ip
               if ($LASTEXITCODE -ne 23) { throw 'Java firewall negative control failed' }
-              & $gradle -p $fixture.FullName --offline --no-daemon --console=plain $releaseTask
+              & $gradle -p $fixture.FullName --offline --no-daemon --no-configuration-cache --console=plain $releaseTask
               $offline = $LASTEXITCODE -eq 0
             } finally { $PSNativeCommandUseErrorActionPreference = $nativePreference }
           } finally { Remove-NetFirewallRule -Name $offlineRule }
@@ -749,8 +792,9 @@ jobs:
           if ($LASTEXITCODE) { throw 'Java firewall recovery control failed' }
           if ($observe) {
             $projectInputs = "$source/Assets","$source/Packages","$source/ProjectSettings"
-            $graph = "$env:GRADLE_USER_HOME/release-tasks.txt"
-            if (Test-Path -LiteralPath $graph) { Copy-Item -LiteralPath $graph -Destination "$env:RUNNER_TEMP/android-preflight" }
+            $graph = "$env:GRADLE_USER_HOME/release-tasks.txt"; $tasks = Get-Content -LiteralPath $graph
+            if (':launcher:assembleRelease' -cnotin $tasks -or ':unityLibrary:assembleRelease' -cnotin $tasks) { throw 'Incomplete task graph' }
+            Copy-Item -LiteralPath $graph -Destination "$env:RUNNER_TEMP/android-preflight"
             [IO.File]::WriteAllBytes("$env:RUNNER_TEMP/android-preflight/gradle-files.txt", $bytes)
             [IO.File]::WriteAllBytes("$env:RUNNER_TEMP/android-preflight/gradle-templates.txt", $templateBytes)
             @{agp=$agp; templates_sha256=$templateHash; java_egress='allow-block-allow'; gradle_files_sha256=$digest
@@ -799,23 +843,24 @@ jobs:
           $deadline = [DateTimeOffset]::Parse($env:DEADLINE)
           if ([DateTimeOffset]::UtcNow.AddMinutes(8) -ge $deadline) { throw 'Activation deadline expired' }
           if (!$env:UNITY_USERNAME -or !$env:UNITY_PASSWORD) { throw 'Missing Unity credentials' }
+          if ((Get-FileHash -LiteralPath $env:UNITY_LICENSING_CLIENT_PATH).Hash -ine $env:LICENSE_CLIENT_SHA256) {
+            throw 'Licensing client digest mismatch before activation'
+          }
           $scratch = New-Item -ItemType Directory -Path "$env:RUNNER_TEMP/unity-license-scratch"
           Add-Content $env:GITHUB_ENV @("LICENSE_SCRATCH=$($scratch.FullName)",'LICENSE_RETURN_REQUIRED=true')
-          $env:TEMP = $env:TMP = $scratch.FullName
-          $worker = @'
-          $PSNativeCommandArgumentPassing = 'Standard'
+          $env:TEMP = $env:TMP = $scratch.FullName; $worker = @'
+          $PSNativeCommandArgumentPassing = 'Standard'; $env:PSModulePath = "$PSHOME/Modules;$env:SystemRoot/System32/WindowsPowerShell/v1.0/Modules"
           $activateArgs = @('--activate-ulf','--username',$env:UNITY_USERNAME,
             '--password',$env:UNITY_PASSWORD,'--include-personal')
           Remove-Item Env:UNITY_USERNAME,Env:UNITY_PASSWORD -ErrorAction Stop
           & $env:UNITY_LICENSING_CLIENT_PATH @activateArgs *> $null
           if ($LASTEXITCODE) { throw 'Unity Personal activation failed' }
           '@
-          $start = [Diagnostics.ProcessStartInfo]::new("$env:ProgramFiles/PowerShell/7/pwsh.exe")
-          $start.WorkingDirectory = $scratch.FullName
-          $start.UseShellExecute = $false
-          $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($worker))
+          $start = [Diagnostics.ProcessStartInfo]::new("$env:ProgramFiles/PowerShell/7/pwsh.exe"); $start.WorkingDirectory = $scratch.FullName
+          $start.UseShellExecute = $false; $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($worker))
           foreach ($arg in @('-NoProfile','-NonInteractive','-EncodedCommand',$encoded)) { $start.ArgumentList.Add($arg) }
-          $activation = [Diagnostics.Process]::Start($start)
+          try { $activation = [Diagnostics.Process]::Start($start) }
+          finally { Remove-Item Env:UNITY_USERNAME,Env:UNITY_PASSWORD -ErrorAction Stop }
           try {
             if (!$activation.WaitForExit(120000)) { $activation.Kill($true); throw 'Unity Personal activation timed out' }
             if ($activation.ExitCode) { throw 'Unity Personal activation failed' }
@@ -828,9 +873,8 @@ jobs:
             if (!$_.WaitForExit(5000)) { throw 'Licensing client still running after activation' }
           }
           $common = Join-Path $env:ProgramData 'Unity'
-          $grant = Join-Path $common 'Unity_lic.ulf'
-          $roots = @($common, $env:LICENSE_SCRATCH)
-          $localLow = Join-Path $env:USERPROFILE 'AppData/LocalLow'
+          $grant = Join-Path $common 'Unity_lic.ulf'; $roots = @($common, $env:LICENSE_SCRATCH); $localLow = Join-Path $env:USERPROFILE 'AppData/LocalLow'
+          if (!(Test-Path -LiteralPath $grant -PathType Leaf)) { throw 'Missing machine-bound Unity license grant' }
           foreach ($parent in @($env:ProgramData, $env:LOCALAPPDATA, $env:APPDATA, $env:USERPROFILE, $localLow)) {
             if (!(Test-Path -LiteralPath $parent)) { continue }
             $roots += Get-ChildItem -LiteralPath $parent -Force | Where-Object Name -Like 'Unity*' |
@@ -876,8 +920,7 @@ jobs:
             $start.Password = $password
             $start.LoadUserProfile = $true
             $start.RedirectStandardInput = $true
-            $start.RedirectStandardOutput = $true
-            $start.RedirectStandardError = $true
+            $start.RedirectStandardOutput = $true; $start.RedirectStandardError = $true
             $start.WorkingDirectory = $Directory
             $start.Environment.Clear()
             $systemVariables = @('SystemRoot','SystemDrive','ProgramFiles','ProgramData','ALLUSERSPROFILE','ComSpec',
@@ -907,9 +950,8 @@ jobs:
             $child = [Diagnostics.Process]::Start($start)
             try {
               $child.StandardInput.Close()
-              $null = $child.StandardOutput.BaseStream.CopyToAsync([IO.Stream]::Null)
-              $null = $child.StandardError.BaseStream.CopyToAsync([IO.Stream]::Null)
-              if (!$child.WaitForExit($Seconds * 1000)) { throw 'Isolated process timed out' }
+              $null = $child.StandardOutput.BaseStream.CopyToAsync([IO.Stream]::Null); $null = $child.StandardError.BaseStream.CopyToAsync([IO.Stream]::Null)
+              if (!$child.WaitForExit($Seconds * 1000)) { $child.Kill($true); throw 'Isolated process timed out' }
               return $child.ExitCode
             } finally { $child.Dispose() }
           }
@@ -934,22 +976,16 @@ jobs:
               ($_.FileSystemRights -band $Mask) -eq $Mask
             })) { throw 'Candidate deny ACL readback failed' }
           }
-          $isolation = $env:ISOLATION
-          $name = Split-Path $isolation -Leaf
+          $isolation = $env:ISOLATION; $name = Split-Path $isolation -Leaf
           $password = ConvertTo-SecureString ([Guid]::NewGuid().ToString('N') + 'aA!7') -AsPlainText -Force
-          $user = New-LocalUser -Name $name -Password $password
-          $users = 'S-1-5-32-545'
+          $user = New-LocalUser -Name $name -Password $password; $users = 'S-1-5-32-545'
           if ($user.SID -notin (Get-LocalGroupMember -SID $users).SID) {
             Add-LocalGroupMember -SID $users -Member $user
           }
           $identity = "*$($user.SID.Value)"
-          $project = Join-Path $isolation 'project'
-          $outputs = Join-Path $isolation 'outputs'
-          $log = Join-Path $outputs 'Editor.log'
-          $worker = (Get-Process Runner.Worker -ErrorAction Stop | Select-Object -First 1).Path
-          $runnerInstall = Split-Path (Split-Path $worker)
-          $gitRoot = Join-Path $env:ProgramFiles 'Git'
-          $workRoot = Split-Path $env:RUNNER_TEMP
+          $project = Join-Path $isolation 'project'; $outputs = Join-Path $isolation 'outputs'; $log = Join-Path $outputs 'Editor.log'
+          $worker = (Get-Process Runner.Worker -ErrorAction Stop | Select-Object -First 1).Path; $runnerInstall = Split-Path (Split-Path $worker)
+          $gitRoot = Join-Path $env:ProgramFiles 'Git'; $workRoot = Split-Path $env:RUNNER_TEMP
           foreach ($directory in @($workRoot, "$workRoot/_actions", $env:RUNNER_TEMP, $env:GITHUB_WORKSPACE,
               "$env:GITHUB_WORKSPACE/candidate", $runnerInstall, $env:USERPROFILE)) {
             Protect-Directory $directory 'F' ([Security.AccessControl.FileSystemRights]::FullControl)
@@ -960,11 +996,9 @@ jobs:
               (Join-Path $env:ProgramData 'Unity'))) {
             Protect-Directory $directory '(WD,AD,WEA,WA,DE,DC,WDAC,WO)' $writeMask
           }
-          # Keep the runner's executable search inside OS-managed and verified roots.
           $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot;$PSHOME;$gitRoot\cmd"
           Add-Content $env:GITHUB_ENV "PATH=$env:PATH"
-          $systemModules = "$env:SystemRoot/System32/WindowsPowerShell/v1.0/Modules"
-          $env:PSModulePath = "$PSHOME/Modules;$systemModules"
+          $systemModules = "$env:SystemRoot/System32/WindowsPowerShell/v1.0/Modules"; $env:PSModulePath = "$PSHOME/Modules;$systemModules"
           Add-Content $env:GITHUB_ENV "PSModulePath=$env:PSModulePath"
           foreach ($variable in Get-ChildItem Env:PYTHON*) {
             Add-Content $env:GITHUB_ENV "$($variable.Name)="
@@ -972,20 +1006,14 @@ jobs:
           }
           $probeDirectory = Join-Path $isolation 'probe'
           New-Item -ItemType Directory -Path $probeDirectory | Out-Null
-          # Anchor the probe path while leaving the candidate workspace grants on child directories.
           & icacls $isolation /deny "${identity}:(WD,AD,WEA,WA,DE,DC,WDAC,WO)" /Q | Out-Null
           if ($LASTEXITCODE) { throw 'Unable to protect the probe directory entry' }
           Protect-Directory $probeDirectory '(WD,AD,WEA,WA,DE,DC,WDAC,WO)' $writeMask
           & icacls $probeDirectory /grant:r "${identity}:(OI)(CI)RX" /Q | Out-Null
           if ($LASTEXITCODE) { throw 'Unable to grant candidate probe read access' }
-          $warmup = Join-Path $isolation 'warmup'
-          $packageCache = Join-Path $isolation 'upm'
-          $temp = Join-Path $isolation 'temp'
-          $profile = Join-Path $isolation 'profile'
-          $roaming = Join-Path $profile 'AppData/Roaming'
-          $local = Join-Path $profile 'AppData/Local'
+          $warmup = Join-Path $isolation 'warmup'; $packageCache = Join-Path $isolation 'upm'; $temp = Join-Path $isolation 'temp'
+          $profile = Join-Path $isolation 'profile'; $roaming = Join-Path $profile 'AppData/Roaming'; $local = Join-Path $profile 'AppData/Local'
           New-Item -Type Directory -Path $packageCache,$temp,$roaming,$local,"$warmup/Assets" -Force | Out-Null
-          # Only reviewed, locked registry inputs are visible during online warmup.
           $source = Join-Path $env:GITHUB_WORKSPACE 'candidate'
           New-Item -ItemType Directory -Path "$warmup/Packages","$warmup/ProjectSettings" -Force | Out-Null
           foreach ($leaf in @('Packages/manifest.json','Packages/packages-lock.json','ProjectSettings/ProjectVersion.txt')) {
@@ -1037,11 +1065,9 @@ jobs:
             exit 74
           } finally { $socket.Dispose() }
           '@
-          $probe = $probe.Replace('PROBE_IP', $probeIP.IPAddressToString)
-          $probePath = Join-Path $probeDirectory 'probe.ps1'
+          $probe = $probe.Replace('PROBE_IP', $probeIP.IPAddressToString); $probePath = Join-Path $probeDirectory 'probe.ps1'
           Set-Content -LiteralPath $probePath -Value $probe -Encoding utf8
-          $probeArgs = @('-NoLogo','-NoProfile','-NonInteractive','-File',$probePath)
-          $shell = Join-Path $PSHOME 'pwsh.exe'
+          $probeArgs = @('-NoLogo','-NoProfile','-NonInteractive','-File',$probePath); $shell = Join-Path $PSHOME 'pwsh.exe'
           if ((Invoke-CandidateProcess $shell $probeDirectory $probeArgs 15) -ne 0) {
             throw 'Firewall probe destination was unreachable before applying the block'
           }
@@ -1095,14 +1121,12 @@ jobs:
             } finally {
               Disable-LocalUser -Name $name
               Stop-Candidate $user.SID.Value
-              $changed = @(Find-TrackedChanges)
-              $diagnostic = Get-Item -LiteralPath "$env:RUNNER_TEMP/android-diagnostic"
+              $changed = @(Find-TrackedChanges); $diagnostic = Get-Item -LiteralPath "$env:RUNNER_TEMP/android-diagnostic"
               $entries = @('Assets/Settings/AscentURP.asset','Assets/Settings/AscentURPGlobalSettings.asset')
               if ($env:PURPOSE -ceq 'diagnose') {
                 foreach ($path in ($changed | Where-Object { $_ -cin $entries })) {
                   if (!(Test-Path -LiteralPath "$project/$path" -PathType Leaf)) { throw 'URP asset was deleted' }
-                  $before = "$source/$path"
-                  $after = "$project/$path"
+                  $before = "$source/$path"; $after = "$project/$path"
                   if ((Get-Item -LiteralPath $after).Length -gt 1048576 -or
                       (Get-Content -LiteralPath $after -TotalCount 1) -cne '%YAML 1.1') { throw 'Unexpected URP asset content' }
                   $patch = & "$gitRoot/cmd/git.exe" --no-pager diff --no-index --no-ext-diff --no-textconv -- $before $after
@@ -1132,11 +1156,9 @@ jobs:
         working-directory: ${{ runner.temp }}
         run: |
           $ErrorActionPreference = 'Stop'
-          $systemModules = "$env:SystemRoot/System32/WindowsPowerShell/v1.0/Modules"
-          $env:PSModulePath = "$PSHOME/Modules;$systemModules"
+          $systemModules = "$env:SystemRoot/System32/WindowsPowerShell/v1.0/Modules"; $env:PSModulePath = "$PSHOME/Modules;$systemModules"
           if ($env:ISOLATION) {
-            $name = Split-Path $env:ISOLATION -Leaf
-            $account = Get-LocalUser | Where-Object Name -CEQ $name
+            $name = Split-Path $env:ISOLATION -Leaf; $account = Get-LocalUser | Where-Object Name -CEQ $name
             if ($account) {
               Disable-LocalUser -SID $account.SID
               . (Join-Path $env:RUNNER_TEMP 'stop-candidate.ps1')
@@ -1147,19 +1169,12 @@ jobs:
             throw 'Licensing client digest mismatch before return'
           }
           $start = [Diagnostics.ProcessStartInfo]::new($env:UNITY_LICENSING_CLIENT_PATH)
-          $start.UseShellExecute = $false
-          $start.WorkingDirectory = $env:RUNNER_TEMP
-          $start.Arguments = '--return-ulf'
-          $start.RedirectStandardOutput = $true
-          $start.RedirectStandardError = $true
+          $start.UseShellExecute = $false; $start.WorkingDirectory = $env:RUNNER_TEMP
+          $start.Arguments = '--return-ulf'; $start.RedirectStandardOutput = $true; $start.RedirectStandardError = $true
           $return = [Diagnostics.Process]::Start($start)
           try {
-            $null = $return.StandardOutput.BaseStream.CopyToAsync([IO.Stream]::Null)
-            $null = $return.StandardError.BaseStream.CopyToAsync([IO.Stream]::Null)
-            if (!$return.WaitForExit(120000)) {
-              $return.Kill($true)
-              throw 'Unity license return timed out'
-            }
+            $null = $return.StandardOutput.BaseStream.CopyToAsync([IO.Stream]::Null); $null = $return.StandardError.BaseStream.CopyToAsync([IO.Stream]::Null)
+            if (!$return.WaitForExit(120000)) { $return.Kill($true); throw 'Unity license return timed out' }
             $returnCode = $return.ExitCode
           } finally { $return.Dispose() }
           Get-Process Unity.Licensing.Client -ErrorAction SilentlyContinue | ForEach-Object {
@@ -1174,34 +1189,26 @@ jobs:
         shell: C:\PROGRA~1\PowerShell\7\pwsh.exe -NoLogo -NoProfile -NonInteractive -Command "& ([scriptblock]::Create([IO.File]::ReadAllText('{0}')))"
         working-directory: ${{ runner.temp }}
         run: |
-          $ErrorActionPreference = 'Stop'
-          $env:PSModulePath = "$PSHOME/Modules;$env:SystemRoot/System32/WindowsPowerShell/v1.0/Modules"
+          $ErrorActionPreference = 'Stop'; $env:PSModulePath = "$PSHOME/Modules;$env:SystemRoot/System32/WindowsPowerShell/v1.0/Modules"
           if ((Get-FileHash -LiteralPath $env:UNITY_LICENSING_CLIENT_PATH).Hash -ne $env:LICENSE_CLIENT_SHA256) {
             throw 'Licensing client digest mismatch before verification'
           }
           $start = [Diagnostics.ProcessStartInfo]::new($env:UNITY_LICENSING_CLIENT_PATH)
-          $start.UseShellExecute = $false
-          $start.WorkingDirectory = $env:RUNNER_TEMP
+          $start.UseShellExecute = $false; $start.WorkingDirectory = $env:RUNNER_TEMP
           $start.Arguments = '--showEntitlements'
-          $start.RedirectStandardOutput = $true
-          $start.RedirectStandardError = $true
+          $start.RedirectStandardOutput = $true; $start.RedirectStandardError = $true
           $query = [Diagnostics.Process]::Start($start)
           try {
             $buffer = [char[]]::new(65537)
-            $read = $query.StandardOutput.ReadBlockAsync($buffer, 0, $buffer.Length)
-            $null = $query.StandardError.BaseStream.CopyToAsync([IO.Stream]::Null)
-            if (!$query.WaitForExit(30000)) {
-              $query.Kill($true)
-              throw 'Licensing Client query timed out'
-            }
+            $read = $query.StandardOutput.ReadBlockAsync($buffer, 0, $buffer.Length); $null = $query.StandardError.BaseStream.CopyToAsync([IO.Stream]::Null)
+            if (!$query.WaitForExit(30000)) { $query.Kill($true); throw 'Licensing Client query timed out' }
             if ($query.ExitCode) { throw "Licensing Client query failed (exit $($query.ExitCode))" }
             if (!$read.Wait(5000) -or $read.Result -ge $buffer.Length) { throw 'Licensing Client query failed' }
             $output = [string]::new($buffer, 0, $read.Result).Trim()
           } finally { $query.Dispose() }
           $digest = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData(
             [Text.Encoding]::UTF8.GetBytes($output))).ToLowerInvariant()
-          $grant = Join-Path $env:ProgramData 'Unity/Unity_lic.ulf'
-          $grantExists = Test-Path -LiteralPath $grant
+          $grant = Join-Path $env:ProgramData 'Unity/Unity_lic.ulf'; $grantExists = Test-Path -LiteralPath $grant
           if (!$output -or $digest -cne $env:EXPECTED_EMPTY_SEAT -or $grantExists) {
             throw "Unable to verify the released seat (observed empty-seat digest $digest, grant exists $grantExists)"
           }
@@ -1225,8 +1232,7 @@ jobs:
         if: always() && inputs.purpose != 'preflight' && steps.android-build.outcome != 'success' && env.ANDROID_MONITOR != ''
         working-directory: ${{ runner.temp }}
         run: |
-          $ErrorActionPreference = 'Stop'
-          $markers = '(?i)IL2CPP|Gradle|CMake|Prefab|UnityLinker|Bee|AAPT2|D8|R8|NDK|SDK|OutOfMemoryError|' +
+          $ErrorActionPreference = 'Stop'; $markers = '(?i)IL2CPP|Gradle|CMake|Prefab|UnityLinker|Bee|AAPT2|D8|R8|NDK|SDK|OutOfMemoryError|' +
             'Could not resolve|No cached version|Execution failed for task|Unqualified Android Gradle task selector|' +
             '\b(?:CS|LNK)[0-9]{4,5}\b'
           $details = '(?<![\w:/.-])(?:[a-zA-Z0-9_.-]+:[a-zA-Z0-9_.-]+:[0-9][a-zA-Z0-9_.+-]*|' +
@@ -1234,8 +1240,7 @@ jobs:
           $compilerFile = '(?i)(?:^|[/\\])([a-z0-9_.-]{1,96}\.cs)(?=\([0-9,]+\):[ ]+error CS[0-9]{4,5}\b)'
           $paths = '(?i)(?:[a-z]:[\\/]|\\\\|(?<![\w/])/(?:Users|home|tmp|var)/).*?(?= (?:[''"])?' + $details + '|$)'
           function Clean-Diagnostic([string]$Text) {
-            $first = ($Text -split '[\r\n\u0085\u2028\u2029]', 2)[0]
-            $clean = $first -creplace '[^ -~]', '?' -replace '(?i)https?://\S+', '[redacted]'
+            $first = ($Text -split '[\r\n\u0085\u2028\u2029]', 2)[0]; $clean = $first -creplace '[^ -~]', '?' -replace '(?i)https?://\S+', '[redacted]'
             $clean -replace '(?i)\b(?:gh[pousr]_|github_pat_|eyJ)\S+', '[redacted]' -replace $paths, '[path]'
           }
           $evidence = foreach ($leaf in @('outputs/Editor.log','temp/Setup.log')) {
@@ -1250,8 +1255,7 @@ jobs:
               if ($line -notmatch '(?i)error|fail|exception|could not|no cached|unqualified android gradle task selector') { continue }
               $compiler = [regex]::Match(($line -split '[\r\n\u0085\u2028\u2029]', 2)[0],$compilerFile)
               $text = if ($compiler.Success) { $line.Substring($compiler.Index + $compiler.Length) } else { $line }
-              $clean = Clean-Diagnostic $text
-              $terms = @([regex]::Matches($clean,$markers).Value | Select-Object -Unique -First 8)
+              $clean = Clean-Diagnostic $text; $terms = @([regex]::Matches($clean,$markers).Value | Select-Object -Unique -First 8)
               $fields = @([regex]::Matches($clean,$details).Value | Where-Object Length -le 100 | Select-Object -Unique -First 3)
               $file = Clean-Diagnostic $compiler.Groups[1].Value
               if ($terms.Count -or $fields.Count) { @{log=$leaf; markers=$terms; details=$fields; file=$file} }
@@ -1280,8 +1284,7 @@ jobs:
         if: success() && inputs.purpose == 'build' && steps.verify-seat.outcome == 'success'
         run: |
           $ErrorActionPreference = 'Stop'
-          $lock = Get-Content "$env:RUNNER_TEMP/android-lock.json" -Raw | ConvertFrom-Json
-          $raw = Join-Path $env:ISOLATION 'outputs/raw.apk'
+          $lock = Get-Content "$env:RUNNER_TEMP/android-lock.json" -Raw | ConvertFrom-Json; $raw = Join-Path $env:ISOLATION 'outputs/raw.apk'
           for ($node = $raw; $node; $node = Split-Path $node) {
             $item = Get-Item -LiteralPath $node -Force
             if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'APK path redirected' }
@@ -1300,13 +1303,11 @@ jobs:
                 ($libraries | Where-Object FullName -CNotLike 'lib/arm64-v8a/*')) { throw 'Unexpected APK ABI' }
           } finally { $archive.Dispose() }
           $tools = Join-Path $env:ANDROID_ROOT "SDK/build-tools/$($lock.buildTools)"
-          $env:JAVA_HOME = Join-Path $env:ANDROID_ROOT 'OpenJDK'
-          $badging = & "$tools/aapt.exe" dump badging $raw
+          $env:JAVA_HOME = Join-Path $env:ANDROID_ROOT 'OpenJDK'; $badging = & "$tools/aapt.exe" dump badging $raw
           if ($LASTEXITCODE -or !($badging -cmatch "^package: name='com\.khalid\.sandspire' ") -or
               "sdkVersion:'26'" -cnotin $badging -or "targetSdkVersion:'36'" -cnotin $badging) { throw 'APK package or SDK contract differs' }
           $stage = New-Item -ItemType Directory -Path "$env:RUNNER_TEMP/android-apk"
-          $apk = Join-Path $stage.FullName 'Sandspire.apk'
-          $key = Join-Path $env:RUNNER_TEMP 'android-dev.p12'
+          $apk = Join-Path $stage.FullName 'Sandspire.apk'; $key = Join-Path $env:RUNNER_TEMP 'android-dev.p12'
           try {
             $env:DEV_PASS = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
             $keyArgs = @('-genkeypair','-alias','sandspire-dev','-keyalg','RSA','-keysize','2048',
