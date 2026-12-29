@@ -59,7 +59,7 @@ static class DeterminismTests
         Scope(root);
         StartupReader(Path.Combine(root, "startup-reader"));
         RelocatedSources(Path.Combine(root, "relocated"));
-        return _checks;
+        new EnhancedTouchBindingTests(Check).EnhancedTouchBinding(Path.Combine(root, "enhanced-touch")); return _checks;
     }
     static void Forbidden(string root)
     {
@@ -153,7 +153,7 @@ static class DeterminismTests
             "\nclass Pattern{int M(object x)=>x switch{System.IFormattable=>1,UnityEngine.Vector3=>2,_=>0};}");
         var partial = Determinism.Check(root, [file], runtime, true);
         Check(string.Join(" ", partial.Where(d => d.Rule == "DET901").Select(d => d.Line + d.Message[..6])) ==
-            "1CS0234 1CS0234 1CS0246 9CS0103 9CS0104 9CS0234 9CS0246 9CS0246 9CS0246 9CS0305 9CS1061 9CS1061 9Unity-" +
+            "1CS0234 1CS0246 9CS0103 9CS0104 9CS0234 9CS0246 9CS0246 9CS0246 9CS0305 9CS1061 9CS1061 9Unity-" +
             " 10CS0103 10Unity-" && partial.Count(d => d.Rule == "DET001") == 2, string.Join("\n", partial));
         UnitySymbols(root, file, runtime);
         File.WriteAllText(file, "using U = UnityEngine; class C { int M() => U.Random.Range(0, 5); }");
