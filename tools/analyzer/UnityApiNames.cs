@@ -34,6 +34,7 @@ internal static class UnityApiNames
         {
             BaseTypeSyntax => type.Name is not ("MonoBehaviour" or "ScriptableObject") || !FromSurface(type),
             TypeArgumentListSyntax args => !KnownTypeArgument(model.GetSymbolInfo(args.Parent).Symbol),
+            ForEachStatementSyntax loop => !KnownTouchEnumeration(model, loop),
             _ => true
         };
     }
@@ -55,7 +56,6 @@ internal static class UnityApiNames
         if (symbol is INamespaceOrTypeSymbol or IDiscardSymbol || model.GetAliasInfo(expression) != null) return false;
         return !SupportedConsumer(model, expression);
     }
-
     static bool IsUnqualified(SimpleNameSyntax name) => name.Parent switch
     {
         QualifiedNameSyntax qualified => qualified.Left == name,
@@ -82,14 +82,12 @@ internal static class UnityApiNames
     static bool DeclaredInScope(ISymbol scope, ISymbol symbol) => scope?.ContainingType is { } type &&
         (SymbolEqualityComparer.Default.Equals(type, symbol) ||
          SymbolEqualityComparer.Default.Equals(type, symbol.ContainingType));
-
     static bool EnclosingUnityBase(ISymbol scope)
     {
         for (var type = scope?.ContainingType; type != null; type = type.ContainingType)
             if (UnityBase(type)) return true;
         return false;
     }
-
     static bool ConflictingImport(SemanticModel model, SimpleNameSyntax name, ISymbol scope, ISymbol symbol)
     {
         var imports = SurfaceImports(model, name);
@@ -100,7 +98,6 @@ internal static class UnityApiNames
     static IEnumerable<ISymbol> SurfaceImports(SemanticModel model, SyntaxNode node) =>
         model.GetImportScopes(node.SpanStart).SelectMany(scope => scope.Imports)
             .Select(import => import.NamespaceOrType).Where(ContainsSurface);
-
     static bool UncertainOverload(SemanticModel model, InvocationExpressionSyntax call)
     {
         var method = model.GetSymbolInfo(call).Symbol as IMethodSymbol;
@@ -116,8 +113,13 @@ internal static class UnityApiNames
         expression is SimpleNameSyntax or MemberAccessExpressionSyntax &&
         expression.Parent is not (InvocationExpressionSyntax or MemberAccessExpressionSyntax) &&
         model.GetSymbolInfo(expression).Symbol is IMethodSymbol { MethodKind: MethodKind.Ordinary } method &&
-        (FromSurface(method) || DependsOnUnity(method.ReturnType) ||
+        !IsFingerEventHandler(model, expression) && (FromSurface(method) || DependsOnUnity(method.ReturnType) ||
          method.Parameters.Any(parameter => DependsOnUnity(parameter.Type)));
+
+    static bool IsFingerEventHandler(SemanticModel model, ExpressionSyntax expression) =>
+        expression.Parent is AssignmentExpressionSyntax assignment &&
+        model.GetSymbolInfo(assignment.Left).Symbol is IEventSymbol evt && FromSurface(evt) &&
+        evt.ContainingType.ContainingNamespace.ToDisplayString() == "UnityEngine.InputSystem.EnhancedTouch";
 
     // These names have no competing declarations in the pinned imports and base types.
     static bool KnownImport(INamedTypeSymbol type) => type != null && (DeterminismSymbols.MetadataType(type) is
@@ -160,19 +162,28 @@ internal static class UnityApiNames
         ArgumentSyntax { Parent.Parent: InvocationExpressionSyntax call } => KnownArgument(model, call),
         BinaryExpressionSyntax binary => KnownEnumComparison(model, binary),
         AwaitExpressionSyntax awaiter => KnownAwaiter(model.GetAwaitExpressionInfo(awaiter).GetAwaiterMethod),
-        AssignmentExpressionSyntax assignment => IsDiscard(model, assignment),
         ExpressionStatementSyntax when expression is AssignmentExpressionSyntax assignment
             => IsDiscard(model, assignment),
+        _ => SupportedTouchConsumer(model, expression)
+    };
+    static bool SupportedTouchConsumer(SemanticModel model, ExpressionSyntax expression) => expression.Parent switch
+    {
+        ElementAccessExpressionSyntax index when index.Expression == expression
+            => FromSurface(model.GetSymbolInfo(index).Symbol),
+        ForEachStatementSyntax loop when loop.Expression == expression
+            => KnownTouchEnumeration(model, loop),
+        AssignmentExpressionSyntax assignment => IsDiscard(model, assignment) ||
+            IsFingerEventHandler(model, expression),
         _ => false
     };
-
+    static bool KnownTouchEnumeration(SemanticModel model, ForEachStatementSyntax loop) =>
+        model.GetForEachStatementInfo(loop) is { ElementConversion.IsIdentity: true } info &&
+        FromSurface(info.GetEnumeratorMethod);
     static bool KnownAwaiter(IMethodSymbol method) => method is { ReducedFrom: null } && FromSurface(method);
-
     static bool KnownConstruction(SemanticModel model, ExpressionSyntax expression) =>
         model.GetSymbolInfo(expression).Symbol is IMethodSymbol ctor &&
         FromSurface(ctor) && ctor.ContainingType.Name == "GameObject" &&
         ctor.Parameters.Length == 1 && ctor.Parameters[0].Type.SpecialType == SpecialType.System_String;
-
     static bool KnownInitializer(SemanticModel model, ExpressionSyntax expression, VariableDeclarationSyntax decl)
     {
         if (!decl.Type.IsVar) return false;
@@ -235,6 +246,7 @@ internal static class UnityApiNames
             public class ScriptableObject : Object { }
             [AttributeUsage(AttributeTargets.Class, AllowMultiple = false, Inherited = false)]
             public sealed class CreateAssetMenuAttribute : Attribute { }
+            public struct Vector2 { private float storage; }
             public struct Vector3 { private float storage; }
             public struct Touch { private int storage; }
             public struct Mathf
@@ -268,6 +280,51 @@ internal static class UnityApiNames
             }
         }
         """ + "\n" + AsyncSurface + """
+        namespace UnityEngine.InputSystem { public enum TouchPhase { None, Began, Moved, Ended, Canceled, Stationary } }
+        namespace UnityEngine.InputSystem.EnhancedTouch
+        {
+            public static class EnhancedTouchSupport
+            {
+                public static void Enable() => throw null;
+                public static void Disable() => throw null;
+            }
+            public class Finger
+            {
+                internal Finger() { }
+                public int index => throw null;
+                public Touch currentTouch => throw null;
+            }
+            public struct Touch
+            {
+                public static Utilities.ReadOnlyArray<Touch> activeTouches => throw null;
+                public static event Action<Finger> onFingerDown, onFingerMove, onFingerUp;
+                public int touchId => throw null;
+                public TouchPhase phase => throw null;
+                public Vector2 screenPosition => throw null;
+                public Vector2 startScreenPosition => throw null;
+            }
+        }
+        namespace UnityEngine.InputSystem.Utilities
+        {
+            using System.Collections;
+            using System.Collections.Generic;
+            public struct ReadOnlyArray<T> : IReadOnlyList<T>
+            {
+                public int Count => throw null;
+                public T this[int index] => throw null;
+                public Enumerator GetEnumerator() => throw null;
+                IEnumerator<T> IEnumerable<T>.GetEnumerator() => throw null;
+                IEnumerator IEnumerable.GetEnumerator() => throw null;
+                public struct Enumerator : IEnumerator<T>
+                {
+                    public T Current => throw null;
+                    object IEnumerator.Current => throw null;
+                    public bool MoveNext() => throw null;
+                    public void Reset() => throw null;
+                    public void Dispose() => throw null;
+                }
+            }
+        }
         namespace UnityEngine.Networking
         {
             public class UnityWebRequestAsyncOperation : AsyncOperation { }
