@@ -38,3 +38,18 @@
     decision](https://github.com/KhalidWorks/sandspire/issues/12#issuecomment-8028401418), [Sandspire dependency policy at base](https://github.com/KhalidWorks/sandspire/blob/dfba5e5342070c8ee76f4e4e3889fc65711621ff/docs/DEPENDENCIES.md).
   - Resolver dossier SHA-256: `4eddcf8356d47fdff17bc993eb46d4cd577d595079b2cdf064f3b32e61041a5d`
   - Resolver run: `51426174204`
+
+- `com.unity.nuget.newtonsoft-json@3.2.2` — Approved for `PR-014B`.
+  - Transitive pins: none
+  - license: حزمة Unity تخضع لـUnity Companion License للمشاريع المعتمدة على Unity، ومكتبة Json.NET المضمّنة مرخّصة بـMIT. تُسجّل الرخصتان في THIRD_PARTY_NOTICES.md.
+  - unity 6000 6: حزمة Unity Registry الرسمية، وتصرّح بيانات الإصدار بحد أدنى Unity 2018.4. يُرجّح توافقها مع 6000.6.10f1 بناءً على بيانات الحزمة وتوزيع Unity الرسمي. لم يُشغّل المحرر للتحقق. يُضاف Newtonsoft.Json.dll إلى precompiledReferences في Sandspire.Content عبر المولد مع إبقاء noEngineReferences مفعّلًا.
+  - il2cpp: توفّر Unity نسخة AOT مخصّصة لأهداف IL2CPP. القراءة المباشرة بـJsonTextReader والتحقق الصريح من الحقول يحدّان من الاعتماد على Reflection ومن مخاطر حذف الأنواع. لم يُختبر القارئ في بناء IL2CPP لهذا المشروع.
+  - android: تُستخدم نسخة AOT المدارة في بناء Android IL2CPP على ARM64. الحزمة لا تتطلب تبعية Android أصلية أو وحدة Unity مدمجة، ويظل التحقق على جهاز المشروع بإعدادات min SDK 26 وtarget SDK 36 معلقًا.
+  - maintenance: Unity تصون تغليف UPM ونسختَي Editor وAOT. بيانات الإصدار 3.2.2 توثّق إصلاح DLL عند الترجمة مع .NET Standard 2.0، وتحدد Json.NET 13.0.2 بوصفه الإصدار المضمّن. يُراجع هذا الإصدار المضمّن عند مراجعة التصحيحات.
+  - size: تضم الحزمة نسختَي Editor وAOT من DLL مُدار. أثر Android يتحدد بما يحتفظ به UnityLinker وما يحوّله IL2CPP ضمن البناء النهائي. لم يُقَس فرق حجم APK أو AAB.
+  - why: تطابق الإصدار المطلوب والمصدر المسموح في docs/DEPENDENCIES.md. تضيف طبقة Sandspire اسم الملف إلى مسار الحقل والسطر والعمود اللذين يتيحهما القارئ. يتطلب العقد الصارم رفض المفاتيح المكررة والتحقق من أسماء الحقول وأنواع القيم، وفحص الصياغة لمنع امتدادات يقبلها JsonTextReader مثل علامات الاقتباس المفردة والفواصل الختامية. بيانات package.json للإصدار المحدد لا تعلن dependencies، وتسجّل حزمة
+    الاختبارات في relatedPackages فقط. لا يوجد إدخال للحزمة أو طلب عابر لها في Packages/packages-lock.json الحالي، لذلك لا توجد إصدارات تبعيات مطلوبة أو محلولة لإدراجها.
+  - sources: [وثائق Unity للحزمة 3.2.2](https://docs.unity3d.com/Packages/com.unity.nuget.newtonsoft-json@3.2/manual/index.html)، [بيانات package.json للإصدار المحدد، نسخة مطابقة منشورة في مرآة](https://raw.githubusercontent.com/needle-mirror/com.unity.nuget.newtonsoft-json/3.2.2/package.json)، [سجل تغييرات Unity ودعم
+    AOT](https://docs.unity3d.com/Packages/com.unity.nuget.newtonsoft-json@3.2/changelog/CHANGELOG.html)، [رخصة حزمة Unity](https://docs.unity3d.com/Packages/com.unity.nuget.newtonsoft-json@3.2/license/LICENSE.html)، [رخصة Json.NET 13.0.2](https://github.com/JamesNK/Newtonsoft.Json/blob/13.0.2/LICENSE.md)، [قيود
+    IL2CPP](https://docs.unity3d.com/6000.0/Documentation/Manual/scripting-restrictions.html)، [متطلبات Android في Unity 6000.6](https://docs.unity3d.com/6000.6/Documentation/Manual/android-requirements-and-compatibility.html)، [مصدر JsonTextReader للإصدار 13.0.2](https://raw.githubusercontent.com/JamesNK/Newtonsoft.Json/13.0.2/Src/Newtonsoft.Json/JsonTextReader.cs)، [خصائص تشخيص
+    JsonReaderException](https://www.newtonsoft.com/json/help/html/Properties_T_Newtonsoft_Json_JsonReaderException.htm)، [رفض المفاتيح المكررة](https://www.newtonsoft.com/Json/help/html/T_Newtonsoft_Json_Linq_DuplicatePropertyNameHandling.htm).
