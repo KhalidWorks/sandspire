@@ -43,7 +43,22 @@ $env:PSModulePath = "$PSHOME/Modules;$env:SystemRoot/System32/WindowsPowerShell/
 $release = 'https://download.unity3d.com/download_unity/40e81493c67d'
 $editorUrl = "$release/Windows64EditorInstaller/UnitySetup64-6000.6.10f1.exe"
 $androidUrl = "$release/TargetSupportInstaller/UnitySetup-Android-Support-for-Editor-6000.6.10f1.exe"
-$client = $env:AUDIT_CLIENT
+$editorExe = "$root/audit-editor.exe"
+$editor = Download $editorUrl $editorExe
+Require ($editor -ceq $env:AUDIT_EDITOR) 'Editor pin differs'
+function Publisher($Path) {
+  $sig = Get-AuthenticodeSignature -LiteralPath $Path
+  Require ($sig.Status -eq 'Valid') 'Invalid Unity signature'
+  $sig.SignerCertificate.GetCertHashString([Security.Cryptography.HashAlgorithmName]::SHA256).ToLowerInvariant()
+}
+$editorPublisher = Publisher $editorExe
+$install = Join-Path $env:ProgramFiles 'SandspireAuditUnity'
+$setup = Start-Process $editorExe -ArgumentList "/S /D=$install" -PassThru
+if (!$setup.WaitForExit(1200000)) { $setup.Kill($true); throw 'Audit Editor installation timed out' }
+Require (!$setup.ExitCode) 'Audit Editor installation failed'
+$client = Sha "$install/Editor/Data/Resources/Licensing/Client/Unity.Licensing.Client.exe"
+Require ($client -ceq $env:AUDIT_CLIENT) 'Installed client pin differs'
+Remove-Item -LiteralPath $editorExe
 if ($env:AUDIT_MEASURE -ceq 'true') {
   $androidExe = "$root/audit-android.exe"
   $android = Download $androidUrl $androidExe
