@@ -52,14 +52,15 @@ namespace Sandspire.Tests.Core
         [TestCase(true)]
         public void Sweep_ClipsAtFirstBarrier(bool corner)
         {
-            Add(BarrierLayer, 5, new Vector3(2.05f, 0f), new Vector3(0.1f, 8f, 3f));
+            Add(BarrierLayer, 5, new Vector3(2.05f, 0f), new Vector3(0.1f, corner ? 8f : 0.2f, 3f));
             if (corner) Add(BarrierLayer, 1, new Vector3(0f, 2.05f), new Vector3(8f, 0.1f, 3f));
             Add(TargetLayer, 2, new Vector3(3f, corner ? 3f : 0f), Vector3.one * 0.2f);
             Add(TargetLayer, 4, new Vector3(1f, corner ? 1f : 0f), Vector3.one * 0.2f);
             Add(TargetLayer, 3, new Vector3(0.5f, corner ? 0.5f : 0f), Vector3.one * 0.2f);
             var solver = new CollisionSweep(MakeWorld());
             var contacts = new CollisionCandidate[3];
-            Assert.That(solver.TrySweep(Query(0f, 0f, new Vec2(4f, corner ? 4f : 0f)),
+            var query = Query(0f, 0f, new Vec2(4f, corner ? 4f : 0f), corner ? 0f : 1f);
+            Assert.That(solver.TrySweep(query,
                 contacts, new CollisionCandidate[3], out var result), Is.True);
             Assert.That(result.Displacement.X, Is.EqualTo(1.75f).Within(0.001f));
             Assert.That(result.Barrier.EntityId.Sequence, Is.EqualTo(corner ? 1 : 5));
@@ -152,11 +153,11 @@ namespace Sandspire.Tests.Core
             return collider;
         }
 
-        private static CollisionQuery Query(float x, float y, Vec2 step)
+        private static CollisionQuery Query(float x, float y, Vec2 step, float extraHeight = 0f)
         {
             var center = new Vec2(x, y);
             var half = new Vec2(0.25f, 0.25f);
-            return new CollisionQuery(center, step, center - half, center + half);
+            return new CollisionQuery(center, step, center - half, center + half + new Vec2(0f, extraHeight));
         }
     }
 }

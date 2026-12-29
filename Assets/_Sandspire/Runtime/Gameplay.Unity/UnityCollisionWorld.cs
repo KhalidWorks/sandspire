@@ -54,7 +54,8 @@ namespace Sandspire.Gameplay.Unity
             Vec2 half = (query.BoundsMax - query.BoundsMin) * 0.5f;
             float radius = Mathf.Min(half.X, half.Y);
             if (!(radius > 0f)) throw new ArgumentException("Sweep bounds require positive extents.", nameof(query));
-            Vec2 center = query.BoundsMin + half, step = query.RequestedDisplacement;
+            // Keep the sweep sphere and support probe aligned to the same lower edge.
+            Vec2 center = query.BoundsMin + new Vec2(half.X, radius), step = query.RequestedDisplacement;
             CollisionBarrier barrier = default;
             int written = 0;
             for (int i = 0; i < _motion.Length; i++)
@@ -71,8 +72,7 @@ namespace Sandspire.Gameplay.Unity
                     _motion[i].Delta, hit.TimeOfImpact);
             }
 
-            Vec2 foot = center + step + new Vec2(0f, radius - half.Y);
-            return ProbeSupport(foot, radius, out SupportContact support)
+            return ProbeSupport(center + step, radius, out SupportContact support)
                 ? new CollisionResult(barrier, support, written, false)
                 : Incomplete;
         }
