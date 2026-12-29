@@ -19,8 +19,7 @@ namespace Sandspire.Tests.Core
         public void SafeArea_ClassifiesWalkAndAimAtBoundaries()
         {
             var f = new Fixture(hold: 0.25);
-            foreach (var (x, y) in new[] { (99, 50), (200, 50), (100, 150) })
-                f.Frame(At(Down, x, y));
+            f.Frame(At(Down, 99, 50), At(Down, 200, 50), At(Down, 100, 150));
             f.Frame(At(Move, 100, 50, (0, 1)));
             Assert.That(f.Commands, Is.Empty);
             f.Frame(At(Down, 100, 50), At(Move, 101, 50, (0, 0.125)), At(Move, 103, 50), At(Move, 100, 50, (0, 1)));
@@ -30,8 +29,7 @@ namespace Sandspire.Tests.Core
             Assert.That(f.Commands.ConvertAll(c => c.Walk),
                 Is.EqualTo(new[] { Walk.Left, Walk.Neutral, Walk.Right, Walk.Neutral }));
             f.Frame(At(Down, 150, 79), At(Move, 156, 79, (0, 1)));
-            Assert.That(f.Commands.GetRange(4, f.Commands.Count - 4).ConvertAll(c => c.Kind),
-                Is.EqualTo(new[] { Kind.AimStart }));
+            Assert.That(f.Kinds.GetRange(4, f.Commands.Count - 4), Is.EqualTo(new[] { Kind.AimStart }));
         }
         [TestCase(End), TestCase(Cancel)]
         public void UiDown_IsIsolatedUntilEndOrCancel(Phase end)
@@ -65,25 +63,30 @@ namespace Sandspire.Tests.Core
             Assert.That(f.Commands.ConvertAll(c => c.SampleId), Is.EqualTo(f.Marks).And.Unique);
             Assert.That(f.Marks, Has.None.EqualTo(default(InputSampleId)));
         }
-        [TestCase("touch"), TestCase("focus"), TestCase("layout"), TestCase("reset")]
-        public void Cancellation_ClearsHeldStateWithoutRelease(string cause)
+        [TestCase("touch", false, 0, Kind.AimStart, Kind.AimCancel)]
+        [TestCase("focus", false, 1, Kind.AimCancel), TestCase("layout", false, 1, Kind.AimCancel)]
+        [TestCase("reset", false, 0, Kind.AimStart), TestCase("focus", true, 2), TestCase("layout", true, 2)]
+        public void Cancellation_ClearsHeldStateWithoutRelease(string cause, bool release, int rejected,
+            params Kind[] expected)
         {
-            var f = new Fixture();
-            f.Frame(At(Down, 150, 100), At(Move, 156, 100));
+            var f = new Fixture(realHost: true);
+            if (release) f.Host.RequestHitStop(2 * Step);
+            f.Frame(At(Down, 150, 100), At(release ? End : Move, 156, 100));
+            f.Host.Tick(rejected == 1 ? 0 : Step);
+            Assert.That(f.Rejected, Is.Zero);
             if (cause == "touch") f.Frame(At(Cancel, 160, 100));
-            if (cause == "focus") f.Input.FocusChanged(false);
-            if (cause == "layout") f.Input.InvalidateLayout();
             if (cause == "reset") f.Input.ResetTraining(default);
-            f.Input.FocusChanged(true);
+            if (cause == "focus") { f.Input.FocusChanged(false); f.Input.FocusChanged(true); }
+            if (cause == "layout") { f.Width++; f.Input.Sample(0); }
             f.Frame(At(End, 160, 100), At(Down, 150, 50));
-            Assert.That(f.Kinds, Is.EqualTo(cause == "reset" ? new[] { Kind.AimStart, Kind.Walk } :
-                new[] { Kind.AimStart, Kind.AimCancel, Kind.Walk }));
+            f.Host.Tick(2 * Step);
+            Assert.That((f.Intent, f.Rejected), Is.EqualTo((Walk.Right, rejected)));
+            Assert.That(f.Routed.ConvertAll(r => r.Command.Kind), Is.EqualTo(expected));
         }
         [TestCase("pause"), TestCase("exit"), TestCase("end")]
         public void Lifecycle_ClearsWalkAndRequiresFreshDown(string boundary)
         {
             var f = new Fixture(realHost: true);
-            IInputSource input = f.Input;
             f.Frame(At(Down, 150, 50));
             f.Host.Tick(Step);
             var initialWalk = f.Intent;
@@ -92,10 +95,10 @@ namespace Sandspire.Tests.Core
             if (boundary == "pause") { f.Host.TrySubmit(SimCommand.Pause()); f.Host.Tick(0); }
             if (boundary == "exit") f.Host.ExitRoom();
             if (boundary == "end") f.Host.EndRun();
-            input.Deactivate();
+            ((IInputSource)f.Input).Deactivate();
             Assert.That((initialWalk, f.Intent, f.Rejected), Is.EqualTo((Walk.Right, Walk.Neutral, 2)));
             f.Rearm(boundary);
-            input.Activate();
+            f.Input.Activate();
             f.Frame(At(Move, 170, 50), At(Down, 110, 50));
             f.Host.Tick(Step);
             Assert.That((f.Intent, f.Routed.Count), Is.EqualTo((Walk.Left, 0)));
@@ -108,12 +111,10 @@ namespace Sandspire.Tests.Core
             f.Frame(At(Down, 150, 100), At(Move, 156, 100), At(End, 160, 95));
             f.Host.Tick(2 * Step);
             f.Host.Tick(0);
-            Assert.That(f.Routed, Is.Empty);
+            Assert.That((f.Routed.Count, f.Rejected), Is.EqualTo((0, 0)));
             f.Host.Tick(2 * Step);
-            Assert.That(f.Routed, Is.EqualTo(new[] {
-                (0, 0, SimCommand.AimStart(246, 0).WithSampleId(f.Marks[0])),
-                (0, 1, SimCommand.AimRelease(410, -205).WithSampleId(f.Marks[1]))
-            }));
+            Assert.That(f.Routed, Is.EqualTo(new[] { (0, 0, SimCommand.AimStart(246, 0).WithSampleId(f.Marks[0])),
+                (0, 1, SimCommand.AimRelease(410, -205).WithSampleId(f.Marks[1])) }));
         }
         [Test]
         public void OverflowAndRejection_ClearCaptureWithoutPhantomRelease()
@@ -129,13 +130,12 @@ namespace Sandspire.Tests.Core
             f.Reject = Kind.AimStart;
             f.Frame(At(End, 160, 50));
             f.Input.Sample(0);
-            Assert.That(f.Kinds, Is.EqualTo(new[] {
-                Kind.Walk, Kind.Walk, Kind.AimCancel, Kind.Walk, Kind.Walk, Kind.AimCancel
-            }));
+            Kind[] expected = { Kind.Walk, Kind.Walk, Kind.AimCancel, Kind.Walk, Kind.Walk, Kind.AimCancel };
+            Assert.That(f.Kinds, Is.EqualTo(expected));
             Assert.That(f.Rejected, Is.EqualTo(2));
         }
-        private static Sample At(Phase phase, float x, float y, (int Id, double Elapsed) pointer = default) =>
-            new Sample(phase, pointer.Id, new Vector2(x, y), pointer.Elapsed);
+        private static Sample At(Phase phase, float x, float y, (int Id, double Elapsed) p = default) =>
+            new(phase, p.Id, new Vector2(x, y), p.Elapsed);
         private sealed class Fixture : IPointerOverUi, IMeasurementProbe, ISimCommandSink
         {
             public readonly TouchInputAdapter Input;
@@ -148,26 +148,26 @@ namespace Sandspire.Tests.Core
             public int Hits { get; private set; }
             public int Rejected { get; private set; }
             public Kind? Reject { get; set; }
+            public int Width { get; set; } = 150;
             private readonly RunManager _run = new RunManager();
             private int _step, _ordinal;
             public Fixture(double hold = 0, bool realHost = false, int capacity = 16)
             {
                 var routes = new SimulationHost.CommandRoutes(w => Intent = w,
                     c => Routed.Add((_step, _ordinal++, c)), () => { }, this);
-                Host = new SimulationHost(_run, new TypedEventBus(), new Log(),
-                    new(routes, () => Intent = Walk.Neutral));
+                Host = new(_run, new TypedEventBus(), new Log(), new(routes, () => Intent = Walk.Neutral));
                 Rearm("end");
                 Input = new TouchInputAdapter(new(0.28f, hold, 0.04f, 0.02f),
-                    (this, realHost ? (ISimCommandSink)Host : this, this), capacity,
-                    () => (new Rect(100, 50, 100, 100), 150));
+                    (this, realHost ? (ISimCommandSink)Host : this, this,
+                        () => { Host.SetDurableSaveWait(true); Host.SetDurableSaveWait(false); }), capacity,
+                    () => (new Rect(100, 50, 100, 100), Width));
                 Input.Activate();
             }
             public void Rearm(string boundary)
             {
                 if (boundary == "end") _run.StartRun(new RunStartRequest(42), new RunId("test"));
                 if (boundary != "pause") Host.Rooms.Enter(1, recordedAttemptToken: "attempt");
-                else Host.TrySubmit(SimCommand.Resume());
-                Host.Tick(0);
+                else { Host.TrySubmit(SimCommand.Resume()); Host.Tick(0); }
             }
             public void Frame(params Sample[] samples)
             {

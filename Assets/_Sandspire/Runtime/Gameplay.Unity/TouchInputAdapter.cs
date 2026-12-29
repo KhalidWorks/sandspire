@@ -17,7 +17,6 @@ namespace Sandspire.Gameplay.Unity
             public readonly int Pointer;
             public readonly Vector2 Position;
             public readonly double Elapsed;
-
             public TouchSample(Phase kind, int pointer, Vector2 position, double elapsed) =>
                 (Kind, Pointer, Position, Elapsed) = (kind, pointer, position, elapsed);
         }
@@ -25,7 +24,7 @@ namespace Sandspire.Gameplay.Unity
         {
             public readonly float WalkBand, Drag, Drift;
             public readonly double Hold;
-
+            // Band is a fraction of safe height, drag of screen width, drift of safe width.
             // Band is a fraction of safe height, drag of screen width, drift of safe width.
             public Settings(float walkBand, double holdSeconds, float drag, float drift) =>
                 (WalkBand, Hold, Drag, Drift) = (walkBand, holdSeconds, drag, drift);
@@ -34,23 +33,23 @@ namespace Sandspire.Gameplay.Unity
         private readonly FixedBuffer<(TouchSample Sample, bool OverUi)> _samples;
         private readonly TouchGesture _gesture;
         private readonly EnhancedTouchFeed _feed;
-        private readonly (IPointerOverUi Ui, ISimCommandSink Sink, IMeasurementProbe Probe) _routes;
+        private readonly (IPointerOverUi Ui, ISimCommandSink Sink, IMeasurementProbe Probe, Action Discard) _routes;
         private readonly Func<(Rect Area, int Width)> _screen;
         private (Rect Area, int Width) _layout;
         private (InputSampleId Id, SimCommand? Walk, SimCommand? Aim) _cleanup;
         private ulong _sequence;
-        private bool _active, _focused, _overflow;
+        private bool _active, _focused, _overflow, _releaseMayBePending;
         public int CapacityFaults { get; private set; }
 
-        public TouchInputAdapter(Settings settings, IPointerOverUi ui, ISimCommandSink sink, IMeasurementProbe probe)
-            : this(settings, (ui, sink, probe), 64, null) { }
-
-        // An injected screen supplies the synthetic feed boundary. Feed records still enter via Receive.
         public TouchInputAdapter(Settings settings,
-            (IPointerOverUi Ui, ISimCommandSink Sink, IMeasurementProbe Probe) routes, int capacity,
+            (IPointerOverUi Ui, ISimCommandSink Sink, IMeasurementProbe Probe) routes, Action discard)
+            : this(settings, (routes.Ui, routes.Sink, routes.Probe, discard), 64, null) { }
+        public TouchInputAdapter(Settings settings,
+            (IPointerOverUi Ui, ISimCommandSink Sink, IMeasurementProbe Probe, Action Discard) routes, int capacity,
             Func<(Rect Area, int Width)> screen)
         {
-            if (routes.Ui == null || routes.Sink == null) throw new ArgumentException("Missing route.", nameof(routes));
+            if (routes.Ui == null || routes.Sink == null || routes.Discard == null)
+                throw new ArgumentException("Missing route.", nameof(routes));
             _routes = routes;
             _gesture = new TouchGesture(settings);
             _samples = new FixedBuffer<(TouchSample Sample, bool OverUi)>(capacity);
@@ -78,7 +77,7 @@ namespace Sandspire.Gameplay.Unity
         {
             _samples.Clear();
             _gesture.Cancel();
-            _overflow = false;
+            _overflow = _releaseMayBePending = false;
             _cleanup = default;
         }
         public void FocusChanged(bool focused)
@@ -94,6 +93,8 @@ namespace Sandspire.Gameplay.Unity
         }
         public void InvalidateLayout()
         {
+            _routes.Discard();
+            _releaseMayBePending = false;
             _samples.Clear();
             Dispatch(_gesture.Cancel());
         }
@@ -106,7 +107,6 @@ namespace Sandspire.Gameplay.Unity
             _samples.Clear();
             _gesture.Cancel();
         }
-
         public void Sample(double unscaledElapsedSeconds)
         {
             if (!_active) return;
@@ -115,6 +115,8 @@ namespace Sandspire.Gameplay.Unity
             _layout = layout;
             if (_overflow)
             {
+                // The sink may still hold an accepted release across hit-stop or a zero-step frame.
+                if (_releaseMayBePending) InvalidateLayout();
                 _overflow = false;
                 if (!_cleanup.Id.IsValid) RequireCleanup(NewId());
             }
@@ -123,30 +125,25 @@ namespace Sandspire.Gameplay.Unity
                 _samples.Clear();
                 return;
             }
-
             _gesture.BeginFrame();
             while (_samples.TryDequeue(out var record))
                 if (!Dispatch(Translate(record.Sample, record.OverUi))) return;
             Dispatch(_gesture.AdvanceFrame(unscaledElapsedSeconds));
         }
-
         private bool IsUiDown(TouchSample sample) => sample.Kind == Phase.Down &&
             _routes.Ui.IsPointerOverUi(new Vec2(sample.Position.x, sample.Position.y));
-
         private Commands Translate(TouchSample sample, bool blocked)
         {
             if (sample.Kind != Phase.Down) return _gesture.Advance(sample, _layout.Area, _layout.Width);
             if (blocked || _gesture.Captured || !_layout.Area.Contains(sample.Position)) return default;
             return _gesture.Begin(sample, _layout.Area);
         }
-
         private InputSampleId NewId()
         {
             var id = new InputSampleId(checked(++_sequence));
             _routes.Probe?.MarkCaptured(id);
             return id;
         }
-
         private bool Dispatch(Commands commands)
         {
             if (!commands.Item1.HasValue && !commands.Item2.HasValue && !commands.Item3.HasValue) return true;
@@ -160,11 +157,9 @@ namespace Sandspire.Gameplay.Unity
             RequireCleanup(id, neutralAccepted);
             return false;
         }
-
         private void RequireCleanup(InputSampleId id, bool neutralAccepted = false) =>
             _cleanup = (id, neutralAccepted ? (SimCommand?)null : SimCommand.SetWalk(WalkIntent.Neutral),
                 SimCommand.AimCancel());
-
         private bool FlushCleanup()
         {
             if (!Submit(_cleanup.Walk, _cleanup.Id)) return false;
@@ -174,7 +169,12 @@ namespace Sandspire.Gameplay.Unity
             return true;
         }
 
-        private bool Submit(SimCommand? command, InputSampleId id) =>
-            !command.HasValue || _routes.Sink.TrySubmit(command.Value.WithSampleId(id));
+        private bool Submit(SimCommand? command, InputSampleId id)
+        {
+            if (!command.HasValue) return true;
+            if (!_routes.Sink.TrySubmit(command.Value.WithSampleId(id))) return false;
+            _releaseMayBePending |= command.Value.Kind == SimCommandKind.AimRelease;
+            return true;
+        }
     }
 }
