@@ -35,7 +35,8 @@ internal static class MissingUnity
 
     static MetadataReference CreateSurface()
     {
-        var compilation = CSharpCompilation.Create(ProbeAssembly, [CSharpSyntaxTree.ParseText(UnityApiNames.Surface)],
+        var tree = CSharpSyntaxTree.ParseText(UnityBindingSurface.Surface);
+        var compilation = CSharpCompilation.Create(ProbeAssembly, [tree],
             Determinism.RuntimeReferences(), new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
         using var image = new MemoryStream();
         var result = compilation.Emit(image);
@@ -86,9 +87,23 @@ internal static class MissingUnity
         if (diagnostic.Id is "CS0161" or "CS1983")
             return node is MethodDeclarationSyntax method && method.Modifiers.Any(SyntaxKind.AsyncKeyword) &&
                 FromSurface(probe.GetTypeInfo(method.ReturnType).Type);
+        // A missing Unity type inside the delegate can prevent target typing the lambda.
+        // Require the exact coalescing form, a successfully rebound expression, and a
+        // delegate type that flows from the authored Unity surface.
+        if (diagnostic.Id == "CS0019" && node is BinaryExpressionSyntax coalesce &&
+            coalesce.IsKind(SyntaxKind.CoalesceExpression) && IsLambda(coalesce.Right))
+            return UnityApiNames.GameplayValue(probe.GetTypeInfo(coalesce.Left).Type) &&
+                !probe.GetDiagnostics(coalesce.Span).Any(d => d.Severity == DiagnosticSeverity.Error);
         return IsNameError(diagnostic.Id) && node is (NameSyntax or MemberAccessExpressionSyntax) &&
             HasBoundName(probe, node);
     }
+    static bool IsLambda(ExpressionSyntax expression)
+    {
+        while (expression is ParenthesizedExpressionSyntax parenthesized)
+            expression = parenthesized.Expression;
+        return expression is LambdaExpressionSyntax;
+    }
+
     static bool IsNameError(string id) => id is "CS0103" or "CS0234" or "CS0246" or "CS0400" or "CS0426" or "CS1061";
 
     static bool HasBoundName(SemanticModel probe, SyntaxNode node)

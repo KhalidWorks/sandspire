@@ -215,6 +215,7 @@ static class Tests
             Metrics(); Coverage(); AssemblyReferences(); BoundaryChecks(); Integration();
             PackageViolationsFailAnalyzer();
             count += DeterminismTests.Run(Path.Combine(root, "determinism"));
+            GameplayBindingTests.Run(Path.Combine(root, "gameplay-binding"));
             PackageNamespaceTests.Run(Path.Combine(root, "packages"));
             Console.WriteLine($"PASS: {count} checks"); return 0;
         }
