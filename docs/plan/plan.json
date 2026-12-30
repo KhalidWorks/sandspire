@@ -1090,7 +1090,7 @@
     "PLAN-INTEGRATED.md": "0968098fe5c261ec52627f2e6e6a838c68cc9dbbb5b9ebeb3b6f80e3271f6696",
     "plan-meta.json": "0af59a42ca088344e365a54350d1d336ff185a4c8c78c2a7d05b32cd98f6c6cc"
   },
-  "markdown_sha256": "5b9da46769c08a88b08f575a65f195ca5accdbe001ac5e1290c0d6ae77284ea0",
+  "markdown_sha256": "c8732a2f51f2596f133330f71dea40b0049381f71e6e798fbe68b1b8b00f1a1f",
   "owner_gates": {
     "android-audit-tools": {
       "decision_stage": "pre_merge_owner",
@@ -6616,13 +6616,71 @@
       "writer": "Sol 6.2"
     },
     {
+      "cap": 800,
+      "category": "tools",
+      "code_lines": 450,
+      "content": "Deliver the reviewed hosted EditMode package-transition workflow with exact controller bindings, isolated package warmup and offline candidate execution.",
+      "deps": [
+        "PR-005Q"
+      ],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts"
+      ],
+      "id": "PR-005PK",
+      "libraries": [],
+      "merge_gate_keys": [],
+      "module": "CI",
+      "paths": [
+        ".github/workflows/unity-editmode.yml"
+      ],
+      "phase": "p0",
+      "source_line": null,
+      "spec_allowance": 0,
+      "status": "pending",
+      "test_lines": 0,
+      "visual": false,
+      "writer": "Controller"
+    },
+    {
+      "cap": 100,
+      "category": "tools",
+      "code_lines": 90,
+      "content": "Deliver the reviewed Fast checks bridge for the approved staged Unity registry package.",
+      "deps": [
+        "PR-005C",
+        "PR-005NJ"
+      ],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts"
+      ],
+      "id": "PR-005NF",
+      "libraries": [],
+      "merge_gate_keys": [],
+      "module": "CI",
+      "paths": [
+        ".github/workflows/fast-checks.yml"
+      ],
+      "phase": "p0",
+      "source_line": null,
+      "spec_allowance": 0,
+      "status": "pending",
+      "test_lines": 0,
+      "visual": false,
+      "writer": "Controller"
+    },
+    {
       "cap": 1000,
       "category": "gameplay",
       "code_lines": 305,
       "content": "ثبّت Newtonsoft في manifest والقفل وقائمة السماح وأضف `Newtonsoft.Json.dll` إلى Content عبر المولد. قارئ JSON صارم وتشخيص الملف والحقل. بعد PR-014AC وPR-006EC",
       "deps": [
         "PR-014AC",
-        "PR-006EC"
+        "PR-006EC",
+        "PR-005NJ",
+        "PR-005PK",
+        "PR-005NF"
       ],
       "evidence_for": [],
       "gate_keys": [
