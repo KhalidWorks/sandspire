@@ -35,7 +35,8 @@ namespace Sandspire.Tests.Core
         [TestCase("{\"x\":NaN}"), TestCase("{\"x\":Infinity}"), TestCase("{\"x\":-Infinity}")]
         [TestCase("{\"x\":1e999}")]
         [TestCase("{\"count\":010}"), TestCase("{\"count\":0x10}"), TestCase("{\"count\":+5}")]
-        [TestCase("{\"count\":.5}"), TestCase("{\"count\":5.}"), TestCase("{\"count\":00}")]
+        [TestCase("{\"count\":.5}"), TestCase("{\"count\":5.}")]
+        [TestCase("{\"count\":00}"), TestCase("{\"count\":-01}")]
         [TestCase("{\"count\":1,}"), TestCase("{\"x\":[1,]}"), TestCase("[1,]")]
         [TestCase("{\"x\":1,,\"y\":2}"), TestCase("{\"x\":[,1]}")]
         [TestCase("{\"x\":\"\\'\"}"), TestCase("{\"x\":\"\\v\"}"), TestCase("{\"x\":\"\\u00q0\"}")]
@@ -52,6 +53,7 @@ namespace Sandspire.Tests.Core
         [TestCase("{\n  \"waves\":[{\"count\":@}]\n}")]
         [TestCase("{\n  \"waves\":[{\"count\":1,\"count\":2}]\n}")]
         [TestCase("{\n  \"waves\":[{\"count\":010}]\n}")]
+        [TestCase("{\n  \"waves\":[{\"count\":\"\\v\"}]\n}")]
         public void Read_NestedFailureReportsSourceAndField(string text)
         {
             const string source = " authored://Rooms/T01-01 ";

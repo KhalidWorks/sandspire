@@ -9,7 +9,7 @@ namespace Sandspire.Content
     public static class ContentJsonReader
     {
         private static readonly Regex Lexeme = new Regex(
-            @"\G(?:[ \t\r\n]+|[{}\[\]:]|,(?![ \t\r\n]*[,}\]])|true|false|null|" +
+            @"\G(?:[ \t\r\n]+|[{}\[\]:]|,(?![ \t\r\n]*[}\]])|true|false|null|" +
             @"-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?(?=[ \t\r\n,}\]]|\z)|" +
             @"""(?>[^""\\\x00-\x1F]+|\\(?:[""\\/bfnrt]|u[0-9a-fA-F]{4}))*"")",
             RegexOptions.CultureInvariant);
@@ -54,7 +54,7 @@ namespace Sandspire.Content
             for (Match token = Lexeme.Match(source); token.Success; token = token.NextMatch())
             {
                 char first = source[token.Index];
-                if (first == ',' && previous == '[')
+                if (first == ',' && previous is '[' or ',')
                     return token.Index;
                 if (!char.IsWhiteSpace(first))
                     previous = first;
