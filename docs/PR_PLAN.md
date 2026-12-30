@@ -6,7 +6,7 @@
 | --- | --- | --- | --- | --- | --- |
 | العقود | 1 | 450 | 0 | 450 | اعتماد خالد للعقود |
 | التأسيس | 142 | 34063 | 14431 | 48494 | CI أخضر + DependencyGate يرفض حزمة تجريبية + 0.2 منقول بلا تغيير سلوك |
-| P0 — النموذج والحركة | 57 | 16047 | 4810 | 20857 | Gate 0 (GDD 15.7) |
+| P0 — النموذج والحركة | 58 | 16077 | 4970 | 21047 | Gate 0 (GDD 15.7) |
 | P1 — شريحة القتال | 89 | 25660 | 6995 | 32655 | Gate 1: متعة القتال |
 | P2 — البرج الأول | 103 | 39790 | 9630 | 49420 | Gate 2: البرج الأول |
 | P3 — الأنظمة المشتركة وحفظ Android | 98 | 35610 | 9415 | 45025 | خروج P3: Android والحفظ والاستعادة وأدلة الهاتف |
@@ -19,7 +19,7 @@
 | الكاتب | PRs | كود | اختبارات | المجموع |
 | --- | --- | --- | --- | --- |
 | Claude | 42 | 11835 | 85 | 11920 |
-| Sol 6.2 | 224 | 70042 | 28427 | 98469 |
+| Sol 6.2 | 225 | 70072 | 28587 | 98659 |
 | Terra 6.2 | 393 | 120552 | 44389 | 164941 |
 | Controller | 11 | 8546 | 310 | 8856 |
 | Luna 6 | 145 | 81345 | 2310 | 83655 |
@@ -250,6 +250,7 @@
 | PR-014AA | Content | مخططات Balance وEnemies وSkills بالحقول المطلوبة والحدود والمعرّفات. بعد PR-010B وPR-006DB | Terra 6.2 | 700 | 0 | JSON | pending | PR-010B, PR-006DB | Assets/_Sandspire/Content/Schemas/balance.schema.json, Assets/_Sandspire/Content/Schemas/balance.schema.json.meta, Assets/_Sandspire/Content/Schemas/enemy.schema.json, Assets/_Sandspire/Content/Schemas/enemy.schema.json.meta, Assets/_Sandspire/Content/Schemas/skill.schema.json, Assets/_Sandspire/Content/Schemas/skill.schema.json.meta | phase.foundation |
 | PR-014AB | Content | مخططات Rooms وTowers وBosses وEconomy وأنماط مراجعها. بعد PR-014AA | Terra 6.2 | 450 | 0 | JSON | pending | PR-014AA | — | phase.foundation |
 | PR-014AC | Contracts | `IContentLoader` ومدخلاته ونتيجته بقيم نقية وأنواع عامة. نماذج المحتوى وDTOs في Content. بعد PR-014AB | Sol 6.2 | 100 | 0 | C# | pending | PR-014AB | — | phase.foundation |
+| PR-014BA | Foundation | Read precompiled DLL identity per build target in the foundation gate. com.unity.nuget.newtonsoft-json ships two files named Newtonsoft.Json.dll (Runtime and Runtime/AOT) whose import settings make them mutually exclusive by platform, and FoundationChecks counts file names regardless of platform, so PR-014B fails with an ambiguous reference (hosted run 52826567023, 583 of 584 passed). Collect each DLL's active targets through UnityEditor.PluginImporter for the project-relative asset path, Packages/<name>/... for package files. A name is ambiguous when two DLLs of that name are active for the Editor or both for Android, missing when none is active for the Editor or none for Android, and otherwise resolves to one reference. A DLL without a PluginImporter or without metadata keeps today's behaviour. Do not name Newtonsoft in code and weaken no check. Put the target reading in PluginReferenceTargets.cs so that FoundationChecks.cs stays within 400 lines. Required cases: platform-exclusive pair resolves once; two DLLs sharing the Editor are ambiguous; two sharing Android are ambiguous; a pair with no Android copy is missing; missing metadata still fails. | Sol 6.2 | 30 | 160 | UE, UTF | pending | PR-014AC | Assets/_Sandspire/Tests/Editor/FoundationChecks.cs, Assets/_Sandspire/Tests/Editor/FoundationGraphChecks.cs, Assets/_Sandspire/Tests/Editor/PluginReferenceTargets.cs, Assets/_Sandspire/Tests/Editor/PluginReferenceTargets.cs.meta | phase.foundation |
 | PR-005PK | CI | Deliver the reviewed hosted EditMode package-transition workflow with exact controller bindings, isolated package warmup and offline candidate execution. | Controller | 450 | 0 | — | pending | PR-005Q | .github/workflows/unity-editmode.yml | phase.contracts |
 | PR-005PL | CI | Repair hosted EditMode package cache validation against the admitted Editor builtin packages and pinned registry archive. | Controller | 200 | 0 | — | pending | PR-005PK | .github/workflows/unity-editmode.yml | phase.contracts |
 | PR-005NF | CI | Deliver the reviewed Fast checks bridge for the approved staged Unity registry package. | Controller | 90 | 0 | — | pending | PR-005C, PR-005NJ | .github/workflows/fast-checks.yml | phase.contracts |
