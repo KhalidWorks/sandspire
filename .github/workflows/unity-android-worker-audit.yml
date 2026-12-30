@@ -1,62 +1,14 @@
-name: Unity Android worker audit
-on:
-  workflow_dispatch:
-    inputs:
-      image:
-        description: Exact approved ImageVersion
-        required: true
-        type: string
-      pwsh_sha256:
-        description: Reviewed PowerShell executable digest required for dummy audit
-        required: false
-        type: string
-      measure:
-        description: Measure official installer and module bytes without activating Unity
-        type: boolean
-        default: false
-permissions:
-  contents: read
-  actions: read
+name: Maven origin check (rehearsal branch, no secrets)
+on: {workflow_dispatch: {}}
+permissions: {contents: read}
 jobs:
-  audit:
-    if: github.event_name == 'workflow_dispatch' && github.repository == 'KhalidWorks/sandspire' && github.ref == 'refs/heads/main' && github.run_attempt == 1
-    runs-on: windows-2022
-    timeout-minutes: 75
+  verify:
+    if: github.ref == 'refs/heads/claude/maven-origin-check' && github.repository == 'KhalidWorks/sandspire'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          persist-credentials: false
-      - name: Bind provider job identity
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $jobs = gh api "repos/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID/attempts/1/jobs" | ConvertFrom-Json
-          if ($LASTEXITCODE -or $jobs.total_count -ne 1 -or $jobs.jobs[0].name -cne 'audit') { throw 'Wrong audit job' }
-          Add-Content $env:GITHUB_ENV "AUDIT_JOB_ID=$($jobs.jobs[0].id)"
-      - name: Exercise protected worker
-        shell: C:\PROGRA~1\PowerShell\7\pwsh.exe -NoLogo -NoProfile -NonInteractive -Command "& ([scriptblock]::Create([IO.File]::ReadAllText('{0}')))"
-        env:
-          AUDIT_IMAGE: ${{ inputs.image }}
-          AUDIT_PWSH: ${{ inputs.pwsh_sha256 }}
-          AUDIT_MEASURE: ${{ inputs.measure }}
-          AUDIT_EDITOR: ${{ vars.UNITY_REMOTE_EDITOR_INSTALLER_SHA256 }}
-          AUDIT_CLIENT: ${{ vars.UNITY_REMOTE_LICENSE_CLIENT_SHA256 }}
-        run: |
-          & ./tools/ci/unity-android-worker-probe.ps1
+        with: {persist-credentials: false}
+      - run: python3 .github/maven-origin/verify.py .github/maven-origin/items.txt
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: inputs.measure == false
-        with:
-          name: worker-audit
-          path: ${{ runner.temp }}/worker-audit.json
-          if-no-files-found: error
-          retention-days: 7
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: inputs.measure == true
-        with:
-          name: official-android-measurements
-          path: |
-            ${{ runner.temp }}/official-android-measurements.json
-            ${{ runner.temp }}/audit-release.json
-          if-no-files-found: error
-          retention-days: 7
+        with: {name: maven-origin, path: "maven.json\nunverified.json", if-no-files-found: error, retention-days: 30}
