@@ -563,7 +563,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'; $observe = $env:PURPOSE -ceq 'preflight'
           $lock = Get-Content "$env:RUNNER_TEMP/android-lock.json" -Raw | ConvertFrom-Json
-          $timer = [Diagnostics.Stopwatch]::StartNew(); $fixture = New-Item -ItemType Directory "$env:RUNNER_TEMP/android-gradle-probe"
+          $timer = [Diagnostics.Stopwatch]::StartNew(); $fixture = New-Item -ItemType Directory "$env:RUNNER_TEMP/android gradle probe"
           $env:GRADLE_USER_HOME = New-Item -ItemType Directory "$env:RUNNER_TEMP/android-gradle-home"
           $env:JAVA_HOME = "$env:ANDROID_ROOT/OpenJDK"; $env:ANDROID_SDK_ROOT = $env:ANDROID_HOME = "$env:ANDROID_ROOT/SDK"
           $env:JAVA_TOOL_OPTIONS = $env:SDKMANAGER_OPTS = '-Duser.language=en -Duser.country=US -Duser.region=US'
@@ -603,40 +603,76 @@ jobs:
           $extension = @(Get-ChildItem -LiteralPath $env:ANDROID_ROOT -Recurse -File -Filter 'UnityEditor.Android.Extensions.dll')
           if ($extension.Count -ne 1) { throw 'Cannot identify Android editor extension' }
           $extensionHash = (Get-FileHash -LiteralPath $extension[0].FullName).Hash.ToLowerInvariant()
-          $payload = [IO.File]::ReadAllBytes($extension[0].FullName)
-          $encoded = @([Text.Encoding]::Unicode.GetString($payload), [Text.Encoding]::Unicode.GetString($payload,1,$payload.Length-1))
-          $hits = @($encoded | ForEach-Object {
-            [regex]::Matches($_,'androidx[.][a-zA-Z0-9_.-]+:[a-zA-Z0-9_.-]+:[a-zA-Z0-9_.+-]+').Value
-          } | Sort-Object -Unique)
-          $cmake = @(Get-ChildItem -LiteralPath "$env:ANDROID_HOME/cmake" -Directory -ErrorAction SilentlyContinue |
+          $groups = @('androidx.appcompat:appcompat','androidx.core:core',
+              'androidx.constraintlayout:constraintlayout','androidx.games:games-activity')
+          $groupPattern = ($groups | ForEach-Object { [regex]::Escape($_) }) -join '|'
+          $versionPattern = '[0-9]+\.[0-9]+\.[0-9]+(?:-[a-zA-Z0-9]+(?:[.-][a-zA-Z0-9]+)*)?'
+          $complete = "(?<![\w.:-])(?:$groupPattern):$versionPattern(?![\w.+:-])"
+          $stream = [IO.File]::OpenRead($extension[0].FullName)
+          try {
+            $pe = [System.Reflection.PortableExecutable.PEReader]::new($stream)
+            try {
+              $metadata = [System.Reflection.Metadata.PEReaderExtensions]::GetMetadataReader($pe)
+              $users = [System.Reflection.Metadata.Ecma335.MetadataTokens]::UserStringHandle(1)
+              $literals = @(while (!$users.IsNil) {
+                $value = $metadata.GetUserString($users)
+                if ($value -cmatch "$groupPattern|assembleRelease|assemble\{0\}") {
+                  @{offset=[System.Reflection.Metadata.Ecma335.MetadataTokens]::GetHeapOffset($users); text=$value}
+                }
+                $users = [System.Reflection.Metadata.Ecma335.MetadataReaderExtensions]::GetNextHandle($metadata,$users)
+              })
+              # Record candidate ldstr sites for review. Validate instruction boundaries below.
+              $opcodes = @{}
+              foreach ($field in [Reflection.Emit.OpCodes].GetFields()) {
+                if ($field.FieldType -eq [Reflection.Emit.OpCode]) {
+                  $opcode = $field.GetValue($null)
+                  $opcodes[[int]$opcode.Value -band 65535] = $opcode.OperandType.ToString()
+                }
+              }
+              $needles = @{}
+              foreach ($literal in $literals) {
+                $token = 0x70000000 -bor $literal.offset
+                $needles[$token] = '72' + [Convert]::ToHexString([BitConverter]::GetBytes([int]$token))
+              }
+              $methods = @(foreach ($handle in $metadata.MethodDefinitions) {
+                $method = $metadata.GetMethodDefinition($handle)
+                if (!$method.RelativeVirtualAddress) { continue }
+                $il = [System.Reflection.Metadata.PEReaderExtensions]::GetMethodBody($pe,$method.RelativeVirtualAddress).GetILBytes()
+                $hex = [Convert]::ToHexString($il)
+                if (!($needles.Values | Where-Object { $hex.Contains($_) } | Select-Object -First 1)) { continue }
+                $strings = @(for ($i = 0; $i -lt $il.Length;) {
+                  $opcode = [int]$il[$i]; $i++
+                  if ($opcode -eq 0xfe) { $opcode = 0xfe00 -bor $il[$i]; $i++ }
+                  $size = switch ($opcodes[$opcode]) {
+                    'InlineNone' { 0 }
+                    { $_ -in 'ShortInlineBrTarget','ShortInlineI','ShortInlineVar' } { 1 }
+                    'InlineVar' { 2 }
+                    { $_ -in 'InlineI8','InlineR' } { 8 }
+                    'InlineSwitch' { 4 + 4 * [BitConverter]::ToInt32($il,$i) }
+                    { $_ -in 'InlineBrTarget','InlineField','InlineI','InlineMethod','InlineSig','InlineString','InlineTok','InlineType','ShortInlineR' } { 4 }
+                    default { throw 'Unknown managed IL operand' }
+                  }
+                  if ($opcode -eq 0x72) {
+                    $offset = [BitConverter]::ToInt32($il,$i) -band 0xffffff
+                    @{il_offset=$i-1; heap_offset=$offset
+                      text=$metadata.GetUserString([System.Reflection.Metadata.Ecma335.MetadataTokens]::UserStringHandle($offset))}
+                  }
+                  $i += $size
+                })
+                $matching = @($strings | Where-Object { $_.text -cmatch $groupPattern })
+                if (!$matching.Count) { continue }
+                $type = $metadata.GetTypeDefinition($method.GetDeclaringType())
+                @{type=$metadata.GetString($type.Name); method=$metadata.GetString($method.Name)
+                  rva=$method.RelativeVirtualAddress; strings=$strings
+                  il_hex=if ($il.Length -le 16384) { $hex } else { $null }}
+              })
+            } finally { $pe.Dispose() }
+          } finally { $stream.Dispose() }
+          $hits = @($literals | ForEach-Object { [regex]::Matches($_.text,$complete).Value } |
+            Sort-Object -CaseSensitive -Unique)
+          $cmake = @(Get-ChildItem -LiteralPath "$env:ANDROID_HOME/cmake" -Directory |
             Where-Object { Test-Path -LiteralPath "$($_.FullName)/bin/cmake.exe" })
-          if ($observe) {
-            @{androidx=$hits; cmake=@($cmake | ForEach-Object Name)} |
-              ConvertTo-Json -Depth 3 | Set-Content "$env:RUNNER_TEMP/android-preflight/candidates.json"
-          }
-          $coordinates = foreach ($group in @('appcompat:appcompat','core:core','constraintlayout:constraintlayout','games:games-activity')) {
-            $coordinate = "androidx.$group"
-            $pattern = '^' + [regex]::Escape($coordinate) + ':[0-9]+\.[0-9]+\.[0-9]+(?:-[a-zA-Z0-9.-]+)?$'; $matchesForCoordinate = @($hits -cmatch $pattern)
-            if ($matchesForCoordinate.Count -ne 1) { throw "Missing or ambiguous GameActivity coordinate: $coordinate" }
-            $matchesForCoordinate[0]
-          }
-          if (!$observe -and ($extensionHash -cne $lock.androidExtension -or
-              ($coordinates -join '|') -cne ($lock.gameActivity -join '|'))) { throw 'GameActivity producer differs' }
-          if ($cmake.Count -ne 1) { throw 'Cannot identify one bundled Android CMake' }
-          $native = 'buildFeatures { prefab true }; externalNativeBuild { cmake { path "src/main/CMakeLists.txt"; version "' +
-            $cmake[0].Name + '" } }'
-          $gradle = "$env:ANDROID_ROOT/Tools/gradle/bin/gradle.bat"; $settings = Get-Content -LiteralPath "$templates/settingsTemplate.gradle" -Raw
-          $settings = $settings.Replace('**INCLUDES**','').Replace('**ARTIFACTORYREPOSITORY**','')
-          $includeLines = $settings -creplace '(?s)/\*.*?\*/|//[^\r\n]*', ''
-          foreach ($project in @('launcher','unityLibrary')) {
-            if ($includeLines -cnotmatch "(?m)^[ \t]*include\b[^\r\n]*?['`"]:?${project}['`"]") { $settings += "`ninclude ':${project}'" }
-          }
-          $baseTemplate = $baseTemplate.Replace('**BUILD_SCRIPT_DEPS**','').Replace('**ARTIFACTORYREPOSITORY**','')
-          $properties = Get-Content -LiteralPath "$templates/gradleTemplate.properties" -Raw
-          $properties = $properties.Replace('**JVM_HEAP_SIZE**','4096').Replace('**ADDITIONAL_PROPERTIES**',"android.useAndroidX=true`nunityStreamingAssets=")
-          if (($settings + $baseTemplate + $properties) -match '\*\*[A-Z_]+\*\*') { throw 'Unsupported Gradle template token' }
-          Set-Content "$fixture/settings.gradle" $settings; Set-Content "$fixture/build.gradle" $baseTemplate
-          Set-Content "$fixture/gradle.properties" $properties
+          $gameSources = @(Get-ChildItem -LiteralPath "$env:ANDROID_ROOT/Source/GameActivity" -File -Recurse)
           function Get-StockDependencies([string]$Text) {
             $quoted = '(?s)/\*.*?\*/|//[^\r\n]*|''(?:\\.|[^''\\])*''|"(?:\\.|[^"\\])*"'; $masked = [regex]::Replace($Text,$quoted,{ param($m) ' ' * $m.Length })
             $depth = 0; $start = -1; $blocks = @()
@@ -655,25 +691,130 @@ jobs:
             if ($depth -or $blocks.Count -ne 1) { throw 'Expected one balanced top-level stock dependencies block' }
             return $blocks[0]
           }
+          $mainBlock = Get-StockDependencies (Get-Content -LiteralPath "$templates/mainTemplate.gradle" -Raw)
+          $declared = @{}
+          $commentFreeMain = $mainBlock -creplace '(?s)/\*.*?\*/',''
+          $declarationPattern = "^\s*(?:api|implementation)\s*\(?\s*['`"]($complete)['`"]\s*\)?\s*;?\s*(?://.*)?$"
+          if (($commentFreeMain -split '\r?\n' | Select-Object -Skip 1) -cnotmatch '^\s*[^{}]*\}\s*$' |
+              Where-Object { $_ -cmatch '[{}]' }) { throw 'Nested stock dependencies require a different fixture' }
+          foreach ($line in $commentFreeMain -split '\r?\n') {
+            $declaration = [regex]::Match($line,$declarationPattern)
+            if ($declaration.Success) {
+              $key = $declaration.Groups[1].Value -creplace ':[^:]+$',''
+              $declared[$key] = @($declared[$key] | Where-Object { $_ }) + $declaration.Groups[1].Value
+            }
+          }
+          $cmakeSource = Get-Content -LiteralPath "$env:ANDROID_ROOT/Source/GameActivity/CMakeLists.txt" -Raw
+          $sourceEvidence = @(foreach ($file in @($gameSources) + @(Get-ChildItem -LiteralPath $templates -File) +
+              @(Get-Item -LiteralPath "$env:ANDROID_ROOT/Source/com/unity3d/player/UnityPlayerGameActivity.java")) {
+            if ($file.Extension -cnotin @('.gradle','.txt','.java','.cpp','.h','.properties')) { continue }
+            foreach ($line in Select-String -LiteralPath $file.FullName -CaseSensitive -Pattern "$groupPattern|find_package|target_link_libraries|prefab|games.activity") {
+              @{path=[IO.Path]::GetRelativePath($env:ANDROID_ROOT,$file.FullName); line=$line.LineNumber; text=$line.Line}
+            }
+          })
+          if ($observe) {
+            @{androidx=$hits; managed_user_strings=$literals; candidate_methods=$methods; source_lines=$sourceEvidence
+              stock_declarations=$declared; game_activity_cmake=$cmakeSource
+              cmake=@($cmake | ForEach-Object Name); android_extension_sha256=$extensionHash
+            } | ConvertTo-Json -Depth 5 | Set-Content "$env:RUNNER_TEMP/android-preflight/candidates.json"
+          }
+          $coordinates = foreach ($coordinate in $groups) {
+            $escaped = [regex]::Escape($coordinate)
+            $pattern = "(?<![\w.:-])${escaped}(?=:|[^\w.:-]|$)"
+            $exactPattern = '^{0}:' -f $escaped
+            $matchesForCoordinate = @($hits -cmatch $exactPattern)
+            $stock = @($declared[$coordinate] | Sort-Object -CaseSensitive -Unique)
+            if ($stock.Count -gt 1 -or ($stock.Count -eq 1 -and
+                @($matchesForCoordinate | Where-Object { $_ -cne $stock[0] }).Count)) { throw "Conflicting stock GameActivity coordinate: $coordinate" }
+            # Prefixes and competing strings require evidence from the dependency writer.
+            $prefixes = @($literals | Where-Object {
+              $_.text -cmatch $pattern -and ($_.text -creplace $complete,'') -cmatch $pattern
+            })
+            if ($prefixes.Count) { throw "Unresolved GameActivity coordinate construction: $coordinate" }
+            if ($stock.Count -eq 1) { $stock[0]; continue }
+            if ($matchesForCoordinate.Count -ne 1) {
+              throw "Missing or ambiguous GameActivity coordinate: $coordinate"
+            }
+            $chosen = $matchesForCoordinate[0]
+            $producers = @($methods | Where-Object {
+              $methodTexts = @($_.strings | ForEach-Object text)
+              $declares = @(($methodTexts -split '\r?\n') | Where-Object {
+                $match = [regex]::Match($_,$declarationPattern)
+                $match.Success -and $match.Groups[1].Value -ceq $chosen
+              })
+              $joined = $methodTexts -join "`n"
+              $hasAllGroups = @($groups | Where-Object { $joined -cnotmatch ([regex]::Escape($_) + ':') }).Count -eq 0
+              $declares.Count -or ($chosen -cin $methodTexts -and $hasAllGroups -and
+                ($_.method -match 'GameActivity' -or '**DEPS**' -cin $methodTexts))
+            })
+            if (!$producers.Count) { throw "GameActivity producer needs review: $coordinate" }
+            $chosen
+          }
+          if (!$observe -and ($extensionHash -cne $lock.androidExtension -or
+              ($coordinates -join '|') -cne ($lock.gameActivity -join '|'))) { throw 'GameActivity producer differs' }
+          if ($cmake.Count -ne 1 -or $cmake[0].Name -cne '3.22.1') { throw 'Cannot identify bundled Android CMake 3.22.1' }
+          $activeCmake = $cmakeSource -creplace '(?m)#[^\r\n]*',''
+          $package = @([regex]::Matches($activeCmake,'(?im)^\s*find_package\s*\(\s*(game-activity)\b[^)]*\)').Value)
+          $links = @([regex]::Matches($activeCmake,'(?is)\btarget_link_libraries\s*\([^)]*\)').Value |
+            ForEach-Object { [regex]::Matches($_,'\bgame-activity::[A-Za-z0-9_-]+\b').Value } |
+            Sort-Object -CaseSensitive -Unique)
+          if ($package.Count -ne 1 -or $links.Count -ne 1) { throw 'Cannot identify Unity GameActivity prefab package and target' }
+          $native = 'buildFeatures { prefab = true }; externalNativeBuild { cmake { path = file("src/main/CMakeLists.txt"); version = "3.22.1" } }'
+          $gradle = "$env:ANDROID_ROOT/Tools/gradle/bin/gradle.bat"
+          $gradleVersion = (& $gradle --version) -join "`n"
+          $gradleVersionExit = $LASTEXITCODE
+          if ($observe) {
+            $candidatePath = "$env:RUNNER_TEMP/android-preflight/candidates.json"
+            $candidateReport = Get-Content -LiteralPath $candidatePath -Raw | ConvertFrom-Json -AsHashtable
+            $candidateReport['selected'] = $coordinates
+            $candidateReport['gradle_version'] = $gradleVersion
+            $candidateReport['prefab_target'] = $links[0]
+            $candidateReport | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $candidatePath
+          }
+          if ($gradleVersionExit -or $agp -cne '9.1.1' -or
+              $gradleVersion -cnotmatch '(?m)^Gradle 9\.3\.1\s*$' -or
+              $gradleVersion -cnotmatch '(?m)^Launcher JVM:\s+17\.') {
+            throw 'Bundled AGP, Gradle or launcher JVM differs from the observed tuple'
+          }
+          $settings = Get-Content -LiteralPath "$templates/settingsTemplate.gradle" -Raw
+          $settings = $settings.Replace('**INCLUDES**','').Replace('**ARTIFACTORYREPOSITORY**','')
+          $includeLines = @([regex]::Matches(($settings -creplace '(?s)/\*.*?\*/|//[^\r\n]*', ''),
+            '(?m)^[ \t]*include\b[^\r\n]*') | ForEach-Object { $_.Value.Trim() } | Sort-Object)
+          if (($includeLines -join '|') -cne "include ':launcher'|include ':unityLibrary'") {
+            throw 'Expected stock launcher and unityLibrary includes exactly once'
+          }
+          $baseTemplate = $baseTemplate.Replace('**BUILD_SCRIPT_DEPS**','').Replace('**ARTIFACTORYREPOSITORY**','')
+          $properties = Get-Content -LiteralPath "$templates/gradleTemplate.properties" -Raw
+          $properties = $properties.Replace('**JVM_HEAP_SIZE**','4096').Replace('**STREAMING_ASSETS**','').
+            Replace('**ADDITIONAL_PROPERTIES**',"android.useAndroidX=true`nandroid.builder.sdkDownload=false")
+          if (($settings + $baseTemplate + $properties) -match '\*\*[A-Z_]+\*\*') { throw 'Unsupported Gradle template token' }
+          Set-Content -LiteralPath "$fixture/settings.gradle" $settings
+          Set-Content -LiteralPath "$fixture/build.gradle" $baseTemplate
+          Set-Content -LiteralPath "$fixture/gradle.properties" $properties
           foreach ($module in @('launcher','unityLibrary')) {
             New-Item -ItemType Directory "$fixture/$module/src/main" -Force | Out-Null
             $kind = if ($module -ceq 'launcher') { 'application' } else { 'library' }
             $name = if ($module -ceq 'launcher') { 'launcherTemplate.gradle' } else { 'mainTemplate.gradle' }
             $stock = Get-Content -LiteralPath "$templates/$name" -Raw; $block = Get-StockDependencies $stock; $injected = if ($module -ceq 'unityLibrary') {
-              (($coordinates | ForEach-Object { "    api '$_'" }) -join "`n") + "`n"
+              (($coordinates | Where-Object { !$declared[($_ -creplace ':[^:]+$','')] } | ForEach-Object { "    api '$_'" }) -join "`n") + "`n"
             } else { '' }
             $dependencies = $block.Replace('**DEPS**',$injected)
             if ($injected -and !$block.Contains('**DEPS**')) { throw 'Missing GameActivity dependency insertion point' }
             if ($dependencies -match '\*\*[A-Z_]+\*\*') { throw 'Unsupported dependency token' }
             $nativeBuild = if ($module -ceq 'unityLibrary') { $native } else { '' }
-            Set-Content "$fixture/$module/build.gradle" @"
+            $namespace = if ($module -ceq 'launcher') { 'com.khalid.sandspire' } else { 'com.unity3d.player' }
+            $appId = if ($module -ceq 'launcher') { "applicationId 'com.khalid.sandspire'; versionCode 1; versionName '1'" } else { '' }
+            $ndkPath = (Join-Path $env:ANDROID_ROOT NDK).Replace('\','/').Replace("'","\'")
+            Set-Content -LiteralPath "$fixture/$module/build.gradle" @"
           plugins { id 'com.android.$kind' }
           android {
-              namespace 'com.khalid.sandspire.$module'
+              namespace '$namespace'
               compileSdk 36
               buildToolsVersion '$env:ANDROID_BUILD_TOOLS'
-              ndkPath '$($env:ANDROID_ROOT.Replace('\','/'))/NDK'
-              defaultConfig { minSdk 26; targetSdk 36; ndk { abiFilters 'arm64-v8a' } }
+              ndkPath '$ndkPath'
+              ndkVersion '27.2.12479018'
+              compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+              defaultConfig { minSdk 26; targetSdk 36; ndk { abiFilters 'arm64-v8a' }; $appId }
               $nativeBuild
           }
           $dependencies
@@ -681,14 +822,18 @@ jobs:
             $xml = '<manifest xmlns:android="http://schemas.android.com/apk/res/android"><application/></manifest>'
             Set-Content "$fixture/$module/src/main/AndroidManifest.xml" $xml
           }
-          @'
+          @"
           cmake_minimum_required(VERSION 3.22)
           project(sandspire_closure C)
           find_package(game-activity REQUIRED CONFIG)
           add_library(closure SHARED closure.c)
-          '@ | Set-Content "$fixture/unityLibrary/src/main/CMakeLists.txt"
+          target_link_libraries(closure PRIVATE $($links[0]))
+          "@ | Set-Content "$fixture/unityLibrary/src/main/CMakeLists.txt"
           'int sandspire_closure(void) { return 0; }' | Set-Content "$fixture/unityLibrary/src/main/closure.c"
-          $releaseTask = 'assembleRelease'; $taskProducer = [bool]($encoded | Where-Object { $_ -cmatch 'assembleRelease|assemble\{0\}' })
+          $replay = Join-Path $env:RUNNER_TEMP 'android gradle replay project'
+          if (Test-Path -LiteralPath $replay) { throw 'Replay project is not fresh' }
+          Copy-Item -LiteralPath $fixture.FullName -Destination $replay -Recurse
+          $releaseTask = 'assembleRelease'; $taskProducer = [bool]($literals | Where-Object { $_.text -cmatch 'assembleRelease|assemble\{0\}' })
           & $gradle -p $fixture.FullName --no-daemon --no-configuration-cache --console=plain $releaseTask
           if ($LASTEXITCODE) { throw 'Cold Gradle dependency seed failed' }
           $seedMs = $timer.ElapsedMilliseconds; $modules = "$env:GRADLE_USER_HOME/caches/modules-2/files-2.1"
@@ -706,12 +851,9 @@ jobs:
           Move-Item -LiteralPath "$env:GRADLE_USER_HOME/caches/modules-2" -Destination $seed
           Get-ChildItem -LiteralPath $seed -File | Where-Object Name -In @('modules-2.lock','gc.properties') | Remove-Item -Force
           $env:GRADLE_USER_HOME = "$env:RUNNER_TEMP/android-gradle-replay"
+          if (Test-Path -LiteralPath $env:GRADLE_USER_HOME) { throw 'Replay Gradle home is not fresh' }
           New-Item -ItemType Directory "$env:GRADLE_USER_HOME/caches" -Force | Out-Null
           Copy-Item -LiteralPath $seed -Destination "$env:GRADLE_USER_HOME/caches/modules-2" -Recurse
-          foreach ($leaf in @('.gradle','launcher/build','unityLibrary/build','unityLibrary/.cxx')) {
-            $path = Join-Path $fixture.FullName $leaf
-            if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Recurse -Force }
-          }
           New-Item -ItemType Directory "$env:GRADLE_USER_HOME/init.d" | Out-Null
           @'
           gradle.startParameter.offline = true
@@ -723,12 +865,17 @@ jobs:
           Copy-Item -LiteralPath "$env:RUNNER_TEMP/sandspire-offline.gradle" -Destination "$env:GRADLE_USER_HOME/init.d"
           @'
           gradle.taskGraph.whenReady { graph ->
+              def actual = ProcessHandle.current().info().command().orElseThrow()
+              def expected = new File(System.getenv('JAVA_HOME'), 'bin/java.exe').canonicalPath
+              if (!new File(actual).canonicalPath.equalsIgnoreCase(expected) || !gradle.startParameter.offline) {
+                  throw new GradleException('Replay JVM or offline mode differs from firewall proof')
+              }
               new File(gradle.gradleUserHomeDir, 'release-tasks.txt').text = graph.allTasks*.path.join('\n') + '\n'
           }
           '@ | Set-Content "$env:GRADLE_USER_HOME/init.d/sandspire-evidence.gradle"
           Set-NetFirewallProfile -Profile Domain,Private,Public -Enabled True
           $offlineRule = "sandspire-gradle-$env:GITHUB_RUN_ID"
-          $java = (Get-Item -LiteralPath (Join-Path $env:JAVA_HOME 'bin/java.exe')).FullName; $probe = "$fixture/Egress.java"
+          $java = (Get-Item -LiteralPath (Join-Path $env:JAVA_HOME 'bin/java.exe')).FullName; $probe = Join-Path $env:RUNNER_TEMP "Gradle Egress.java"
           @'
           class Egress {
               public static void main(String[] args) throws Exception {
@@ -747,7 +894,9 @@ jobs:
             Out-Null
           try {
             if ((Get-NetFirewallProfile -PolicyStore ActiveStore | Where-Object Enabled -ne 'True') -or
-                !(Get-NetFirewallRule -PolicyStore ActiveStore -Name $offlineRule)) { throw 'Gradle firewall proof unavailable' }
+                !(Get-NetFirewallRule -PolicyStore ActiveStore -Name $offlineRule | Where-Object {
+                  $_.Enabled -eq 'True' -and $_.Action -eq 'Block' -and $_.Direction -eq 'Outbound'
+                })) { throw 'Gradle firewall proof unavailable' }
             $filter = Get-NetFirewallRule -PolicyStore ActiveStore -Name $offlineRule | Get-NetFirewallApplicationFilter
             if ($filter.Program -ine $java) { throw 'Effective Java firewall path differs' }
             $nativePreference = $PSNativeCommandUseErrorActionPreference
@@ -755,22 +904,31 @@ jobs:
               $PSNativeCommandUseErrorActionPreference = $false
               & $java $probe $ip
               if ($LASTEXITCODE -ne 23) { throw 'Java firewall negative control failed' }
-              & $gradle -p $fixture.FullName --offline --no-daemon --no-configuration-cache --console=plain $releaseTask
+              & $gradle -p $replay --offline --no-daemon --no-configuration-cache --console=plain $releaseTask
               $offline = $LASTEXITCODE -eq 0
             } finally { $PSNativeCommandUseErrorActionPreference = $nativePreference }
           } finally { Remove-NetFirewallRule -Name $offlineRule }
           & $java $probe $ip
           if ($LASTEXITCODE) { throw 'Java firewall recovery control failed' }
+          $graph = "$env:GRADLE_USER_HOME/release-tasks.txt"
+          if (!$offline) { throw 'Offline replay failed' }
+          $tasks = Get-Content -LiteralPath $graph
+          if (':launcher:assembleRelease' -cnotin $tasks -or ':unityLibrary:assembleRelease' -cnotin $tasks) { throw 'Incomplete task graph' }
+          $apks = @(Get-ChildItem -LiteralPath "$replay/launcher/build/outputs/apk/release" -Filter '*.apk' -File)
+          if ($apks.Count -ne 1) { throw 'Expected one offline release APK' }
+          $apk = [IO.Compression.ZipFile]::OpenRead($apks[0].FullName)
+          try {
+            $nativeEntry = $apk.GetEntry('lib/arm64-v8a/libclosure.so')
+            if (!$nativeEntry -or !$nativeEntry.Length) { throw 'Offline release lacks the native closure library' }
+          } finally { $apk.Dispose() }
           if ($observe) {
             $projectInputs = "$source/Assets","$source/Packages","$source/ProjectSettings"
-            $graph = "$env:GRADLE_USER_HOME/release-tasks.txt"; $tasks = Get-Content -LiteralPath $graph
-            if (':launcher:assembleRelease' -cnotin $tasks -or ':unityLibrary:assembleRelease' -cnotin $tasks) { throw 'Incomplete task graph' }
             Copy-Item -LiteralPath $graph -Destination "$env:RUNNER_TEMP/android-preflight"
             [IO.File]::WriteAllBytes("$env:RUNNER_TEMP/android-preflight/gradle-files.txt", $bytes)
             [IO.File]::WriteAllBytes("$env:RUNNER_TEMP/android-preflight/gradle-templates.txt", $templateBytes)
             @{agp=$agp; templates_sha256=$templateHash; java_egress='allow-block-allow'; gradle_files_sha256=$digest
               seed_ms=$seedMs; offline_ms=$timer.ElapsedMilliseconds-$seedMs
-              offline=$offline; task=$releaseTask; task_producer_literal=$taskProducer; gradle=((& $gradle --version) -join [char]10)
+              offline=$offline; task=$releaseTask; task_producer_literal=$taskProducer; gradle=$gradleVersion
               package_manifest_sha256=$manifestSha; packages_sha256=$packagesSha; project_settings_sha256=(Get-FileHash $settingsPath).Hash.ToLowerInvariant()
               project_input_bytes=(Get-ChildItem $projectInputs -File -Force -Recurse | Measure-Object Length -Sum).Sum
               android_extension_sha256=$extensionHash; game_activity=$coordinates; cmake=$cmake[0].Name
