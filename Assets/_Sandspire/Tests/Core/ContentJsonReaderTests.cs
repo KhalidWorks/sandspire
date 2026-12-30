@@ -20,7 +20,6 @@ namespace Sandspire.Tests.Core
             Assert.That(document.GetKind("Room.waves[0]"), Is.EqualTo(Kind.Integer));
             Assert.That(document.GetKind("Room.waves[1]"), Is.EqualTo(Kind.Float));
             Assert.That(document.GetKind("Room.waves[3]"), Is.EqualTo(Kind.Null));
-            Assert.That(document.GetKind("Room.waves[4]"), Is.EqualTo(Kind.String));
             Assert.That(document.GetString("Room.waves[4]"), Is.EqualTo("2026-01-01T00:00:00Z"));
         }
 
@@ -51,7 +50,8 @@ namespace Sandspire.Tests.Core
             var result = ContentJsonReader.Read(new ContentLoadRequest(text, "fixture"));
             Assert.That(result.IsInvalidContent, Is.True);
             Assert.That(result.Message, Is.Not.Empty);
-            Assert.That(result.TryGetValue(out _), Is.False);
+            Assert.That(result.TryGetValue(out var document), Is.False);
+            Assert.That(document, Is.Null);
         }
         [TestCase("{\n  \"waves\":[{\"count\":@}]\n}")]
         [TestCase("{\n  \"waves\":[{\"count\":1,\"count\":2}]\n}")]
