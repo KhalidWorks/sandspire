@@ -10,7 +10,8 @@ namespace Sandspire.Tests.Core
         [Test]
         public void Read_ValidObjectPreservesTokenKinds()
         {
-            const string text = "{\"Room\":{\"waves\":[1,1.0,true,null,\"2026-01-01T00:00:00Z\"]},\"room\":false} \n";
+            const string text = "{\"Room\":{\"waves\":[1,1.0,true,null,\"2026-01-01T00:00:00Z\"]}," +
+                "\"room\":false,\"010,\":\"0x10,]\",\"numbers\":[0,-0,0.5,1e3],\"empty\":{},\"list\":[]} \n";
             var result = ContentJsonReader.Read(new ContentLoadRequest(text, "fixture"));
             Assert.That(result.TryGetValue(out var document), Is.True);
             Assert.That(document.GetKind("Room"), Is.EqualTo(Kind.Object));
@@ -21,30 +22,25 @@ namespace Sandspire.Tests.Core
             Assert.That(document.GetKind("Room.waves[1]"), Is.EqualTo(Kind.Float));
             Assert.That(document.GetKind("Room.waves[3]"), Is.EqualTo(Kind.Null));
             Assert.That(document.GetString("Room.waves[4]"), Is.EqualTo("2026-01-01T00:00:00Z"));
+            Assert.That(document.GetString("['010,']"), Is.EqualTo("0x10,]"));
+            Assert.That(document.GetKind("numbers[1]"), Is.EqualTo(Kind.Integer));
+            Assert.That(document.GetKind("numbers[3]"), Is.EqualTo(Kind.Float));
         }
 
-        [TestCase(null)]
-        [TestCase("")]
-        [TestCase(" \t\r\n")]
-        [TestCase("[]")]
-        [TestCase("1")]
-        [TestCase("{\"x\":")]
-        [TestCase("{\"x\":[1,2]")]
-        [TestCase("{} {}")]
-        [TestCase("{}\0")]
-        [TestCase("/* before */ {}")]
-        [TestCase("{\"x\":[/* inside */ 1]}")]
-        [TestCase("{} // after")]
-        [TestCase("{'x':1}")]
-        [TestCase("{x:1}")]
-        [TestCase("{\"x\":'value'}")]
-        [TestCase("{\"x\":new Date(1)}")]
-        [TestCase("{\"x\":undefined}")]
-        [TestCase("{\"x\":[1,,2]}")]
-        [TestCase("{\"x\":NaN}")]
-        [TestCase("{\"x\":Infinity}")]
-        [TestCase("{\"x\":-Infinity}")]
+        [TestCase(null), TestCase(""), TestCase(" \t\r\n"), TestCase("[]"), TestCase("1")]
+        [TestCase("{\"x\":"), TestCase("{\"x\":[1,2]"), TestCase("{} {}"), TestCase("{}\0")]
+        [TestCase("/* before */ {}"), TestCase("{\"x\":[/* inside */ 1]}"), TestCase("{} // after")]
+        [TestCase("{'x':1}"), TestCase("{x:1}"), TestCase("{\"x\":'value'}")]
+        [TestCase("{\"x\":new Date(1)}"), TestCase("{\"x\":undefined}"), TestCase("{\"x\":[1,,2]}")]
+        [TestCase("{\"x\":NaN}"), TestCase("{\"x\":Infinity}"), TestCase("{\"x\":-Infinity}")]
         [TestCase("{\"x\":1e999}")]
+        [TestCase("{\"count\":010}"), TestCase("{\"count\":0x10}"), TestCase("{\"count\":+5}")]
+        [TestCase("{\"count\":.5}"), TestCase("{\"count\":5.}"), TestCase("{\"count\":00}")]
+        [TestCase("{\"count\":1,}"), TestCase("{\"x\":[1,]}"), TestCase("[1,]")]
+        [TestCase("{\"x\":1,,\"y\":2}"), TestCase("{\"x\":[,1]}")]
+        [TestCase("{\"x\":\"\\'\"}"), TestCase("{\"x\":\"\\v\"}"), TestCase("{\"x\":\"\\u00q0\"}")]
+        [TestCase("{\"x\":\"a\tb\"}"), TestCase("{\"x\":\"a\nb\"}"), TestCase("{\"x\":\"a\0b\"}")]
+        [TestCase("{\u00a0\"x\":1}"), TestCase("{\"x\":1\0}")]
         public void Read_InvalidDocumentReturnsFailure(string text)
         {
             var result = ContentJsonReader.Read(new ContentLoadRequest(text, "fixture"));
@@ -55,6 +51,7 @@ namespace Sandspire.Tests.Core
         }
         [TestCase("{\n  \"waves\":[{\"count\":@}]\n}")]
         [TestCase("{\n  \"waves\":[{\"count\":1,\"count\":2}]\n}")]
+        [TestCase("{\n  \"waves\":[{\"count\":010}]\n}")]
         public void Read_NestedFailureReportsSourceAndField(string text)
         {
             const string source = " authored://Rooms/T01-01 ";
