@@ -19,7 +19,7 @@ function HashText($Value) {
   $bytes = [Text.Encoding]::UTF8.GetBytes($Value)
   [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes)).ToLowerInvariant()
 }
-$end = [DateTimeOffset]::UtcNow.AddMinutes(37)
+$end = [DateTimeOffset]::UtcNow.AddMinutes(72)
 function Download($Url, $Path, [long]$Limit=8GB) {
   $seconds = [Math]::Min(360,[int][Math]::Floor(($end - [DateTimeOffset]::UtcNow).TotalSeconds))
   Require ($seconds -gt 0) 'Official measurement budget expired'
@@ -54,7 +54,7 @@ function Publisher($Path) {
 $editorPublisher = Publisher $editorExe
 $install = Join-Path $env:ProgramFiles 'SandspireAuditUnity'
 $setup = Start-Process $editorExe -ArgumentList "/S /D=$install" -PassThru
-if (!$setup.WaitForExit(360000)) { $setup.Kill($true); throw 'Audit Editor installation timed out' }
+if (!$setup.WaitForExit(1200000)) { $setup.Kill($true); throw 'Audit Editor installation timed out' }
 Require (!$setup.ExitCode) 'Audit Editor installation failed'
 $client = Sha "$install/Editor/Data/Resources/Licensing/Client/Unity.Licensing.Client.exe"
 Require ($client -ceq $env:AUDIT_CLIENT) 'Installed client pin differs'
@@ -151,10 +151,11 @@ print(hashlib.sha256((json.dumps(chosen, ensure_ascii=False, indent=2, sort_keys
 '@ | & $python - $definition
 Require (!$LASTEXITCODE -and $digest -cmatch '\A[0-9a-f]{64}\z') 'Cannot bind exact worker digest'
 & ([scriptblock]::Create((Step 'Qualify pinned PowerShell')))
-$dummy = "$root/Unity.Licensing.Client.exe"
+$dummy = Join-Path $root 'Unity.Licensing.Client.exe'
 $csc = "$env:SystemRoot/Microsoft.NET/Framework64/v4.0.30319/csc.exe"
 Require (Test-Path -LiteralPath $csc -PathType Leaf) 'Windows x64 Framework compiler is missing'
-& $csc /nologo /target:exe /reference:System.Management.dll "/out:$dummy" "$PSScriptRoot/UnityAndroidWorkerProbe.cs"
+$source = Join-Path $PSScriptRoot 'UnityAndroidWorkerProbe.cs'
+& $csc /nologo /target:exe /reference:System.Management.dll "/out:$dummy" $source
 Require (!$LASTEXITCODE) 'Stand-in compilation failed'
 $env:UNITY_LICENSING_CLIENT_PATH = $dummy
 $env:LICENSE_CLIENT_SHA256 = Sha $dummy

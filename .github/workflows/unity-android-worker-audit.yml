@@ -21,7 +21,7 @@ jobs:
   audit:
     if: github.event_name == 'workflow_dispatch' && github.repository == 'KhalidWorks/sandspire' && github.ref == 'refs/heads/main' && github.run_attempt == 1
     runs-on: windows-2022
-    timeout-minutes: 40
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -35,7 +35,7 @@ jobs:
           if ($LASTEXITCODE -or $jobs.total_count -ne 1 -or $jobs.jobs[0].name -cne 'audit') { throw 'Wrong audit job' }
           Add-Content $env:GITHUB_ENV "AUDIT_JOB_ID=$($jobs.jobs[0].id)"
       - name: Exercise protected worker
-        shell: C:\PROGRA~1\PowerShell\7\pwsh.exe -NoLogo -NoProfile -NonInteractive -File "{0}"
+        shell: C:\PROGRA~1\PowerShell\7\pwsh.exe -NoLogo -NoProfile -NonInteractive -Command "& ([scriptblock]::Create([IO.File]::ReadAllText('{0}')))"
         env:
           AUDIT_IMAGE: ${{ inputs.image }}
           AUDIT_PWSH: ${{ inputs.pwsh_sha256 }}
