@@ -19,5 +19,17 @@ jobs:
         with:
           dotnet-version: '10.0.404'
           cache: false
+      - name: Stage Unity Newtonsoft metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/com.unity.nuget.newtonsoft-json-3.2.2.tgz"
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
+            --max-redirs 3 --connect-timeout 10 --max-time 60 --max-filesize 16777216 \
+            --output "$archive" https://packages.unity.com/com.unity.nuget.newtonsoft-json/-/com.unity.nuget.newtonsoft-json-3.2.2.tgz
+          echo "5db19a6ec4478ab974922d155aa32b952bc34abadaa78afc7973cf049b62db41  $archive" | sha256sum --check
+          tar -xOzf "$archive" package/Runtime/Newtonsoft.Json.dll > "$RUNNER_TEMP/Newtonsoft.Json.dll"
+          test -s "$RUNNER_TEMP/Newtonsoft.Json.dll"
+          echo "SANDSPIRE_NEWTONSOFT_REFERENCE=$RUNNER_TEMP/Newtonsoft.Json.dll" >> "$GITHUB_ENV"
       - name: Run fast checks
         run: python tools/ci/run_all.py
