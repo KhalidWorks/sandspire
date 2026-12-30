@@ -25,6 +25,11 @@ namespace Sandspire.Content
                 if (reader.Read())
                     throw reader.Error("Remove extra content after the root object.");
 
+                // JsonTextReader can silently consume a raw NUL as padding.
+                if (request.Text.IndexOf('\0') >= 0)
+                    return ContentLoadResult<ContentJsonDocument>.InvalidContent(
+                        request.SourceLabel, "$", "Remove the raw NUL character from the JSON document.");
+
                 return ContentLoadResult<ContentJsonDocument>.Success(new ContentJsonDocument(document));
             }
             catch (JsonReaderException exception)

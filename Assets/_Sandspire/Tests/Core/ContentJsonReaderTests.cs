@@ -32,6 +32,7 @@ namespace Sandspire.Tests.Core
         [TestCase("{\"x\":")]
         [TestCase("{\"x\":[1,2]")]
         [TestCase("{} {}")]
+        [TestCase("{}\0")]
         [TestCase("/* before */ {}")]
         [TestCase("{\"x\":[/* inside */ 1]}")]
         [TestCase("{} // after")]
@@ -52,7 +53,6 @@ namespace Sandspire.Tests.Core
             Assert.That(result.Message, Is.Not.Empty);
             Assert.That(result.TryGetValue(out _), Is.False);
         }
-
         [TestCase("{\n  \"waves\":[{\"count\":@}]\n}")]
         [TestCase("{\n  \"waves\":[{\"count\":1,\"count\":2}]\n}")]
         public void Read_NestedFailureReportsSourceAndField(string text)
