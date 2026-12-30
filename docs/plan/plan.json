@@ -1090,7 +1090,7 @@
     "PLAN-INTEGRATED.md": "0968098fe5c261ec52627f2e6e6a838c68cc9dbbb5b9ebeb3b6f80e3271f6696",
     "plan-meta.json": "0af59a42ca088344e365a54350d1d336ff185a4c8c78c2a7d05b32cd98f6c6cc"
   },
-  "markdown_sha256": "052753e7e3ef17e47b285ad1dcd7ce1f9e6cabd324dab43a15ab03853a2598eb",
+  "markdown_sha256": "36c69e7679f935502de000780fb787230cd9406f163b9e331e5a9ba4ed0742e4",
   "owner_gates": {
     "android-audit-tools": {
       "decision_stage": "pre_merge_owner",
@@ -6608,7 +6608,20 @@
       ],
       "merge_gate_keys": [],
       "module": "Content",
-      "paths": null,
+      "paths": [
+        "Assets/_Sandspire/Editor/Generators/FoundationLayout.cs",
+        "Assets/_Sandspire/Runtime/Content/ContentJsonDocument.cs",
+        "Assets/_Sandspire/Runtime/Content/ContentJsonDocument.cs.meta",
+        "Assets/_Sandspire/Runtime/Content/ContentJsonReader.cs",
+        "Assets/_Sandspire/Runtime/Content/ContentJsonReader.cs.meta",
+        "Assets/_Sandspire/Runtime/Content/Sandspire.Content.asmdef",
+        "Assets/_Sandspire/Tests/Core/ContentJsonReaderTests.cs",
+        "Assets/_Sandspire/Tests/Core/ContentJsonReaderTests.cs.meta",
+        "Packages/manifest.json",
+        "Packages/packages-lock.json",
+        "dependency-allowlist.json",
+        "tools/ci/generated_baseline.json"
+      ],
       "phase": "p0",
       "priority": true,
       "source_line": 59,
@@ -6771,10 +6784,12 @@
       "cap": 800,
       "category": "tools",
       "code_lines": 250,
-      "content": "مولد كتالوج يقرأ عبر محمل Content ويرتب حسب المعرف ويصدر فهرس التشغيل وإعداداته كـC# نقي. سجّل نواتجه الملتزمة في `generated_baseline.json`. بعد PR-016AA وPR-015B",
+      "content": "مولد كتالوج يقرأ عبر محمل Content ويرتب حسب المعرف ويصدر فهرس التشغيل وإعداداته كـC# نقي. سجّل نواتجه الملتزمة في `generated_baseline.json`. بعد PR-016AA وPR-015B Generate the typed movement, walk defaults and training feel options from the validated Balance source. Expose pure typed accessors for Composition. Keep file reads in Editor, register committed outputs and test rejection and equivalence to loaded values.",
       "deps": [
         "PR-016AA",
-        "PR-015B"
+        "PR-015B",
+        "PR-017B",
+        "PR-025E"
       ],
       "evidence_for": [],
       "gate_keys": [
@@ -6862,7 +6877,7 @@
       "cap": 1000,
       "category": "gameplay",
       "code_lines": 325,
-      "content": "مخطط `content-manifest` ومولد الإصدارات الخمسة وبصمات المصادر وفحص الانحراف وتحديث `generated_baseline.json`. بعد PR-015B وPR-016B",
+      "content": "مخطط `content-manifest` ومولد الإصدارات الخمسة وبصمات المصادر وفحص الانحراف وتحديث `generated_baseline.json`. بعد PR-015B وPR-016B Include the committed movement, walk and feel source in the original five-version manifest emission, baseline registration and drift tests.",
       "deps": [
         "PR-015B",
         "PR-016B"
@@ -6892,10 +6907,9 @@
       "cap": 2500,
       "category": "json",
       "code_lines": 280,
-      "content": "قيم GDD §§4.1–4.2 و4.5 الأولية في Balance وتحميلها وإعادة توليد الكتالوج والبيان وتحديث `generated_baseline.json`. بعد PR-014C وPR-017A Add versioned walk defaults and configuration validation. After PR-008D.",
+      "content": "Author the initial versioned Balance JSON values from GDD §§4.1–4.2 and 4.5, including the ADR-0007 walk defaults. Use the PR-014C strict reader and typed mapping, and validate configuration, units, bounds and unsupported versions. Supply the final typed values and reader-backed test fixtures to consuming rows. Catalog emission and baseline registration belong to PR-016AB/PR-016AC. File fingerprints and the five-version content manifest belong to PR-017A. Do not add a player JSON acquisition path, duplicate defaults, or hand-written generated output.",
       "deps": [
         "PR-014C",
-        "PR-017A",
         "PR-008D"
       ],
       "evidence_for": [],
@@ -7013,6 +7027,39 @@
       "writer": "Sol 6.2"
     },
     {
+      "cap": 600,
+      "category": "sensitive",
+      "code_lines": 52,
+      "content": "Declare the bounded, complete allocation-free step-start aim target snapshot for live hittable targets of the current attempt, with unique EntityId and position. Declare the separate full-path frozen step-start geometry query for point occlusion and swept-body prediction with execution barrier rules. Consumers discard incomplete results.",
+      "deps": [
+        "PR-019A"
+      ],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.foundation"
+      ],
+      "id": "PR-019AA",
+      "libraries": [
+        "C#"
+      ],
+      "merge_gate_keys": [],
+      "module": "Contracts",
+      "paths": [
+        "Assets/_Sandspire/Runtime/Contracts/IAimTargetSnapshot.cs",
+        "Assets/_Sandspire/Runtime/Contracts/IAimTargetSnapshot.cs.meta",
+        "Assets/_Sandspire/Runtime/Contracts/IFrozenAimGeometry.cs",
+        "Assets/_Sandspire/Runtime/Contracts/IFrozenAimGeometry.cs.meta"
+      ],
+      "phase": "p0",
+      "priority": true,
+      "source_line": null,
+      "spec_allowance": 20,
+      "status": "pending",
+      "test_lines": 0,
+      "visual": false,
+      "writer": "Sol 6.2"
+    },
+    {
       "cap": 1000,
       "category": "gameplay",
       "code_lines": 490,
@@ -7111,12 +7158,14 @@
       "cap": 1000,
       "category": "gameplay",
       "code_lines": 320,
-      "content": "مساعد التصويب وتوقع المسار من قواعد التنفيذ عبر عقد المعاينة. انقل `InputSampleId` المطبق من `IAimStateView` إلى المعاينة بما فيها الإخفاء عند الإلغاء. اختبر 10–15 حالة حافة في 190 سطرًا وأضف تحقق نقل المعرّف. بعد PR-018B وPR-019B وPR-020A وPR-013AE",
+      "content": "مساعد التصويب وتوقع المسار من قواعد التنفيذ عبر عقد المعاينة. انقل `InputSampleId` المطبق من `IAimStateView` إلى المعاينة بما فيها الإخفاء عند الإلغاء. اختبر 10–15 حالة حافة في 190 سطرًا وأضف تحقق نقل المعرّف. بعد PR-018B وPR-019B وPR-020A وPR-013AE Apply ADR-0008 publication age and release-time revalidation of the prior ID with raw fallback and no replacement. Use the separate frozen-geometry query for occlusion and dash arrival prediction. Preserve swipe distance and buffered direction. Author positive dwell in Balance, read and validate it, regenerate the typed catalog and refresh its baseline. Use contract fixtures before Unity producers.",
       "deps": [
         "PR-018B",
         "PR-019B",
         "PR-020A",
-        "PR-013AE"
+        "PR-013AE",
+        "PR-019AA",
+        "PR-016AC"
       ],
       "evidence_for": [],
       "gate_keys": [
@@ -7125,7 +7174,8 @@
       "id": "PR-021",
       "libraries": [
         "C#",
-        "UTF"
+        "UTF",
+        "NJ"
       ],
       "merge_gate_keys": [],
       "module": "Movement",
@@ -7271,7 +7321,7 @@
       "cap": 1000,
       "category": "gameplay",
       "code_lines": 345,
-      "content": "مشارك تدريب مؤقت في مرحلة الضربة. امسح مقاطع السيف الفعلية حتى الحواجز وأصب كل هدف مرة لكل `dash_id` وفق GDD §§4.1 و4.7. احسم الإصابة والقتل ورد الشحنة باستدعاء مباشر. استهلك الإعداد عند حد الخطوة واطلب التوقف عبر `IHitStopRequester` بالافتراضي 60/100ms وخيارات المقارنة. أعد الأهداف ومصادماتها وسجل الإصابات تحت هوية المحاولة الجديدة عبر `ITrainingResetParticipant`. انشر اللقطة وإشعار الإصابة المؤكدة مرة لكل إصابة وإشعار القتل عند وقوعه. اختبر المسار والقتل والإعادة والسحبة أثناء التوقف. يستبدل CombatResolver المشارك في P1. بعد PR-013AB وPR-013AC وPR-013AE وPR-018B وPR-021 وPR-023A Verify walking cannot hit and a promoted gesture can dash.",
+      "content": "مشارك تدريب مؤقت في مرحلة الضربة. امسح مقاطع السيف الفعلية حتى الحواجز وأصب كل هدف مرة لكل `dash_id` وفق GDD §§4.1 و4.7. احسم الإصابة والقتل ورد الشحنة باستدعاء مباشر. استهلك الإعداد عند حد الخطوة واطلب التوقف عبر `IHitStopRequester` بالافتراضي 60/100ms وخيارات المقارنة. أعد الأهداف ومصادماتها وسجل الإصابات تحت هوية المحاولة الجديدة عبر `ITrainingResetParticipant`. انشر اللقطة وإشعار الإصابة المؤكدة مرة لكل إصابة وإشعار القتل عند وقوعه. اختبر المسار والقتل والإعادة والسحبة أثناء التوقف. يستبدل CombatResolver المشارك في P1. بعد PR-013AB وPR-013AC وPR-013AE وPR-018B وPR-021 وPR-023A Verify walking cannot hit and a promoted gesture can dash. Produce IAimTargetSnapshot from the bounded live hittable training roster at the start of the step and reject stale attempts or insufficient capacity. Extend the PR-023A collision adapter with IFrozenAimGeometry for complete frozen step-start blocking queries. Preserve its one-step execution sweep.",
       "deps": [
         "PR-013AB",
         "PR-013AC",
@@ -7306,7 +7356,7 @@
       "cap": 1000,
       "category": "gameplay",
       "code_lines": 320,
-      "content": "ركّب نطاق المحاكاة والمعرفات والمولدات والإدخال والتصادم وامتلك مشغل `Tick` في كل حالات التطبيق. أنشئ سياسة PR-020B بواجهة `IAimStateView` الفعلية واحقنها في `SimulationHost` قبل أول `Tick`. سجّل مشاركي الخطوة بترتيب الحركة ثم التدريب، وسجّل مشاركي الإعادة بترتيب الحركة ثم سياسة الإبطاء المحقونة نفسها ثم التدريب. احقن مسبارًا خاملًا في Runs وMovement وPR-022 وتنفيذًا مؤقتًا لـ`IPointerOverUi` يعيد `false` حتى PR-025A. أنهِ الاشتراكات والتسجيلات بنهاية النطاق. اختبر عبر الجذر الفعلي مرور أمر التصويب، وثلاث خطوات أثناء التصويب مقابل ست خارجه لإطار 50ms من متراكم صفري عند ×0.5 بلا توقف. استنزف الرصيد ثم أعد التدريب عبر المضيف وأثبت أن أول إطار تصويب مؤهل في `RoomAttemptId` الجديد يستعيد الإبطاء. بعد PR-013AC وPR-017B وPR-020B وPR-022 وPR-023B وPR-023D Compose walk config and lifecycle cancellation.",
+      "content": "ركّب نطاق المحاكاة والمعرفات والمولدات والإدخال والتصادم وامتلك مشغل `Tick` في كل حالات التطبيق. أنشئ سياسة PR-020B بواجهة `IAimStateView` الفعلية واحقنها في `SimulationHost` قبل أول `Tick`. سجّل مشاركي الخطوة بترتيب الحركة ثم التدريب، وسجّل مشاركي الإعادة بترتيب الحركة ثم سياسة الإبطاء المحقونة نفسها ثم التدريب. احقن مسبارًا خاملًا في Runs وMovement وPR-022 وتنفيذًا مؤقتًا لـ`IPointerOverUi` يعيد `false` حتى PR-025A. أنهِ الاشتراكات والتسجيلات بنهاية النطاق. اختبر عبر الجذر الفعلي مرور أمر التصويب، وثلاث خطوات أثناء التصويب مقابل ست خارجه لإطار 50ms من متراكم صفري عند ×0.5 بلا توقف. استنزف الرصيد ثم أعد التدريب عبر المضيف وأثبت أن أول إطار تصويب مؤهل في `RoomAttemptId` الجديد يستعيد الإبطاء. بعد PR-013AC وPR-017B وPR-020B وPR-022 وPR-023B وPR-023D Compose walk config and lifecycle cancellation. Use injected typed values and reader-backed test fixtures for the composition integration tests. Leave production delivery of final settings to PR-025A; leave the existing null probe and probe seams available for PR-026E. Inject the PR-023D target snapshot and frozen geometry into Movement before the first Tick. Accept injected typed aim configuration. PR-025A delivers production values from the generated catalog.",
       "deps": [
         "PR-013AC",
         "PR-017B",
@@ -7497,7 +7547,7 @@
       "cap": 1000,
       "category": "gameplay",
       "code_lines": 195,
-      "content": "مخطط إعدادات الإحساس وقيم المقارنة وتحميلها عبر قارئ Content ومخرجاته النقية. اختبر الرفض وضمّ البيانات إلى التوليد والبيان وحدّث `generated_baseline.json`. أعد استخدام مرجع Newtonsoft. بعد PR-013AE وPR-014C وPR-015A وPR-017B",
+      "content": "Author the feel comparison options and their defaults in the existing Balance JSON and extend balance.schema.json with a closed typed feel section and bounded values. Keep the active PR-015A directory routing and PR-015B semantic coverage. Use the strict Content reader and pure typed mapping with the existing Newtonsoft reference. Test accepted values and rejection of invalid options, defaults, ranges and unknown keys. Require the feel section for the selected training configuration. PR-016AB/PR-016AC emit and protect the catalog values and PR-017A covers the source in the manifest. No second file routing or runtime schema validator.",
       "deps": [
         "PR-013AE",
         "PR-014C",
@@ -7565,14 +7615,11 @@
     {
       "cap": 1000,
       "category": "gameplay",
-      "code_lines": 550,
-      "content": "لوحة الإحساس 0.3. اقرأ خيارات حجم البطل والإبطاء وتوقف الضربة والاختيار والقيم الحالية عبر `IFeelSettingsView`. اعرض الشحنات عبر عقد القراءة وأرسل التغييرات عبر عقود التطبيق واعرض مفتاح الاهتزاز. نفّذ `IPointerOverUi` بتحويل إحداثيات الشاشة إلى اللوحات النشطة وفحص الأهداف التفاعلية مع السماح بالسحب عبر HUD غير التفاعلي. قدّم دليلًا مرئيًا باللغتين. بعد PR-025D وPR-025E وPR-024A وPR-024B وPR-024E Add bilingual walk help and passive direction indicators.",
+      "code_lines": 625,
+      "content": "لوحة الإحساس 0.3. اقرأ خيارات حجم البطل والإبطاء وتوقف الضربة والاختيار والقيم الحالية عبر `IFeelSettingsView`. اعرض الشحنات عبر عقد القراءة وأرسل التغييرات عبر عقود التطبيق واعرض مفتاح الاهتزاز. نفّذ `IPointerOverUi` بتحويل إحداثيات الشاشة إلى اللوحات النشطة وفحص الأهداف التفاعلية مع السماح بالسحب عبر HUD غير التفاعلي. قدّم دليلًا مرئيًا باللغتين. بعد PR-025D وPR-025E Add bilingual walk help and passive direction indicators. Build and verify the panel through injected Contracts views and command fixtures. Add the bilingual training reset button via ITrainingResetRequester, with the Button reason, available following target clear. Include it in the interactive hit test for full touch capture. Keep passive HUD and direction indicators non-interactive. Full presentation and haptics integration and reset binding are in PR-025A. PR-025F adds the measurement readout.",
       "deps": [
         "PR-025D",
-        "PR-025E",
-        "PR-024A",
-        "PR-024B",
-        "PR-024E"
+        "PR-025E"
       ],
       "evidence_for": [],
       "gate_keys": [
@@ -7668,8 +7715,8 @@
     {
       "cap": 1000,
       "category": "gameplay",
-      "code_lines": 400,
-      "content": "اقرأ `IMeasurementSummaryView` واعرض زمني الإدخال إلى المحاكاة والعرض وزمني الخطوة والإطار والتخصيص وحالة عدم توفر المقياس. اعرض الشحنات والإعداد وأضف زر الإعادة عبر عقد PR-013AE وأبقِه متاحًا بعد تصفية الأهداف وضمن أهداف `IPointerOverUi` التفاعلية. أثبت الإعادة وعزل السحب وتغير حالة المقاييس باللغتين. بعد PR-025 وPR-013AE وPR-026B وPR-018A وPR-013AC",
+      "code_lines": 325,
+      "content": "Extend the PR-025 bilingual panel with IMeasurementSummaryView, input-to-simulation and input-to-first-render latency, step and frame timings, allocation and explicit availability states. Preserve the charge display, effective settings and interactive reset from PR-025. Demonstrate changed metric validity in both languages and regression-check reset following clear and gesture isolation. PR-026E injects the view and binds live measurements.",
       "deps": [
         "PR-025",
         "PR-013AE",
@@ -7701,8 +7748,8 @@
     {
       "cap": 1000,
       "category": "gameplay",
-      "code_lines": 445,
-      "content": "اربط العرض والإدخال والواجهة والقياسات والاهتزاز والإعادة بالجذر اليدوي. حوّل قيم Content إلى عقود تطبيق الحركة وسياسة PR-020B المحقونة في PR-023C وPR-023D عند حدود المحاكاة وإلى PR-024B قبل العرض. قدّم `IFeelSettingsView` بالقيم المحملة والاختيار الفعلي. اربط `IPointerOverUi` بتنفيذ UI والزر بمضيف Runs ومستمع PR-024D بمحول PR-024E والأحداث. فك الاشتراكات بنهاية النطاق. احقن المسبار في الإدخال والمضيف والحركة وعارضي التصويب والاندفاع. عند بدء التطبيق انتظر `Task<BuildShaReadResult>` من PR-008C خارج المحاكاة ومرّر SHA أو حالة عدم توفره إلى PR-026B عند الإنشاء وقبل بدء التقاط الجلسة. احقن `IMeasurementSummaryView` في PR-025F. وزّع الربط ضمن حدود Composition واختبر الحقن وترتيب بدء الالتقاط. بعد PR-008C وPR-023C وPR-020B وPR-024A وPR-024B وPR-024C وPR-024D وPR-024E وPR-025 وPR-025F وPR-026A وPR-026B Wire the existing UI hit test, shared safe-area geometry and indicator setting.",
+      "code_lines": 355,
+      "content": "Wire the manual production root for input, presentation, feel panel, charge display, haptics and training reset. Read generated typed Balance and feel values, map them to Contracts and apply movement, the same injected PR-020B aim slowdown policy and PR-023D hit-stop at their safe simulation boundaries; apply PR-024B camera values prior to presentation. Expose actual applied values and selection through IFeelSettingsView. Replace the provisional pointer hit test with the real UI implementation. Wire shared safe-area geometry and the indicator setting. Bind the PR-025 button to Runs for reset, including following clear, and PR-024D listeners to events and the PR-024E adapter. Dispose all subscriptions with the scope. Keep the existing null probe and capture, application and first-render probe seams. Preserve the build stamp reader and logger. PR-026E owns real probe, measurement summary, QA capture and startup SHA binding. Test applied settings, UI touch isolation, reset and subscription ownership in the production root.",
       "deps": [
         "PR-008C",
         "PR-023C",
@@ -7713,9 +7760,7 @@
         "PR-024D",
         "PR-024E",
         "PR-025",
-        "PR-025F",
-        "PR-026A",
-        "PR-026B"
+        "PR-016AC"
       ],
       "evidence_for": [],
       "gate_keys": [
@@ -7735,7 +7780,7 @@
       "source_line": 93,
       "spec_allowance": 20,
       "status": "pending",
-      "test_lines": 95,
+      "test_lines": 80,
       "visual": false,
       "writer": "Terra 6.2"
     },
@@ -7774,7 +7819,7 @@
       "cap": 1000,
       "category": "gameplay",
       "code_lines": 330,
-      "content": "اربط Gameplay وأعد استخدام هندسة وأصول Ascent. جهّز صعودًا بلا أعداء ومنطقة لثلاث ضربات متتالية ومساري استعادة التحكم بعد اندفاعتين فاشلتين والتحقق من إعادة السقوط. حوّل أوامر البناء الثلاثة إلى المشاهد المعتمدة وأثبت بدء APK من Bootstrap ووصوله إلى Gameplay وافحص المراجع والاصطدامات. بعد PR-025B وPR-023A Add a walk strip, ledge and target approach. Pin the shadow reference pose and measure both signed wall-plane offsets, with each absolute offset at most 0.25 world units.",
+      "content": "اربط Gameplay وأعد استخدام هندسة وأصول Ascent. جهّز صعودًا بلا أعداء ومنطقة لثلاث ضربات متتالية ومساري استعادة التحكم بعد اندفاعتين فاشلتين والتحقق من إعادة السقوط. حوّل أوامر البناء الثلاثة إلى المشاهد المعتمدة وأثبت بدء APK من Bootstrap ووصوله إلى Gameplay وافحص المراجع والاصطدامات. بعد PR-025B وPR-023A Add a walk strip, ledge and target approach. Pin the shadow reference pose and measure both signed wall-plane offsets, with each absolute offset at most 0.25 world units. Deliver a SHA-stamped, installable Android ARM64 phone trial for the owner to feel the new movement. Keep all existing scene, walk, shadow and build-path checks. Label the trial and its feedback ineligible for Gate 0 evidence; the later gate build uses the completed graph.",
       "deps": [
         "PR-025B",
         "PR-023A"
@@ -7894,11 +7939,12 @@
     {
       "cap": 1000,
       "category": "gameplay",
-      "code_lines": 235,
-      "content": "شغّل الأثر بقارئ Contracts محقون وشغّل المضيف في البيئة المرجعية وقارن الحالة وارفض الإصدارات غير المتوافقة. أضف ربطًا صغيرًا في Composition لمحول Infrastructure. بعد PR-026D وPR-025A Compare replayed walk, dash, hit-stop and reset.",
+      "code_lines": 365,
+      "content": "شغّل الأثر بقارئ Contracts محقون وشغّل المضيف في البيئة المرجعية وقارن الحالة وارفض الإصدارات غير المتوافقة. أضف ربطًا صغيرًا في Composition لمحول Infrastructure. بعد PR-026D وPR-025A Compare replayed walk, dash, hit-stop and reset. Own the remaining production measurement wiring in a dedicated Composition scope. Inject the real PR-026A probe into input, host, movement and aim and dash rendering. Await PR-008C Task<BuildShaReadResult> outside simulation, pass the SHA or explicit unavailable state to PR-026B at construction, then start session capture. Inject IMeasurementSummaryView into the PR-025F panel. Bind its view through the existing HUD root and dispose its registrations and the scoped DashStarted analytics subscription. Test all probe paths, real summary injection, present and missing SHA, capture ordering and teardown. Retain replay parity and rejection tests.",
       "deps": [
         "PR-026D",
-        "PR-025A"
+        "PR-025A",
+        "PR-025F"
       ],
       "evidence_for": [],
       "gate_keys": [
@@ -7917,7 +7963,7 @@
       "source_line": 99,
       "spec_allowance": 20,
       "status": "pending",
-      "test_lines": 160,
+      "test_lines": 225,
       "visual": false,
       "writer": "Sol 6.2"
     },
@@ -7925,10 +7971,11 @@
       "cap": 1000,
       "category": "gameplay",
       "code_lines": 40,
-      "content": "Add a deterministic full play-loop EditMode integration test using the real simulation host and participants, a fixed seed, injected clock and ID generator, scripted commands and a deterministic collision fixture. Assert room entry, aim release and dash, three unique confirmed target hits, charge refund and hit-stop ordering, and room completion. Cover fall-triggered restart with a fresh attempt ID and restored targets, then clear the restarted attempt and verify button restart after clear. Repeat identical inputs and compare ordered events and final state. Budget 180–220 test lines and zero production behavior lines. Reuse existing direct test assembly references. If a new direct edge is needed, edit the authoritative allowlist and regenerate the Core asmdef and generated baseline, within 40 lines of bookkeeping. Include the test .meta. Use hosted EditMode evidence. Add integration coverage for zero-charge walk, promotion and reset. Add no production behavior lines.",
+      "content": "Add a deterministic full play-loop EditMode integration test using the real simulation host and participants, a fixed seed, injected clock and ID generator, scripted commands and a deterministic collision fixture. Assert room entry, aim release and dash, three unique confirmed target hits, charge refund and hit-stop ordering, and room completion. Cover fall-triggered restart with a fresh attempt ID and restored targets, then clear the restarted attempt and verify button restart after clear. Repeat identical inputs and compare ordered events and final state. Budget 180–220 test lines and zero production behavior lines. Reuse existing direct test assembly references. If a new direct edge is needed, edit the authoritative allowlist and regenerate the Core asmdef and generated baseline, within 40 lines of bookkeeping. Include the test .meta. Use hosted EditMode evidence. Add integration coverage for zero-charge walk, promotion and reset. Add no production behavior lines. Run on the completed catalog, manifest, replay and measurement integration base supplied by PR-026E and its prerequisites. Keep the deterministic fixture, zero production behavior, all original test assertions and hosted exact-head EditMode evidence.",
       "deps": [
         "PR-023C",
-        "PR-023D"
+        "PR-023D",
+        "PR-026E"
       ],
       "evidence_for": [],
       "gate_keys": [
