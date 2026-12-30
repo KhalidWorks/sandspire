@@ -11,7 +11,6 @@
     "androidx.games:games-activity:4.4.0",
     "androidx.games:games-frame-pacing:2.1.2"
   ],
-  "gradleProject": "de65ed3fccf2165f2eb8af7414c8f37af9989a446f15982afa840de053083a05",
   "moduleArchives": {
     "https://dl.google.com/android/repository/android-ndk-r27c-windows.zip": "27e49f11e0cee5800983d8af8f4acd5bf09987aa6f790d4439dda9f3643d2494",
     "https://dl.google.com/android/repository/build-tools_r36_windows.zip": "aa1095cb14d83e483818a748a2c06faaeb8e601561b06a356a119a1b2ca280d3",
