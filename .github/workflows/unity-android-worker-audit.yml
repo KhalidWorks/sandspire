@@ -623,7 +623,10 @@ jobs:
           $native = 'buildFeatures { prefab true }; externalNativeBuild { cmake { path "src/main/CMakeLists.txt"; version "' +
             $cmake[0].Name + '" } }; defaultConfig { externalNativeBuild { cmake { arguments ' +
             '"-DANDROID_STL=c++_shared", "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON" } } }'
-          $gradle = "$env:ANDROID_ROOT/Tools/gradle/bin/gradle.bat"; $settings = Get-Content -LiteralPath "$templates/settingsTemplate.gradle" -Raw
+          $launcher = @(Get-ChildItem -LiteralPath "$env:ANDROID_ROOT/Tools/gradle/lib" -File -Filter 'gradle-launcher-*.jar')
+          if ($launcher.Count -ne 1) { throw 'Cannot identify one bundled Gradle launcher' }
+          function Invoke-Gradle { & "$env:JAVA_HOME/bin/java.exe" -classpath $launcher[0].FullName org.gradle.launcher.GradleMain @args }
+          $settings = Get-Content -LiteralPath "$templates/settingsTemplate.gradle" -Raw
           $settings = $settings.Replace('**INCLUDES**','').Replace('**ARTIFACTORYREPOSITORY**','')
           $includeLines = $settings -creplace '(?s)/\*.*?\*/|//[^\r\n]*', ''
           foreach ($project in @('launcher','unityLibrary')) {
@@ -688,7 +691,7 @@ jobs:
           '@ | Set-Content "$fixture/unityLibrary/src/main/CMakeLists.txt"
           'int sandspire_closure(void) { return 0; }' | Set-Content "$fixture/unityLibrary/src/main/closure.c"
           $releaseTask = 'assembleRelease'; $requestedTask = ':launcher:assembleRelease'
-          & $gradle -p $fixture.FullName --no-daemon --no-configuration-cache --console=plain $releaseTask
+          Invoke-Gradle -p $fixture.FullName --no-daemon --no-configuration-cache --console=plain $releaseTask
           if ($LASTEXITCODE) { throw 'Cold Gradle dependency seed failed' }
           $seedMs = $timer.ElapsedMilliseconds; $modules = "$env:GRADLE_USER_HOME/caches/modules-2/files-2.1"
           $records = [string[]]@(Get-ChildItem -LiteralPath $modules -File -Force -Recurse | ForEach-Object {
@@ -754,7 +757,7 @@ jobs:
               $PSNativeCommandUseErrorActionPreference = $false
               & $java $probe $ip
               if ($LASTEXITCODE -ne 23) { throw 'Java firewall negative control failed' }
-              & $gradle -p $fixture.FullName --offline --no-daemon --no-configuration-cache --console=plain $requestedTask
+              Invoke-Gradle -p $fixture.FullName --offline --no-daemon --no-configuration-cache --console=plain $requestedTask
               $offline = $LASTEXITCODE -eq 0
             } finally { $PSNativeCommandUseErrorActionPreference = $nativePreference }
           } finally { Remove-NetFirewallRule -Name $offlineRule }
@@ -770,7 +773,7 @@ jobs:
             [IO.File]::WriteAllBytes("$env:RUNNER_TEMP/android-preflight/gradle-templates.txt", $templateBytes)
             @{agp=$agp; templates_sha256=$templateHash; java_egress='allow-block-allow'; gradle_files_sha256=$digest
               seed_ms=$seedMs; offline_ms=$timer.ElapsedMilliseconds-$seedMs
-              offline=$offline; task=$releaseTask; requested_task=$requestedTask; gradle=((& $gradle --version) -join [char]10)
+              offline=$offline; task=$releaseTask; requested_task=$requestedTask; gradle=((Invoke-Gradle --version) -join [char]10)
               package_manifest_sha256=$manifestSha; packages_sha256=$packagesSha; project_settings_sha256=(Get-FileHash $settingsPath).Hash.ToLowerInvariant()
               project_input_bytes=(Get-ChildItem $projectInputs -File -Force -Recurse | Measure-Object Length -Sum).Sum
               android_extension_sha256=$extensionHash; game_activity=$coordinates; cmake=$cmake[0].Name
