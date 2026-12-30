@@ -655,6 +655,8 @@ jobs:
             if ($depth -or $blocks.Count -ne 1) { throw 'Expected one balanced top-level stock dependencies block' }
             return $blocks[0]
           }
+          $ndkVersion = [regex]::Match((Get-Content -LiteralPath "$env:ANDROID_ROOT/NDK/source.properties" -Raw),'(?m)^Pkg\.Revision\s*=\s*([0-9]+\.[0-9]+\.[0-9]+)\s*$').Groups[1].Value
+          if (!$ndkVersion) { throw 'Cannot read the bundled NDK version' }
           foreach ($module in @('launcher','unityLibrary')) {
             New-Item -ItemType Directory "$fixture/$module/src/main" -Force | Out-Null
             $kind = if ($module -ceq 'launcher') { 'application' } else { 'library' }
@@ -672,7 +674,8 @@ jobs:
           android {
               namespace '$namespace'
               compileSdk 36; buildToolsVersion '$env:ANDROID_BUILD_TOOLS'
-              ndkPath '$($env:ANDROID_ROOT.Replace('\','/'))/NDK'
+              ndkPath '$($env:ANDROID_ROOT.Replace('\','/'))/NDK'; ndkVersion '$ndkVersion'
+              compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
               defaultConfig { minSdk 26; targetSdk 36; ndk { abiFilters 'arm64-v8a' } }
               $nativeBuild
           }
