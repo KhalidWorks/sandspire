@@ -1,0 +1,26 @@
+{
+  "android": "8bbd6cb7b1bd4f4b597e1973a4efae6498c7b02633a4187a8aea7e247614ed0f",
+  "androidPublisher": "b5e8d5dbce4aac3a73bd381309feb248f6290ecf9fdb363b463f1e0be5f3db65",
+  "client": "ebb5b6d8585cf2dd2b4c8c8349e022ed5507653fea39890329ceb99833fc01c3",
+  "editor": "bc454ed1e14a6daf9827246df07db48eba87cca9175b927bebb471b8471d8080",
+  "editorPublisher": "b5e8d5dbce4aac3a73bd381309feb248f6290ecf9fdb363b463f1e0be5f3db65",
+  "gameActivity": [
+    "androidx.appcompat:appcompat:1.6.1",
+    "androidx.core:core:1.9.0",
+    "androidx.constraintlayout:constraintlayout:2.1.4",
+    "androidx.games:games-activity:4.4.0",
+    "androidx.games:games-frame-pacing:2.1.2"
+  ],
+  "moduleArchives": {
+    "https://dl.google.com/android/repository/android-ndk-r27c-windows.zip": "27e49f11e0cee5800983d8af8f4acd5bf09987aa6f790d4439dda9f3643d2494",
+    "https://dl.google.com/android/repository/build-tools_r36_windows.zip": "aa1095cb14d83e483818a748a2c06faaeb8e601561b06a356a119a1b2ca280d3",
+    "https://dl.google.com/android/repository/cmake-3.22.1-windows.zip": "c9a9d568452a20cf27d703cb21ef9529dd67bda6be048c4d4b884acb3ac3a2b8",
+    "https://dl.google.com/android/repository/commandlinetools-win-15641748_latest.zip": "f911b4f03fbee117e2d22edb5f51a5efeae4e8c8aa78bb6bd3de4862ae299da6",
+    "https://dl.google.com/android/repository/platform-34-ext7_r02.zip": "5323311cc3e4ad614f0b8053c72b651726f3422448cedd39e48f00737cda8ad0",
+    "https://dl.google.com/android/repository/platform-36_r02.zip": "37607369a28c5b640b3a7998868d45898ebcb777565a0e85f9acf36f29631d2e",
+    "https://dl.google.com/android/repository/platform-37.0_r02.zip": "840b23e827f96e64aea4c89a1194aac3dc5f6bad37edb231c5c795d890330e8d",
+    "https://dl.google.com/android/repository/platform-tools_r37.0.1-win.zip": "45f4d63113e895ebde0c90f194099a4676b6ac653bd28d54314a9e022bbc1a99",
+    "https://download.unity3d.com/download_unity/android-sdk-tools/1_5312bb398affd0d94b90d3780976e1a162aa91944ef6bb40c8feb10ad6cc360d.zip": "5312bb398affd0d94b90d3780976e1a162aa91944ef6bb40c8feb10ad6cc360d",
+    "https://download.unity3d.com/download_unity/open-jdk/open-jdk-win-x64/jdk17.0.21-9_0175be75431cf4f6f4cfd0004951a8c6445de936519a7ca54f56a026e65e80af.zip": "0175be75431cf4f6f4cfd0004951a8c6445de936519a7ca54f56a026e65e80af"
+  }
+}
