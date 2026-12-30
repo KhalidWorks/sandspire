@@ -1090,7 +1090,7 @@
     "PLAN-INTEGRATED.md": "0968098fe5c261ec52627f2e6e6a838c68cc9dbbb5b9ebeb3b6f80e3271f6696",
     "plan-meta.json": "0af59a42ca088344e365a54350d1d336ff185a4c8c78c2a7d05b32cd98f6c6cc"
   },
-  "markdown_sha256": "c8732a2f51f2596f133330f71dea40b0049381f71e6e798fbe68b1b8b00f1a1f",
+  "markdown_sha256": "b3567a803a4c78d6f0fe89accb49b982a4d73356f866a5d0b5b017a04c93a72c",
   "owner_gates": {
     "android-audit-tools": {
       "decision_stage": "pre_merge_owner",
@@ -4075,6 +4075,36 @@
         "phase.contracts"
       ],
       "id": "PR-008CU",
+      "libraries": [],
+      "merge_gate_keys": [],
+      "module": "CI",
+      "paths": [
+        ".github/workflows/unity-android.yml"
+      ],
+      "phase": "foundation",
+      "priority": true,
+      "source_line": null,
+      "spec_allowance": 0,
+      "status": "pending",
+      "test_lines": 0,
+      "visual": false,
+      "writer": "Controller"
+    },
+    {
+      "cap": 1350,
+      "category": "tools",
+      "code_lines": 1350,
+      "content": "The Controller delivers the exact owner-reviewed singleton Android workflow successor to PR-008CU through admit-android-correction and register-android-delivery. Allow 1,200,000 ms for Editor setup and qualify the Gradle fixture with five reviewed GameActivity coordinates in the bootstrap and licensed locks. Use the bundled Java Gradle launcher, bundled NDK version and Java 17 fixture options. Reject URLs on builtin package lock entries. Require pinned Editor, protected main, keyed exact-scope approval, exact-head Fast checks, retained catalogue replay and unlicensed validation. Disable the workflow by provider ID before acceptance. Reserve a 75-minute job, a 65-minute Editor cutoff from runner allocation and the existing 8-minute return reserve. Preserve package inventory, the cold seed, offline replay, Java firewall controls, licence boundary, return and signing.",
+      "deps": [
+        "PR-008B",
+        "PR-005C",
+        "PR-008CU"
+      ],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts"
+      ],
+      "id": "PR-008CW",
       "libraries": [],
       "merge_gate_keys": [],
       "module": "CI",
