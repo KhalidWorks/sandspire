@@ -1090,7 +1090,7 @@
     "PLAN-INTEGRATED.md": "0968098fe5c261ec52627f2e6e6a838c68cc9dbbb5b9ebeb3b6f80e3271f6696",
     "plan-meta.json": "0af59a42ca088344e365a54350d1d336ff185a4c8c78c2a7d05b32cd98f6c6cc"
   },
-  "markdown_sha256": "b3567a803a4c78d6f0fe89accb49b982a4d73356f866a5d0b5b017a04c93a72c",
+  "markdown_sha256": "dde4af46c95e0b003f3e905b86f660aad120720a656259e52a3309654eecfdc2",
   "owner_gates": {
     "android-audit-tools": {
       "decision_stage": "pre_merge_owner",
@@ -4119,6 +4119,37 @@
       "test_lines": 0,
       "visual": false,
       "writer": "Controller"
+    },
+    {
+      "cap": 1000,
+      "category": "gameplay",
+      "code_lines": 850,
+      "content": "Commit the two URP settings assets exactly as Unity 6000.6.10f1 (40e81493c67d) writes them during an Android build, so that a build leaves the tracked tree clean. Replace only Assets/Settings/AscentURP.asset and Assets/Settings/AscentURPGlobalSettings.asset with the supervisor's reviewed files, copied byte for byte (LF, mode 100644, no editing or reformatting). Required SHA-256: AscentURP.asset cbab09cc4d312e92aa13b33d02d18a8913598e1f4f20a398becafa14438c4dad; AscentURPGlobalSettings.asset 0b27b8fd94b1bd89f9090c559f1ed952bafccaa59c4282c34d6856cc85f61ea5. Change no meta file, GUID, renderer asset, package input, code or workflow. Before merge require ordinary hosted EditMode on the exact head and base. No new test: the hosted Android diagnosis of the merged commit proves that the tree stays clean.",
+      "deps": [
+        "PR-008CW"
+      ],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts"
+      ],
+      "id": "PR-008CX",
+      "libraries": [
+        "UE"
+      ],
+      "merge_gate_keys": [],
+      "module": "Unity",
+      "paths": [
+        "Assets/Settings/AscentURP.asset",
+        "Assets/Settings/AscentURPGlobalSettings.asset"
+      ],
+      "phase": "foundation",
+      "priority": true,
+      "source_line": null,
+      "spec_allowance": 20,
+      "status": "pending",
+      "test_lines": 0,
+      "visual": false,
+      "writer": "Sol 6.2"
     },
     {
       "cap": 800,
