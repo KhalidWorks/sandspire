@@ -104,6 +104,8 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $lockBytes = [IO.File]::ReadAllBytes("$env:GITHUB_WORKSPACE/rehearsal-inputs/.github/android-preflight-rehearsal/lock.json")
+          # rehearsal only: the checkout may rewrite line endings; the digest below is still exact
+          $lockBytes = [Text.Encoding]::UTF8.GetBytes([Text.Encoding]::UTF8.GetString($lockBytes).Replace("`r`n","`n"))
           $hash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($lockBytes)).ToLowerInvariant()
           if ($lockBytes.Length -gt 48KB -or $hash -cne $env:LOCK_SHA) { throw 'Toolchain lock differs from controller approval' }
           $lock = [Text.UTF8Encoding]::new($false,$true).GetString($lockBytes) | ConvertFrom-Json -AsHashtable
