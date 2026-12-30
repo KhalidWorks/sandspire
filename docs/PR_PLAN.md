@@ -6,7 +6,7 @@
 | --- | --- | --- | --- | --- | --- |
 | العقود | 1 | 450 | 0 | 450 | اعتماد خالد للعقود |
 | التأسيس | 142 | 34063 | 14431 | 48494 | CI أخضر + DependencyGate يرفض حزمة تجريبية + 0.2 منقول بلا تغيير سلوك |
-| P0 — النموذج والحركة | 56 | 15847 | 4810 | 20657 | Gate 0 (GDD 15.7) |
+| P0 — النموذج والحركة | 57 | 16047 | 4810 | 20857 | Gate 0 (GDD 15.7) |
 | P1 — شريحة القتال | 89 | 25660 | 6995 | 32655 | Gate 1: متعة القتال |
 | P2 — البرج الأول | 103 | 39790 | 9630 | 49420 | Gate 2: البرج الأول |
 | P3 — الأنظمة المشتركة وحفظ Android | 98 | 35610 | 9415 | 45025 | خروج P3: Android والحفظ والاستعادة وأدلة الهاتف |
@@ -21,7 +21,7 @@
 | Claude | 42 | 11835 | 85 | 11920 |
 | Sol 6.2 | 224 | 70042 | 28427 | 98469 |
 | Terra 6.2 | 393 | 120552 | 44389 | 164941 |
-| Controller | 10 | 8346 | 310 | 8656 |
+| Controller | 11 | 8546 | 310 | 8856 |
 | Luna 6 | 145 | 81345 | 2310 | 83655 |
 
 ## 2. تغطية الخطة
@@ -251,6 +251,7 @@
 | PR-014AB | Content | مخططات Rooms وTowers وBosses وEconomy وأنماط مراجعها. بعد PR-014AA | Terra 6.2 | 450 | 0 | JSON | pending | PR-014AA | — | phase.foundation |
 | PR-014AC | Contracts | `IContentLoader` ومدخلاته ونتيجته بقيم نقية وأنواع عامة. نماذج المحتوى وDTOs في Content. بعد PR-014AB | Sol 6.2 | 100 | 0 | C# | pending | PR-014AB | — | phase.foundation |
 | PR-005PK | CI | Deliver the reviewed hosted EditMode package-transition workflow with exact controller bindings, isolated package warmup and offline candidate execution. | Controller | 450 | 0 | — | pending | PR-005Q | .github/workflows/unity-editmode.yml | phase.contracts |
+| PR-005PL | CI | Repair hosted EditMode package cache validation against the admitted Editor builtin packages and pinned registry archive. | Controller | 200 | 0 | — | pending | PR-005PK | .github/workflows/unity-editmode.yml | phase.contracts |
 | PR-005NF | CI | Deliver the reviewed Fast checks bridge for the approved staged Unity registry package. | Controller | 90 | 0 | — | pending | PR-005C, PR-005NJ | .github/workflows/fast-checks.yml | phase.contracts |
 | PR-014B | Content | ثبّت Newtonsoft في manifest والقفل وقائمة السماح وأضف `Newtonsoft.Json.dll` إلى Content عبر المولد. قارئ JSON صارم وتشخيص الملف والحقل. بعد PR-014AC وPR-006EC | Sol 6.2 | 305 | 70 | NJ, C#, UTF | pending | PR-014AC, PR-006EC, PR-005NJ, PR-005PK, PR-005NF | Assets/_Sandspire/Editor/Generators/FoundationLayout.cs, Assets/_Sandspire/Runtime/Content/ContentJsonDocument.cs, Assets/_Sandspire/Runtime/Content/ContentJsonDocument.cs.meta, Assets/_Sandspire/Runtime/Content/ContentJsonReader.cs, Assets/_Sandspire/Runtime/Content/ContentJsonReader.cs.meta, Assets/_Sandspire/Runtime/Content/Sandspire.Content.asmdef, Assets/_Sandspire/Tests/Core/ContentJsonReaderTests.cs, Assets/_Sandspire/Tests/Core/ContentJsonReaderTests.cs.meta, Packages/manifest.json, Packages/packages-lock.json, dependency-allowlist.json, tools/ci/generated_baseline.json | phase.foundation |
 | PR-014D | Content | نماذج النطاق النقية للأنواع السبعة حسب الملكية واختبار ثبات القيم المحولة. بعد PR-014AC | Sol 6.2 | 270 | 30 | C#, UTF | pending | PR-014AC | — | phase.foundation |
