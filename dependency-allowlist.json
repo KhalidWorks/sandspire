@@ -2,8 +2,8 @@
   "defaultRegistry": "https://packages.unity.com",
   "scopedRegistries": [],
   "p0LocalizationResolution": {
-    "manifestSha256": "176fff4c71d44824ae8bbef40833cb560ad206b4b88b34994a26c18de15e1028",
-    "lockSha256": "386397c311d4660c88d69500f3661e85dacfd47ba2d62a9e80c199725dcd73bc"
+    "manifestSha256": "6370dc405fc17d00111f8f75ffef2186744bbc44c6512b923f2fed0a0c311813",
+    "lockSha256": "692f001523d9753686a471b5c76960c35900e87b09bf4803ff1859fcc511ce01"
   },
   "notes": "ADR-0005: the pinned Unity editor resolves the direct Cinemachine 3.1.8 request to built-in 6.6.0.",
   "toolchain": {
@@ -64,7 +64,7 @@
     "com.unity.localization": {"source": "registry", "version": "1.5.14", "request": "1.5.14"},
     "com.unity.mathematics": {"source": "builtin", "version": "1.4.0"},
     "com.unity.nuget.mono-cecil": {"source": "registry", "version": "1.11.6"},
-    "com.unity.nuget.newtonsoft-json": {"source": "registry", "version": "3.2.2"},
+    "com.unity.nuget.newtonsoft-json": {"source": "registry", "version": "3.2.2", "request": "3.2.2"},
     "com.unity.profiling.core": {"source": "registry", "version": "1.0.3"},
     "com.unity.scriptablebuildpipeline": {"source": "registry", "version": "3.0.3"},
     "com.unity.settings-manager": {"source": "registry", "version": "2.1.1"},
