@@ -31,6 +31,8 @@
     "Assets/_Sandspire/Editor/Validators/.gitkeep": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "Assets/_Sandspire/Generated.meta": "4426bbcbca336995515a27592dc93ed278133b723eec585df25f79b143120996",
     "Assets/_Sandspire/Generated/.gitkeep": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "Assets/_Sandspire/Generated/Sandspire.Content.asmref": "41fcefc0f7220086349309165989d00b1a093b91d463105870545551a93ff1c7",
+    "Assets/_Sandspire/Generated/Sandspire.Content.asmref.meta": "cbc350d8c32fc859600a09737dc817e5384cfd4aea031894ae2fadc02d3dd89d",
     "Assets/_Sandspire/Runtime.meta": "5391b1fe259f82caf2fdf0eefa6edae5df0a16176c9744490c3ec3f7de712f73",
     "Assets/_Sandspire/Runtime/Composition.meta": "58499ca2fa4eaf7a808de736bc5c92eeab8669615d9d418a531f1ec1caf5734a",
     "Assets/_Sandspire/Runtime/Composition/Sandspire.Composition.asmdef": "7ba30a5cc896da0d0fc88e0f31d40aa03c51aa0b29eec41931f7a3c1093b5de6",
