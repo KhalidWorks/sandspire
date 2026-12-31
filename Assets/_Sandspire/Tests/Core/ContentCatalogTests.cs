@@ -22,9 +22,9 @@ namespace Sandspire.Tests.Core
             Assert.That(invalid, Is.Null);
         }
 
-        [TestCase(false), TestCase(true)]
-        public void Constructor_RejectsInvalidOrDuplicateIds(bool duplicate) =>
+        [TestCase((string)null), TestCase("L02"), TestCase("L01")]
+        public void Constructor_RejectsInvalidOrDuplicateIds(string secondId) =>
             Assert.Throws<ArgumentException>(() => new ContentCatalog<ContentId>(
-                new[] { new ContentId("L01"), duplicate ? new ContentId("L01") : default }, id => id));
+                new[] { new ContentId("L02"), secondId == null ? default : new ContentId(secondId) }, id => id));
     }
 }
