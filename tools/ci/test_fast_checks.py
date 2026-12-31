@@ -138,6 +138,30 @@ class FastChecks(unittest.TestCase):
         self.write(new, 'generated')
         self.assertIn(new, generated.check_baseline(self.root)[0])
 
+    def test_catalog_baseline_rejects_source_and_meta_drift(self):
+        source = 'Assets/_Sandspire/Generated/RuntimeContentCatalog.g.cs'
+        contents = {source: '// fixture catalog\n', source + '.meta': 'fileFormatVersion: 2\nguid: ' + 'a' * 32 + '\n'}
+        paths = {name: self.write(name, content) for name, content in contents.items()}
+        fingerprints = {name: generated.digest(path.read_bytes()) for name, path in paths.items()}
+        self.write(generated.BASELINE, json.dumps({'files': fingerprints}))
+        self.assertEqual(generated.check_baseline(self.root), [])
+
+        for name, path in paths.items():
+            with self.subTest(path=name, drift='modified'):
+                self.write(name, 'modified\n')
+                self.assertEqual(generated.check_baseline(self.root), [f'{name}: generated content differs'])
+            with self.subTest(path=name, drift='missing'):
+                path.unlink()
+                errors = generated.check_baseline(self.root)
+                self.assertEqual(len(errors), 1)
+                self.assertTrue(errors[0].startswith(f'{name}: '))
+            self.write(name, contents[name])
+            with self.subTest(path=name, drift='unregistered'):
+                registered = {key: value for key, value in fingerprints.items() if key != name}
+                self.write(generated.BASELINE, json.dumps({'files': registered}))
+                self.assertEqual(generated.check_baseline(self.root), [f'{name}: unregistered generated output'])
+            self.write(generated.BASELINE, json.dumps({'files': fingerprints}))
+
     def test_aggregate_fails_when_check_fails(self):
         script = Path(lines.__file__).with_name('run_all.py')
         tree = ast.parse(script.read_text(encoding='utf-8'))

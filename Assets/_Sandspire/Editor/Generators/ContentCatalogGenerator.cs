@@ -73,10 +73,15 @@ namespace Sandspire.Editor.Generators
 
         private static void WriteCatalog(string output, string rendered)
         {
+            byte[] bytes = Encoding.UTF8.GetBytes(rendered);
+            if (File.Exists(output) && File.ReadAllBytes(output).SequenceEqual(bytes))
+                return;
+
+            Directory.CreateDirectory(Path.GetDirectoryName(output));
             string staged = output + "." + Guid.NewGuid().ToString("N") + ".tmp";
             try
             {
-                File.WriteAllText(staged, rendered);
+                File.WriteAllBytes(staged, bytes);
                 if (File.Exists(output))
                     File.Replace(staged, output, null);
                 else
