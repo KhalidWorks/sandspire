@@ -94,7 +94,8 @@ namespace Sandspire.Tests.Editor
                 Assert.That(File.ReadAllBytes(output), Is.EqualTo(updated));
                 Assert.That(File.GetLastWriteTimeUtc(output), Is.EqualTo(timestamp));
                 Assert.That(File.ReadAllBytes(meta), Is.EqualTo(metadata));
-                Assert.That(Directory.GetFiles(Path.GetDirectoryName(output)), Is.EquivalentTo(new[] { output, meta }));
+                Assert.That(System.Linq.Enumerable.Select(Directory.GetFiles(Path.GetDirectoryName(output)),
+                    Path.GetFileName), Is.EquivalentTo(new[] { Path.GetFileName(output), Path.GetFileName(meta) }));
             }
             finally { directory.Delete(true); }
         }
