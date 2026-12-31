@@ -17,7 +17,38 @@ namespace Sandspire.Content
             var movement = Movement(data);
             var combat = Combat(data);
             Validate(data, movement, combat);
-            return data.Complete(new BalanceSettings(movement, combat, Skills(data), Scoring(data, 1)));
+            return data.Complete(new BalanceSettings((movement, combat, Skills(data), Scoring(data, 1)), Feel(data)));
+        }
+
+        private static TrainingFeelSettings Feel(ContentMappingInput root)
+        {
+            var d = root.Object("feel");
+            var camera = Options(d, "camera_hero_height_fractions", 2, t => AuthoredNumbers.Number(t, 0.12, 0.15));
+            var aim = Options(d, "aim_time_scales", 3, t => AuthoredNumbers.Number(t, 0.35, 0.6));
+            var hit = Options(d, "training_hit_stop_options", 4, HitStop);
+            var charge = Options(d, "charge_modes", 2, t => Choice(t, "charged", "unlimited") == "charged"
+                ? TrainingFeelSettings.ChargeMode.Charged : TrainingFeelSettings.ChargeMode.Unlimited);
+            return d.Complete(new TrainingFeelSettings(
+                (camera, d.Integer("default_camera_index", 0, 1)), (aim, d.Integer("default_aim_index", 0, 2)),
+                (hit, d.Integer("default_hit_stop_index", 0, 3)),
+                (charge, d.Integer("default_charge_mode_index", 0, 1))));
+        }
+
+        private static T[] Options<T>(ContentMappingInput d, string name, int count, System.Func<JToken, T> map)
+        {
+            var token = d.Array(name, count, count);
+            var values = token.Select(map).ToArray();
+            if (values.Distinct().Count() != count) throw Error(token, "Use distinct options.");
+            return values;
+        }
+
+        private static (int NormalMs, int KillingMs) HitStop(JToken token)
+        {
+            var d = new ContentMappingInput(token);
+            int normal = d.Integer("normal_ms", 50, 90);
+            int killing = d.Integer("killing_ms", 50, 100);
+            if (killing < normal) throw Error(d.Field("killing_ms"), "Killing duration must be at least normal.");
+            return d.Complete((normal, killing));
         }
 
         private static void Validate(ContentMappingInput d, MovementSettings m, CombatSettings c)

@@ -1,5 +1,18 @@
 {
   "balance_version": 1,
+  "feel": {
+    "camera_hero_height_fractions": [0.12, 0.15],
+    "default_camera_index": 0,
+    "aim_time_scales": [0.35, 0.5, 0.6],
+    "default_aim_index": 1,
+    "training_hit_stop_options": [
+      {"normal_ms": 50, "killing_ms": 100}, {"normal_ms": 60, "killing_ms": 100},
+      {"normal_ms": 70, "killing_ms": 100}, {"normal_ms": 90, "killing_ms": 100}
+    ],
+    "default_hit_stop_index": 1,
+    "charge_modes": ["charged", "unlimited"],
+    "default_charge_mode_index": 0
+  },
   "walk_band_fraction": 0.28,
   "walk_hold_seconds": 0,
   "dash_min_swipe_fraction": 0.04,

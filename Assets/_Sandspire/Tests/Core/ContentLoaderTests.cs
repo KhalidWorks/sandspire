@@ -31,7 +31,13 @@ namespace Sandspire.Tests.Core
             {""minimum_kills"":3,""multiplier"":1.5},{""minimum_kills"":4,""multiplier"":2},
             {""minimum_kills"":5,""multiplier"":2.5}],""direct_skill_multiplier_cap"":2.5,
             ""indirect_damage_ratio_cap"":0.25,""barrier_cap"":1,""freeze_cap"":0.5,
-            ""burn_stack_cap"":3,""chill_stack_cap"":2,""electric_stack_cap"":1}";
+            ""burn_stack_cap"":3,""chill_stack_cap"":2,""electric_stack_cap"":1,
+            ""feel"": {""camera_hero_height_fractions"": [0.15, 0.12], ""default_camera_index"": 1,
+            ""aim_time_scales"": [0.6, 0.35, 0.5], ""default_aim_index"": 2,
+            ""training_hit_stop_options"": [{""normal_ms"": 50, ""killing_ms"": 100},
+            {""normal_ms"": 60, ""killing_ms"": 100}, {""normal_ms"": 70, ""killing_ms"": 100},
+            {""normal_ms"": 90, ""killing_ms"": 100}], ""default_hit_stop_index"": 2,
+            ""charge_modes"": [""unlimited"", ""charged""], ""default_charge_mode_index"": 1}}";
         private const string Room = @"{""id"":""T02-01"",""tower_id"":""T02"",""room_role"":""combat"",
             ""difficulty_budget"":2.75,""enemy_pool"":[""E03"",""E02""],""enemy_layouts"":[[""E03"",""E02""],[""E02""]],
             ""platform_layout"":""ledge"",""hazard_set"":[""gust"",""pit""],""required_capabilities"":[""dash""],
@@ -123,6 +129,50 @@ namespace Sandspire.Tests.Core
         [TestCase(@"""dash_min_swipe_fraction"":0.05", @"""dash_min_swipe_fraction"":0.4",
             "dash_max_swipe_fraction", "minimum")]
         public void Load_RejectsInvalidBalanceWithDiagnostic(string from, string to, string path, string clue)
+        {
+            var result = new ContentLoader().Load<BalanceSettings>(new(Balance.Replace(from, to), Source));
+            AssertInvalid(result, Source, path);
+            Assert.That(result.Message, Does.Contain(clue));
+        }
+        [Test]
+        public void Load_MapsTrainingFeelOptionsAndDefaults()
+        {
+            var feel = Load<BalanceSettings>(new ContentLoader(), Balance).Feel;
+            Assert.That(feel.CameraHeroHeightFractions, Is.EqualTo(new[] { 0.15, 0.12 }));
+            Assert.That(feel.DefaultCameraIndex, Is.EqualTo(1));
+            Assert.That(feel.AimTimeScales, Is.EqualTo(new[] { 0.6, 0.35, 0.5 }));
+            Assert.That(feel.DefaultAimIndex, Is.EqualTo(2));
+            Assert.That(feel.TrainingHitStopOptions, Is.EqualTo(new[] { (50, 100), (60, 100), (70, 100), (90, 100) }));
+            Assert.That(feel.DefaultHitStopIndex, Is.EqualTo(2));
+            Assert.That(feel.ChargeModes, Is.EqualTo(new[]
+                { TrainingFeelSettings.ChargeMode.Unlimited, TrainingFeelSettings.ChargeMode.Charged }));
+            Assert.That(feel.DefaultChargeModeIndex, Is.EqualTo(1));
+        }
+        [TestCase(@"""feel"": {", @"""other"": {", "feel", "required")]
+        [TestCase(@"""default_camera_index"": 1,", "", "feel.default_camera_index", "required")]
+        [TestCase("[0.15, 0.12]", "[0.15]", "feel.camera_hero_height_fractions", "array")]
+        [TestCase("[0.15, 0.12]", "[0.15, 0.15]", "feel.camera_hero_height_fractions", "distinct")]
+        [TestCase("[0.15, 0.12]", "[0.15, 0.11]", "feel.camera_hero_height_fractions[1]", "between")]
+        [TestCase("[0.6, 0.35, 0.5]", "[0.6, true, 0.5]", "feel.aim_time_scales[1]", "number")]
+        [TestCase(@"""default_aim_index"": 2", @"""default_aim_index"": -1", "feel.default_aim_index", "integer")]
+        [TestCase(@"""default_aim_index"": 2", @"""default_aim_index"": 1.5", "feel.default_aim_index", "integer")]
+        [TestCase(@"""default_aim_index"": 2", @"""default_aim_index"": 3", "feel.default_aim_index", "between")]
+        [TestCase(@"""normal_ms"": 50", @"""normal_ms"": 49",
+            "feel.training_hit_stop_options[0].normal_ms", "at least")]
+        [TestCase(@"""killing_ms"": 100", @"""killing_ms"": 49",
+            "feel.training_hit_stop_options[0].killing_ms", "at least")]
+        [TestCase(@"""killing_ms"": 100", @"""killing_ms"": 101",
+            "feel.training_hit_stop_options[0].killing_ms", "between")]
+        [TestCase(@"""normal_ms"": 50", @"""normal_ms"": 50.5",
+            "feel.training_hit_stop_options[0].normal_ms", "integer")]
+        [TestCase(@"""normal_ms"": 60, ""killing_ms"": 100", @"""normal_ms"": 60, ""killing_ms"": 50",
+            "feel.training_hit_stop_options[1].killing_ms", "normal")]
+        [TestCase(@"""unlimited""", @"""other""", "feel.charge_modes[0]", "one of")]
+        [TestCase(@"""feel"": {", @"""feel"": {""extra"": 1,", "feel.extra", "unrecognized")]
+        [TestCase(@"""normal_ms"": 50", @"""extra"": 1, ""normal_ms"": 50",
+            "feel.training_hit_stop_options[0].extra", "unrecognized")]
+        [TestCase(@"""balance_version"":1", @"""extra"":1,""balance_version"":1", "extra", "unrecognized")]
+        public void Load_RejectsInvalidTrainingFeelWithDiagnostic(string from, string to, string path, string clue)
         {
             var result = new ContentLoader().Load<BalanceSettings>(new(Balance.Replace(from, to), Source));
             AssertInvalid(result, Source, path);
