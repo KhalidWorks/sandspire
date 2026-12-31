@@ -1,0 +1,84 @@
+using System.Linq;
+using Newtonsoft.Json.Linq;
+using static Sandspire.Content.BalanceSettings;
+using static Sandspire.Content.ContentMappingInput;
+
+namespace Sandspire.Content
+{
+    internal static class BalanceDto
+    {
+        internal static BalanceSettings Map(ContentMappingInput data) => data.Complete(new BalanceSettings(
+            Movement(data), Combat(data), Skills(data), Scoring(data)));
+
+        private static MovementSettings Movement(ContentMappingInput data) => new MovementSettings(
+            new DashSettings(
+                new DashMotion(data.Number("dash_min_distance", 0, 100), data.Number("dash_max_distance", 0, 100),
+                    data.Number("dash_speed", 0.001, 500)),
+                new DashCharges(data.Integer("initial_charges", 0, 4), data.Integer("maximum_charges", 1, 4),
+                    data.Number("recharge_interval", 0.8, 60), data.Integer("kill_refund", 0, 4))),
+            new LocomotionSettings(
+                new AirMotion(data.Number("gravity", 0, 500), data.Number("maximum_fall_speed", 0, 500),
+                    data.Number("wall_hold_duration", 0, 60), data.Number("wall_slide_speed", 0, 500)),
+                new WalkingMotion(data.Number("walking_speed", 0, 500), data.Number("walking_acceleration", 0, 500),
+                    data.Number("walking_deceleration", 0, 500))),
+            new AimBudgetSettings(data.Number("aim_time_scale", 0.001, 1), data.Number("aim_budget", 0, 60),
+                data.Number("aim_refill_amount", 0, 60), data.Number("aim_refill_interval", 0.001, 60)),
+            new AimAssistSettings(data.Number("aim_start_screen_fraction", 0, 1),
+                data.Number("aim_assist_angle", 0, 180),
+                data.Number("aim_assist_range", 0, 100)));
+
+        private static CombatSettings Combat(ContentMappingInput data) => new CombatSettings(
+            new DefenseSettings(data.Integer("initial_hearts", 1, 6), data.Integer("maximum_hearts", 1, 6),
+                data.Number("post_hit_invulnerability", 0, 60), data.Number("player_hit_radius", 0, 100)),
+            new HitSettings(data.Integer("hit_stop_ms", 0, 1000), data.Integer("killing_hit_stop_ms", 0, 1000),
+                data.Number("sword_hit_reach", 0, 100)),
+            new DamageSettings(new HitDamage(data.Integer("enemy_hit_damage", 0, 6),
+                data.Integer("projectile_damage", 0, 6), data.Integer("trap_damage", 0, 6),
+                data.Integer("boss_heavy_damage", 0, 6)), data.Integer("pit_damage", 0, 6)),
+            data.Number("shield_recoil_distance", 0, 100));
+
+        private static SkillCaps Skills(ContentMappingInput data) => new SkillCaps(
+            data.Number("direct_skill_multiplier_cap", 1, 3), data.Number("indirect_damage_ratio_cap", 0, 0.5),
+            new StatusCaps(data.Integer("barrier_cap", 0, 1), data.Number("freeze_cap", 0, 0.8),
+                new StackCaps(data.Integer("burn_stack_cap", 0, 3), data.Integer("chill_stack_cap", 0, 3),
+                    data.Integer("electric_stack_cap", 0, 2))));
+
+        private static ScoringSettings Scoring(ContentMappingInput data) => new ScoringSettings(
+            new ChainSettings(data.Number("chain_reaim_window", 0, 60), data.Number("chain_air_hold", 0, 60),
+                data.Number("chain_kill_interval", 0, 60)),
+            data.Array("score_tiers", 5, 5).Select(Tier).ToArray());
+
+        private static ScoreTier Tier(JToken token)
+        {
+            var data = new ContentMappingInput(token);
+            return data.Complete(new ScoreTier(data.Integer("minimum_kills", 1, 1000),
+                data.Number("multiplier", 1, 100)));
+        }
+    }
+
+    internal static class AuthoredNumbers
+    {
+        internal static double Number(this ContentMappingInput data, string name, double min, double max) =>
+            Number(data.Field(name), min, max);
+
+        internal static double Number(JToken token, double min, double max)
+        {
+            if (token.Type is not (JTokenType.Integer or JTokenType.Float))
+                throw Error(token, "Use a JSON number.");
+            double value = (double)token;
+            if (double.IsNaN(value) || double.IsInfinity(value) || value < min || value > max)
+                throw Error(token, $"Use a finite number between {min} and {max}.");
+            return value;
+        }
+
+        internal static int Integer(this ContentMappingInput data, string name, int min, int max) =>
+            Integer(data.Field(name), min, max);
+
+        internal static int Integer(JToken token, int min, int max)
+        {
+            var value = EconomyDto.Whole(token, min);
+            if (value > max) throw Error(token, $"Use a whole number between {min} and {max}.");
+            return checked((int)value);
+        }
+    }
+}
