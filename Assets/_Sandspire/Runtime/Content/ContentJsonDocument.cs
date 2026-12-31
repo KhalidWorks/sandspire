@@ -10,6 +10,7 @@ namespace Sandspire.Content
         }
 
         private readonly JObject _root;
+        internal JObject Root => _root;
 
         internal ContentJsonDocument(JObject root)
         {
