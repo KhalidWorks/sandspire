@@ -4,6 +4,7 @@ namespace Sandspire.Content
 {
     public sealed class BalanceSettings
     {
+        public int BalanceVersion => Scoring.BalanceVersion;
         public MovementSettings Movement { get; }
         public CombatSettings Combat { get; }
         public SkillCaps Skills { get; }
@@ -44,9 +45,13 @@ namespace Sandspire.Content
             public double DashMinDistance { get; }
             public double DashMaxDistance { get; }
             public double DashSpeed { get; }
+            public double MinSwipeFraction { get; }
+            public double MaxSwipeFraction { get; }
 
-            public DashMotion(double dashMinDistance, double dashMaxDistance, double dashSpeed) =>
-                (DashMinDistance, DashMaxDistance, DashSpeed) = (dashMinDistance, dashMaxDistance, dashSpeed);
+            public DashMotion(double dashMinDistance, double dashMaxDistance, double dashSpeed,
+                (double Min, double Max) swipe = default) =>
+                (DashMinDistance, DashMaxDistance, DashSpeed, MinSwipeFraction, MaxSwipeFraction) =
+                    (dashMinDistance, dashMaxDistance, dashSpeed, swipe.Min, swipe.Max);
         }
 
         public readonly struct DashCharges
@@ -65,9 +70,12 @@ namespace Sandspire.Content
         {
             public AirMotion Air { get; }
             public WalkingMotion Walking { get; }
+            public double WalkBandFraction { get; }
+            public double WalkHoldSeconds { get; }
 
-            public LocomotionSettings(AirMotion air, WalkingMotion walking) =>
-                (Air, Walking) = (air, walking);
+            public LocomotionSettings(AirMotion air, WalkingMotion walking,
+                (double Band, double Hold) input = default) =>
+                (Air, Walking, WalkBandFraction, WalkHoldSeconds) = (air, walking, input.Band, input.Hold);
         }
 
         public readonly struct AirMotion
@@ -147,9 +155,12 @@ namespace Sandspire.Content
             public int HitStopMs { get; }
             public int KillingHitStopMs { get; }
             public double SwordHitReach { get; }
+            public double StuckThresholdSeconds { get; }
 
-            public HitSettings(int hitStopMs, int killingHitStopMs, double swordHitReach) =>
-                (HitStopMs, KillingHitStopMs, SwordHitReach) = (hitStopMs, killingHitStopMs, swordHitReach);
+            public HitSettings(int hitStopMs, int killingHitStopMs, double swordHitReach,
+                double stuckThresholdSeconds = 0) =>
+                (HitStopMs, KillingHitStopMs, SwordHitReach, StuckThresholdSeconds) =
+                    (hitStopMs, killingHitStopMs, swordHitReach, stuckThresholdSeconds);
         }
 
         public readonly struct DamageSettings
@@ -226,11 +237,13 @@ namespace Sandspire.Content
 
         public readonly struct ScoringSettings
         {
+            public int BalanceVersion { get; }
             public ChainSettings Chain { get; }
             public IReadOnlyList<ScoreTier> ScoreTiers { get; }
 
-            public ScoringSettings(ChainSettings chain, ScoreTier[] scoreTiers)
+            public ScoringSettings(ChainSettings chain, ScoreTier[] scoreTiers, int balanceVersion = 0)
             {
+                BalanceVersion = balanceVersion;
                 Chain = chain;
                 ScoreTiers = ContentSnapshot.Copy(scoreTiers);
             }

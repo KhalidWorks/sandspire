@@ -7,20 +7,55 @@ namespace Sandspire.Content
 {
     internal static class BalanceDto
     {
-        internal static BalanceSettings Map(ContentMappingInput data) => data.Complete(new BalanceSettings(
-            Movement(data), Combat(data), Skills(data), Scoring(data)));
+        internal static BalanceSettings Map(ContentMappingInput data)
+        {
+            var version = data.Field("balance_version");
+            if (version.Type != JTokenType.Integer)
+                throw Error(version, "Use a JSON integer.");
+            if (!string.Equals(version.ToString(), "1", System.StringComparison.Ordinal))
+                throw Error(version, "Unsupported balance version; use supported version 1.");
+            var movement = Movement(data);
+            var combat = Combat(data);
+            Validate(data, movement, combat);
+            return data.Complete(new BalanceSettings(movement, combat, Skills(data), Scoring(data, 1)));
+        }
+
+        private static void Validate(ContentMappingInput d, MovementSettings m, CombatSettings c)
+        {
+            if (m.Dash.Motion.DashMinDistance > m.Dash.Motion.DashMaxDistance)
+                throw Error(d.Field("dash_min_distance"), "Minimum distance must not exceed maximum.");
+            if (m.Dash.Motion.MinSwipeFraction >= m.Dash.Motion.MaxSwipeFraction)
+                throw Error(d.Field("dash_max_swipe_fraction"), "Maximum swipe must exceed minimum.");
+            if (m.Dash.Charges.InitialCharges > m.Dash.Charges.MaximumCharges)
+                throw Error(d.Field("initial_charges"), "Initial charges must not exceed capacity.");
+            if (m.Dash.Charges.KillRefund > m.Dash.Charges.MaximumCharges)
+                throw Error(d.Field("kill_refund"), "Refund must not exceed capacity.");
+            if (c.Defense.InitialHearts > c.Defense.MaximumHearts)
+                throw Error(d.Field("initial_hearts"), "Initial hearts must not exceed maximum.");
+            if (m.AimBudget.AimRefillAmount > m.AimBudget.AimBudget)
+                throw Error(d.Field("aim_refill_amount"), "Refill must not exceed budget.");
+        }
+
+        private static double Positive(ContentMappingInput d, string name, double maximum)
+        {
+            var token = d.Field(name);
+            var value = AuthoredNumbers.Number(token, 0, maximum);
+            return value > 0 ? value : throw Error(token, "Use a number greater than zero.");
+        }
 
         private static MovementSettings Movement(ContentMappingInput data) => new MovementSettings(
             new DashSettings(
                 new DashMotion(data.Number("dash_min_distance", 0, 100), data.Number("dash_max_distance", 0, 100),
-                    data.Number("dash_speed", 0.001, 500)),
+                    data.Number("dash_speed", 0.001, 500),
+                    (Positive(data, "dash_min_swipe_fraction", 1), Positive(data, "dash_max_swipe_fraction", 1))),
                 new DashCharges(data.Integer("initial_charges", 0, 4), data.Integer("maximum_charges", 1, 4),
                     data.Number("recharge_interval", 0.8, 60), data.Integer("kill_refund", 0, 4))),
             new LocomotionSettings(
                 new AirMotion(data.Number("gravity", 0, 500), data.Number("maximum_fall_speed", 0, 500),
                     data.Number("wall_hold_duration", 0, 60), data.Number("wall_slide_speed", 0, 500)),
                 new WalkingMotion(data.Number("walking_speed", 0, 500), data.Number("walking_acceleration", 0, 500),
-                    data.Number("walking_deceleration", 0, 500))),
+                    data.Number("walking_deceleration", 0, 500)),
+                (Positive(data, "walk_band_fraction", 1), data.Number("walk_hold_seconds", 0, 60))),
             new AimBudgetSettings(data.Number("aim_time_scale", 0.001, 1), data.Number("aim_budget", 0, 60),
                 data.Number("aim_refill_amount", 0, 60), data.Number("aim_refill_interval", 0.001, 60)),
             new AimAssistSettings(data.Number("aim_start_screen_fraction", 0, 1),
@@ -31,7 +66,7 @@ namespace Sandspire.Content
             new DefenseSettings(data.Integer("initial_hearts", 1, 6), data.Integer("maximum_hearts", 1, 6),
                 data.Number("post_hit_invulnerability", 0, 60), data.Number("player_hit_radius", 0, 100)),
             new HitSettings(data.Integer("hit_stop_ms", 0, 1000), data.Integer("killing_hit_stop_ms", 0, 1000),
-                data.Number("sword_hit_reach", 0, 100)),
+                data.Number("sword_hit_reach", 0, 100), Positive(data, "stuck_threshold_seconds", 60)),
             new DamageSettings(new HitDamage(data.Integer("enemy_hit_damage", 0, 6),
                 data.Integer("projectile_damage", 0, 6), data.Integer("trap_damage", 0, 6),
                 data.Integer("boss_heavy_damage", 0, 6)), data.Integer("pit_damage", 0, 6)),
@@ -43,10 +78,10 @@ namespace Sandspire.Content
                 new StackCaps(data.Integer("burn_stack_cap", 0, 3), data.Integer("chill_stack_cap", 0, 3),
                     data.Integer("electric_stack_cap", 0, 2))));
 
-        private static ScoringSettings Scoring(ContentMappingInput data) => new ScoringSettings(
+        private static ScoringSettings Scoring(ContentMappingInput data, int version) => new ScoringSettings(
             new ChainSettings(data.Number("chain_reaim_window", 0, 60), data.Number("chain_air_hold", 0, 60),
                 data.Number("chain_kill_interval", 0, 60)),
-            data.Array("score_tiers", 5, 5).Select(Tier).ToArray());
+            data.Array("score_tiers", 5, 5).Select(Tier).ToArray(), version);
 
         private static ScoreTier Tier(JToken token)
         {
