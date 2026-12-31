@@ -1090,7 +1090,7 @@
     "PLAN-INTEGRATED.md": "0968098fe5c261ec52627f2e6e6a838c68cc9dbbb5b9ebeb3b6f80e3271f6696",
     "plan-meta.json": "0af59a42ca088344e365a54350d1d336ff185a4c8c78c2a7d05b32cd98f6c6cc"
   },
-  "markdown_sha256": "5902fc2da785da9c4dd9c514df45dc579371f5fe6443ab1fbb93cdac2d9f8ffe",
+  "markdown_sha256": "12d1167a603b8b3e0d509fa9a10ded2cb3e6230abcad8a23becf92950ab04f78",
   "owner_gates": {
     "android-audit-tools": {
       "decision_stage": "pre_merge_owner",
@@ -7112,8 +7112,8 @@
       "writer": "Sol 6.2"
     },
     {
-      "cap": 2500,
-      "category": "json",
+      "cap": 1000,
+      "category": "gameplay",
       "code_lines": 280,
       "content": "Author the initial versioned Balance JSON values from GDD §§4.1–4.2 and 4.5, including the ADR-0007 walk defaults. Use the PR-014C strict reader and typed mapping, and validate configuration, units, bounds and unsupported versions. Supply the final typed values and reader-backed test fixtures to consuming rows. Catalog emission and baseline registration belong to PR-016AB/PR-016AC. File fingerprints and the five-version content manifest belong to PR-017A. Do not add a player JSON acquisition path, duplicate defaults, or hand-written generated output.",
       "deps": [
@@ -7127,7 +7127,9 @@
       "id": "PR-017B",
       "libraries": [
         "NJ",
-        "JSON"
+        "C#",
+        "JSON",
+        "UTF"
       ],
       "merge_gate_keys": [],
       "module": "Content",
@@ -7139,7 +7141,7 @@
       "status": "pending",
       "test_lines": 20,
       "visual": false,
-      "writer": "Luna 6"
+      "writer": "Terra 6.2"
     },
     {
       "cap": 1000,
