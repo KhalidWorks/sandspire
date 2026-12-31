@@ -1,6 +1,8 @@
 {
     "name": "Sandspire.Tests.Editor",
     "references": [
+        "Sandspire.Content",
+        "Sandspire.Contracts",
         "Sandspire.Editor",
         "Sandspire.Foundation",
         "Unity.PerformanceTesting",
