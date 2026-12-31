@@ -29,6 +29,7 @@ namespace Sandspire.Tests.Editor
             public Dictionary<string, AssemblyDefinition> Graph = new Dictionary<string, AssemblyDefinition>();
             public List<(string path, AssemblyDefinition assembly)> Sources = new List<(string, AssemblyDefinition)>();
             public Dictionary<string, List<string>> Guids = new Dictionary<string, List<string>>();
+            public Dictionary<string, (bool editor, bool android)?> PluginTargets = new();
             public (string, string)[] Membership = Array.Empty<(string, string)>();
             public Dictionary<string, int> Quotas = new Dictionary<string, int>();
             public (string, string, string)[] External = Array.Empty<(string, string, string)>();
@@ -46,9 +47,9 @@ namespace Sandspire.Tests.Editor
                 AddGuid(context, path, assembly.name);
             }
             foreach (string path in Directory.GetFiles(assets, "*.dll", SearchOption.AllDirectories))
-                AddGuid(context, path, Path.GetFileName(path));
+                AddGuid(context, path, Path.GetFileName(path), PluginReferenceTargets.Read(path, assets));
             foreach (var package in PackageInfo.GetAllRegisteredPackages())
-                AddPackage(context, package.resolvedPath);
+                AddPackage(context, package);
             context.Membership = ProductionMembership().Concat(TestAssemblyReferenceAllowlist.Entries
                 .Select(entry => (entry.SourceAssembly, entry.TargetAssembly)))
                 .ToArray();
@@ -64,15 +65,17 @@ namespace Sandspire.Tests.Editor
                 .Select(name => "Sandspire." + name));
             return context;
         }
-        private static void AddPackage(Context context, string root)
+        private static void AddPackage(Context context, PackageInfo package)
         {
+            string root = package.resolvedPath;
             if (!Directory.Exists(root)) return;
             foreach (string path in Directory.GetFiles(root, "*.asmdef", SearchOption.AllDirectories))
                 AddGuid(context, path, JsonUtility.FromJson<AssemblyDefinition>(File.ReadAllText(path)).name);
             foreach (string path in Directory.GetFiles(root, "*.dll", SearchOption.AllDirectories))
-                AddGuid(context, path, Path.GetFileName(path));
+                AddGuid(context, path, Path.GetFileName(path), PluginReferenceTargets.Read(path, root, package));
         }
-        internal static void AddGuid(Context context, string path, string name)
+        internal static void AddGuid(Context context, string path, string name,
+            (bool editor, bool android)? targets = null)
         {
             string meta = path + ".meta";
             string line = File.Exists(meta)
@@ -80,6 +83,7 @@ namespace Sandspire.Tests.Editor
             string guid = line == null ? "missing:" + path : line.Substring(6);
             if (!context.Guids.ContainsKey(guid)) context.Guids.Add(guid, new List<string>());
             context.Guids[guid].Add(name);
+            if (line != null && targets.HasValue) context.PluginTargets[guid] = targets;
         }
         private static (string, string)[] ProductionMembership()
         {
@@ -165,20 +169,21 @@ namespace Sandspire.Tests.Editor
             {
                 string target = reference;
                 string diagnostic = $"{source}: {field}: {reference}: ";
-                if (reference.StartsWith("GUID:", StringComparison.Ordinal))
+                bool byGuid = reference.StartsWith("GUID:", StringComparison.Ordinal);
+                if (byGuid)
                 {
                     Require(context.Guids.TryGetValue(reference.Substring(5), out var names),
                         diagnostic + "missing reference");
                     Require(names.Count == 1, diagnostic + "ambiguous reference");
                     target = names[0];
                 }
-                int matches = context.Guids.Values.SelectMany(names => names).Count(name => name == target);
-                Require(matches > 0, diagnostic + "missing reference");
-                Require(matches == 1, diagnostic + "ambiguous reference");
-                Require(!context.Guids.Any(item => item.Value.Contains(target) && item.Value.Count != 1),
-                    diagnostic + "ambiguous reference");
-                Require(!context.Guids.Any(item => item.Key.StartsWith("missing:") && item.Value.Contains(target)),
-                    diagnostic + "missing metadata");
+                var matches = context.Guids.Where(item => item.Value.Contains(target)).ToArray();
+                Require(matches.All(item => item.Value.Count == 1), diagnostic + "ambiguous reference");
+                bool useTargets = !byGuid && field == "precompiledReferences";
+                var candidates = matches.Select(item => (!item.Key.StartsWith("missing:", StringComparison.Ordinal),
+                    useTargets ? context.PluginTargets.GetValueOrDefault(item.Key) : null));
+                string failure = PluginReferenceTargets.Failure(candidates.ToArray());
+                Require(failure == null, diagnostic + failure);
                 if (context.Graph.ContainsKey(target) && field == "references")
                 {
                     Require(IsTest(source) || !IsTest(target),
