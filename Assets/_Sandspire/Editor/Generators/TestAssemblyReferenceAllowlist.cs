@@ -16,6 +16,8 @@ namespace Sandspire.Editor.Generators
             ("Sandspire.Tests.PlayMode", "Sandspire.Gameplay.Unity", "PR-006EAAA", 35, "PR-006EAA"),
             ("Sandspire.Tests.Editor", "Sandspire.Foundation", "PR-006EAAA", 35, "PR-006EAA"),
             ("Sandspire.Tests.Editor", "Sandspire.Editor", "PR-006EAAA", 35, "PR-006EAA"),
+            ("Sandspire.Tests.Editor", "Sandspire.Content", "PR-016AB", 1, "PR-016AB"),
+            ("Sandspire.Tests.Editor", "Sandspire.Contracts", "PR-016AB", 1, "PR-016AB"),
         };
     }
 }
