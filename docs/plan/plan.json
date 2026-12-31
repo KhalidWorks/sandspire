@@ -1090,7 +1090,7 @@
     "PLAN-INTEGRATED.md": "0968098fe5c261ec52627f2e6e6a838c68cc9dbbb5b9ebeb3b6f80e3271f6696",
     "plan-meta.json": "0af59a42ca088344e365a54350d1d336ff185a4c8c78c2a7d05b32cd98f6c6cc"
   },
-  "markdown_sha256": "5bfecb1daefa565c53d72163375e18224f895b4d4924491a8b8538b520aa9c2f",
+  "markdown_sha256": "5902fc2da785da9c4dd9c514df45dc579371f5fe6443ab1fbb93cdac2d9f8ffe",
   "owner_gates": {
     "android-audit-tools": {
       "decision_stage": "pre_merge_owner",
@@ -4153,6 +4153,40 @@
     },
     {
       "cap": 800,
+      "category": "foundation",
+      "code_lines": 30,
+      "content": "Read precompiled DLL identity per build target in the foundation gate. com.unity.nuget.newtonsoft-json ships two files named Newtonsoft.Json.dll (Runtime and Runtime/AOT) whose import settings make them mutually exclusive by platform, and FoundationChecks counts file names regardless of platform, so PR-014B fails with an ambiguous reference (hosted run 52826567023, 583 of 584 passed). Collect each DLL's active targets through UnityEditor.PluginImporter for the project-relative asset path, Packages/<name>/... for package files. A name is ambiguous when two DLLs of that name are active for the Editor or both for Android, missing when none is active for the Editor or none for Android, and otherwise resolves to one reference. A DLL without a PluginImporter or without metadata keeps today's behaviour. Do not name Newtonsoft in code and weaken no check. Put the target reading in PluginReferenceTargets.cs so that FoundationChecks.cs stays within 400 lines. Required cases: platform-exclusive pair resolves once; two DLLs sharing the Editor are ambiguous; two sharing Android are ambiguous; a pair with no Android copy is missing; missing metadata still fails.",
+      "deps": [
+        "PR-006EC"
+      ],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts"
+      ],
+      "id": "PR-014BB",
+      "libraries": [
+        "UE",
+        "UTF"
+      ],
+      "merge_gate_keys": [],
+      "module": "Foundation",
+      "paths": [
+        "Assets/_Sandspire/Tests/Editor/FoundationChecks.cs",
+        "Assets/_Sandspire/Tests/Editor/FoundationGraphChecks.cs",
+        "Assets/_Sandspire/Tests/Editor/PluginReferenceTargets.cs",
+        "Assets/_Sandspire/Tests/Editor/PluginReferenceTargets.cs.meta"
+      ],
+      "phase": "foundation",
+      "priority": true,
+      "source_line": null,
+      "spec_allowance": 20,
+      "status": "pending",
+      "test_lines": 160,
+      "visual": false,
+      "writer": "Sol 6.2"
+    },
+    {
+      "cap": 800,
       "category": "tools",
       "code_lines": 64,
       "content": "Sol wrote the manual unlicensed worker audit and its PowerShell and native stand-in files. The owner reviewed them and the Controller delivers the exact bytes through the closed protected audit intake. Require keyed exact-scope approval, exact-head Fast checks, pinned Windows runner validation and readback of all three paths. Give the audit no Unity ID environment or licence credentials. Retain provenance and sanitized dummy-worker evidence for independent review before licensed dispatch.",
@@ -6673,40 +6707,6 @@
       "spec_allowance": 20,
       "status": "pending",
       "test_lines": 0,
-      "visual": false,
-      "writer": "Sol 6.2"
-    },
-    {
-      "cap": 800,
-      "category": "foundation",
-      "code_lines": 30,
-      "content": "Read precompiled DLL identity per build target in the foundation gate. com.unity.nuget.newtonsoft-json ships two files named Newtonsoft.Json.dll (Runtime and Runtime/AOT) whose import settings make them mutually exclusive by platform, and FoundationChecks counts file names regardless of platform, so PR-014B fails with an ambiguous reference (hosted run 52826567023, 583 of 584 passed). Collect each DLL's active targets through UnityEditor.PluginImporter for the project-relative asset path, Packages/<name>/... for package files. A name is ambiguous when two DLLs of that name are active for the Editor or both for Android, missing when none is active for the Editor or none for Android, and otherwise resolves to one reference. A DLL without a PluginImporter or without metadata keeps today's behaviour. Do not name Newtonsoft in code and weaken no check. Put the target reading in PluginReferenceTargets.cs so that FoundationChecks.cs stays within 400 lines. Required cases: platform-exclusive pair resolves once; two DLLs sharing the Editor are ambiguous; two sharing Android are ambiguous; a pair with no Android copy is missing; missing metadata still fails.",
-      "deps": [
-        "PR-014AC"
-      ],
-      "evidence_for": [],
-      "gate_keys": [
-        "phase.foundation"
-      ],
-      "id": "PR-014BA",
-      "libraries": [
-        "UE",
-        "UTF"
-      ],
-      "merge_gate_keys": [],
-      "module": "Foundation",
-      "paths": [
-        "Assets/_Sandspire/Tests/Editor/FoundationChecks.cs",
-        "Assets/_Sandspire/Tests/Editor/FoundationGraphChecks.cs",
-        "Assets/_Sandspire/Tests/Editor/PluginReferenceTargets.cs",
-        "Assets/_Sandspire/Tests/Editor/PluginReferenceTargets.cs.meta"
-      ],
-      "phase": "p0",
-      "priority": true,
-      "source_line": null,
-      "spec_allowance": 20,
-      "status": "pending",
-      "test_lines": 160,
       "visual": false,
       "writer": "Sol 6.2"
     },
@@ -28161,6 +28161,45 @@
         "spec_allowance": 20,
         "status": "pending",
         "test_lines": 580,
+        "visual": false,
+        "writer": "Sol 6.2"
+      }
+    },
+    {
+      "completion_alias": null,
+      "evidence_remap": {},
+      "id": "PR-014BA",
+      "row": {
+        "cap": 800,
+        "category": "foundation",
+        "code_lines": 30,
+        "content": "Read precompiled DLL identity per build target in the foundation gate. com.unity.nuget.newtonsoft-json ships two files named Newtonsoft.Json.dll (Runtime and Runtime/AOT) whose import settings make them mutually exclusive by platform, and FoundationChecks counts file names regardless of platform, so PR-014B fails with an ambiguous reference (hosted run 52826567023, 583 of 584 passed). Collect each DLL's active targets through UnityEditor.PluginImporter for the project-relative asset path, Packages/<name>/... for package files. A name is ambiguous when two DLLs of that name are active for the Editor or both for Android, missing when none is active for the Editor or none for Android, and otherwise resolves to one reference. A DLL without a PluginImporter or without metadata keeps today's behaviour. Do not name Newtonsoft in code and weaken no check. Put the target reading in PluginReferenceTargets.cs so that FoundationChecks.cs stays within 400 lines. Required cases: platform-exclusive pair resolves once; two DLLs sharing the Editor are ambiguous; two sharing Android are ambiguous; a pair with no Android copy is missing; missing metadata still fails.",
+        "deps": [
+          "PR-014AC"
+        ],
+        "evidence_for": [],
+        "gate_keys": [
+          "phase.foundation"
+        ],
+        "id": "PR-014BA",
+        "libraries": [
+          "UE",
+          "UTF"
+        ],
+        "merge_gate_keys": [],
+        "module": "Foundation",
+        "paths": [
+          "Assets/_Sandspire/Tests/Editor/FoundationChecks.cs",
+          "Assets/_Sandspire/Tests/Editor/FoundationGraphChecks.cs",
+          "Assets/_Sandspire/Tests/Editor/PluginReferenceTargets.cs",
+          "Assets/_Sandspire/Tests/Editor/PluginReferenceTargets.cs.meta"
+        ],
+        "phase": "p0",
+        "priority": true,
+        "source_line": null,
+        "spec_allowance": 20,
+        "status": "pending",
+        "test_lines": 160,
         "visual": false,
         "writer": "Sol 6.2"
       }
