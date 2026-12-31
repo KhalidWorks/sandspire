@@ -15,7 +15,9 @@ namespace Sandspire.Tests.Core
             {""level"":1,""effect"":{""type"":""immediate"",""effects"":{""burn_marks"":1}}},
             {""level"":2,""effect"":{""type"":""persistent"",""effects"":{""damage_ratio"":0.25}}},
             {""level"":3,""effect"":{""type"":""persistent"",""effects"":{""burn_marks"":3}}}]}";
-        private const string Balance = @"{""dash_min_distance"":1.25,""dash_max_distance"":4.5,""dash_speed"":21.5,
+        public const string Balance = @"{""balance_version"":1,""walk_band_fraction"":0.3,
+            ""walk_hold_seconds"":0.2,""dash_min_swipe_fraction"":0.05,""dash_max_swipe_fraction"":0.4,
+            ""stuck_threshold_seconds"":7,""dash_min_distance"":1.25,""dash_max_distance"":4.5,""dash_speed"":21.5,
             ""initial_charges"":1,""maximum_charges"":3,""recharge_interval"":1.25,""kill_refund"":1,
             ""gravity"":12,""maximum_fall_speed"":18,""wall_hold_duration"":0.5,""wall_slide_speed"":2,
             ""aim_time_scale"":0.25,""aim_budget"":2,""aim_refill_amount"":1,""aim_refill_interval"":2,
@@ -87,6 +89,44 @@ namespace Sandspire.Tests.Core
             AssertInvalid(result, reader.SourceLabel, reader.FieldLocation);
             Assert.That(result.Message, Is.EqualTo(reader.Message));
             AssertInvalid(loader.Load<string>(request), source, "$");
+        }
+        [Test]
+        public void Load_MapsVersionedBalanceWithAuthoredUnits()
+        {
+            var balance = Load<BalanceSettings>(new ContentLoader(), Balance);
+            Assert.That(balance.BalanceVersion, Is.EqualTo(1));
+            Assert.That(balance.Movement.Locomotion.Walking.WalkingAcceleration, Is.EqualTo(12));
+            Assert.That(balance.Movement.Locomotion.Walking.WalkingDeceleration, Is.EqualTo(9));
+            Assert.That(balance.Movement.Dash.Charges.RechargeInterval, Is.EqualTo(1.25));
+            Assert.That(balance.Combat.Hit.HitStopMs, Is.EqualTo(35));
+            Assert.That(balance.Combat.Hit.StuckThresholdSeconds, Is.EqualTo(7));
+            Assert.That(balance.Movement.Dash.Motion.MinSwipeFraction, Is.EqualTo(0.05));
+            Assert.That(balance.Movement.Dash.Motion.MaxSwipeFraction, Is.EqualTo(0.4));
+        }
+        [TestCase(@"""balance_version"":1,", "", "balance_version", "required")]
+        [TestCase(@"""balance_version"":1", @"""balance_version"":1.5", "balance_version", "integer")]
+        [TestCase(@"""balance_version"":1", @"""balance_version"":2", "balance_version", "version 1")]
+        [TestCase(@"""balance_version"":1", @"""extra"":1,""balance_version"":1", "extra", "unrecognized")]
+        [TestCase(@"""dash_speed"":21.5", @"""dash_speed"":""fast""", "dash_speed", "number")]
+        [TestCase(@"""dash_speed"":21.5", @"""dash_speed"":501", "dash_speed", "between")]
+        [TestCase(@"""dash_min_distance"":1.25", @"""dash_min_distance"":5", "dash_min_distance", "maximum")]
+        [TestCase(@"""initial_charges"":1", @"""initial_charges"":4", "initial_charges", "capacity")]
+        [TestCase(@"""kill_refund"":1", @"""kill_refund"":4", "kill_refund", "capacity")]
+        [TestCase(@"""initial_hearts"":3", @"""initial_hearts"":6", "initial_hearts", "maximum")]
+        [TestCase(@"""aim_refill_amount"":1", @"""aim_refill_amount"":3", "aim_refill_amount", "budget")]
+        [TestCase(@"""stuck_threshold_seconds"":7", @"""stuck_threshold_seconds"":0",
+            "stuck_threshold_seconds", "zero")]
+        [TestCase(@"""dash_min_swipe_fraction"":0.05", @"""dash_min_swipe_fraction"":0",
+            "dash_min_swipe_fraction", "zero")]
+        [TestCase(@"""dash_max_swipe_fraction"":0.4", @"""dash_max_swipe_fraction"":1.1",
+            "dash_max_swipe_fraction", "between")]
+        [TestCase(@"""dash_min_swipe_fraction"":0.05", @"""dash_min_swipe_fraction"":0.4",
+            "dash_max_swipe_fraction", "minimum")]
+        public void Load_RejectsInvalidBalanceWithDiagnostic(string from, string to, string path, string clue)
+        {
+            var result = new ContentLoader().Load<BalanceSettings>(new(Balance.Replace(from, to), Source));
+            AssertInvalid(result, Source, path);
+            Assert.That(result.Message, Does.Contain(clue));
         }
         private static void AssertInvalid<T>(ContentLoadResult<T> result, string source, string path)
         {

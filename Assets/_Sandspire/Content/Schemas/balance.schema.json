@@ -5,6 +5,12 @@
   "type": "object",
   "additionalProperties": false,
   "required": [
+    "balance_version",
+    "walk_band_fraction",
+    "walk_hold_seconds",
+    "dash_min_swipe_fraction",
+    "dash_max_swipe_fraction",
+    "stuck_threshold_seconds",
     "dash_min_distance",
     "dash_max_distance",
     "dash_speed",
@@ -52,6 +58,12 @@
     "electric_stack_cap"
   ],
   "properties": {
+    "balance_version": {"type": "integer", "const": 1},
+    "walk_band_fraction": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
+    "walk_hold_seconds": {"type": "number", "minimum": 0, "maximum": 60, "description": "Seconds."},
+    "dash_min_swipe_fraction": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
+    "dash_max_swipe_fraction": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
+    "stuck_threshold_seconds": {"type": "number", "exclusiveMinimum": 0, "maximum": 60, "description": "Seconds."},
     "dash_min_distance": {"type": "number", "minimum": 0, "maximum": 100, "description": "World units. Initial 1.5; compare 1.5–2.5."},
     "dash_max_distance": {"type": "number", "minimum": 0, "maximum": 100, "description": "World units. Initial 6.5."},
     "dash_speed": {"type": "number", "minimum": 0.001, "maximum": 500, "description": "World units per second. Initial 26; compare 22/26/30."},
