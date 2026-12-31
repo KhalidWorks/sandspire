@@ -169,7 +169,8 @@ namespace Sandspire.Tests.Editor
             {
                 string target = reference;
                 string diagnostic = $"{source}: {field}: {reference}: ";
-                if (reference.StartsWith("GUID:", StringComparison.Ordinal))
+                bool byGuid = reference.StartsWith("GUID:", StringComparison.Ordinal);
+                if (byGuid)
                 {
                     Require(context.Guids.TryGetValue(reference.Substring(5), out var names),
                         diagnostic + "missing reference");
@@ -178,8 +179,9 @@ namespace Sandspire.Tests.Editor
                 }
                 var matches = context.Guids.Where(item => item.Value.Contains(target)).ToArray();
                 Require(matches.All(item => item.Value.Count == 1), diagnostic + "ambiguous reference");
-                var candidates = matches.Select(item => (!item.Key.StartsWith("missing:"),
-                    field == "precompiledReferences" ? context.PluginTargets.GetValueOrDefault(item.Key) : null));
+                bool useTargets = !byGuid && field == "precompiledReferences";
+                var candidates = matches.Select(item => (!item.Key.StartsWith("missing:", StringComparison.Ordinal),
+                    useTargets ? context.PluginTargets.GetValueOrDefault(item.Key) : null));
                 string failure = PluginReferenceTargets.Failure(candidates.ToArray());
                 Require(failure == null, diagnostic + failure);
                 if (context.Graph.ContainsKey(target) && field == "references")
