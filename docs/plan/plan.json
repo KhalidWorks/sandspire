@@ -1090,7 +1090,7 @@
     "PLAN-INTEGRATED.md": "0968098fe5c261ec52627f2e6e6a838c68cc9dbbb5b9ebeb3b6f80e3271f6696",
     "plan-meta.json": "0af59a42ca088344e365a54350d1d336ff185a4c8c78c2a7d05b32cd98f6c6cc"
   },
-  "markdown_sha256": "12d1167a603b8b3e0d509fa9a10ded2cb3e6230abcad8a23becf92950ab04f78",
+  "markdown_sha256": "bf6f4fa27742f0cfe4ff8beadbe374da5bd374d73d571f7d3540d5672b5b8ea5",
   "owner_gates": {
     "android-audit-tools": {
       "decision_stage": "pre_merge_owner",
@@ -6765,6 +6765,33 @@
       "writer": "Controller"
     },
     {
+      "cap": 800,
+      "category": "tools",
+      "code_lines": 200,
+      "content": "Deliver the protected hosted EditMode workflow for the pinned PR-025DA package archives.",
+      "deps": [
+        "PR-005PL"
+      ],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts"
+      ],
+      "id": "PR-005PM",
+      "libraries": [],
+      "merge_gate_keys": [],
+      "module": "CI",
+      "paths": [
+        ".github/workflows/unity-editmode.yml"
+      ],
+      "phase": "p0",
+      "source_line": null,
+      "spec_allowance": 0,
+      "status": "pending",
+      "test_lines": 0,
+      "visual": false,
+      "writer": "Controller"
+    },
+    {
       "cap": 100,
       "category": "tools",
       "code_lines": 90,
@@ -7791,10 +7818,11 @@
       "cap": 1000,
       "category": "gameplay",
       "code_lines": 220,
-      "content": "اقفل Localization وإصدارات تبعياته الفعلية في Unity 6.6 وسجّل Addressables في القفل كتابع لـLocalization وفق استثناء PR-004C وفحص PR-006F. فعّل في المولد مراجع Localization و`Unity.ResourceManager` لـUI وEditor وجدّد البصمات. أثبت ترجمة التجميعتين مع الاستدعاءات التي تعيد `AsyncOperationHandle`. أسّس String Tables وPanelSettings والخط العربي الديناميكي عبر ATG واتجاه RTL وأثبت تحميل الجداول في APK. طابق حل Unity الفعلي مع كامل القائمة المعتمدة والمقفلة، وأوقف إدخال الحزمة عند أي اختلاف `NEEDS_LIBRARY`. بعد PR-006F وPR-014B",
+      "content": "بعد PR-025DA، أسّس String Tables وPanelSettings والخط العربي الديناميكي عبر ATG واتجاه RTL. أثبت تحميل الجداول بالعربية والإنجليزية في APK دون اتصال، وتحقق ميدانياً من المظهر واتجاه RTL واللمس. استند إلى إثبات الحزم الموثق من PR-025DA.",
       "deps": [
         "PR-006F",
-        "PR-014B"
+        "PR-014B",
+        "PR-025DA"
       ],
       "evidence_for": [
         "p0-package-pins"
@@ -7820,6 +7848,37 @@
       "status": "pending",
       "test_lines": 0,
       "visual": true,
+      "writer": "Terra 6.2"
+    },
+    {
+      "cap": 1000,
+      "category": "gameplay",
+      "code_lines": 220,
+      "content": "Deliver the controller-rendered Localization 1.5.14 manifest and lock, the two policy hashes, notices, generated UI and Editor references and baseline, and one typed Localization handle compile probe. Require exact approved graph and hosted EditMode byte and installation proof. Stop on mismatch.",
+      "deps": [
+        "PR-005PM",
+        "PR-006F",
+        "PR-014B"
+      ],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.foundation"
+      ],
+      "id": "PR-025DA",
+      "libraries": [
+        "UE",
+        "UITK",
+        "LOC"
+      ],
+      "merge_gate_keys": [],
+      "module": "UI",
+      "paths": null,
+      "phase": "p0",
+      "source_line": null,
+      "spec_allowance": 20,
+      "status": "pending",
+      "test_lines": 40,
+      "visual": false,
       "writer": "Terra 6.2"
     },
     {
