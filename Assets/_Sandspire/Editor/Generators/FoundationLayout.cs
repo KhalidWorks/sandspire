@@ -38,6 +38,8 @@ namespace Sandspire.Editor.Generators
             ("Sandspire.Tests.PlayMode", "references", "Unity.PerformanceTesting"),
         };
 
+        private const string NewtonsoftPackage = "com.unity.nuget.newtonsoft-json";
+
         private const string Prefix = "Sandspire.";
 
         private static readonly string[] Features =
@@ -68,14 +70,15 @@ namespace Sandspire.Editor.Generators
         public static SortedDictionary<string, string> Files()
         {
             var files = new SortedDictionary<string, string>(StringComparer.Ordinal);
+            string[] packages = AvailablePackages();
             foreach (string module in RuntimeModules)
-                AddAssembly(files, module, RuntimeFolder(module));
+                AddAssembly(files, module, RuntimeFolder(module), packages);
 
-            AddAssembly(files, "Composition", "Runtime/Composition");
-            AddAssembly(files, "Editor", "Editor");
-            AddTestAssembly(files, "Tests.Core", "Tests/Core");
-            AddTestAssembly(files, "Tests.PlayMode", "Tests/PlayMode");
-            AddTestAssembly(files, "Tests.Editor", "Tests/Editor");
+            AddAssembly(files, "Composition", "Runtime/Composition", packages);
+            AddAssembly(files, "Editor", "Editor", packages);
+            AddTestAssembly(files, "Tests.Core", "Tests/Core", packages);
+            AddTestAssembly(files, "Tests.PlayMode", "Tests/PlayMode", packages);
+            AddTestAssembly(files, "Tests.Editor", "Tests/Editor", packages);
 
             foreach (string feature in Features)
                 AddFeatureFiles(files, feature);
@@ -99,13 +102,15 @@ namespace Sandspire.Editor.Generators
         private static string Reference(string module) =>
             $"{{\"reference\": \"{Prefix}{module}\"}}\n";
 
-        private static void AddTestAssembly(IDictionary<string, string> files, string module, string folder)
+        private static void AddTestAssembly(
+            IDictionary<string, string> files, string module, string folder, string[] packages)
         {
-            files.Add($"{folder}/{Prefix}{module}.asmdef", TestAssembly(module, AvailablePackages()));
+            files.Add($"{folder}/{Prefix}{module}.asmdef", TestAssembly(module, packages));
             if (module != "Tests.Editor") AddAssemblyInfo(files, module, folder);
         }
 
-        private static void AddAssembly(IDictionary<string, string> files, string module, string folder)
+        private static void AddAssembly(
+            IDictionary<string, string> files, string module, string folder, string[] packages)
         {
             string name = Prefix + module;
             string references = string.Concat(AssemblyReferences(module)
@@ -115,11 +120,23 @@ namespace Sandspire.Editor.Generators
             bool pure = Array.IndexOf(RuntimeModules, module) is >= 0 and < 12;
             string platforms = editorOnly ? "\"Editor\"" : "";
             string constraints = module == "Tests.PlayMode" ? ", \"defineConstraints\": [\"UNITY_INCLUDE_TESTS\"]" : "";
+            string precompiled = ContentPrecompiledReferences(name, packages);
             files.Add($"{folder}/{name}.asmdef",
                 $"{{\"name\": \"{name}\", \"references\": [{references}],\n" +
-                $" \"includePlatforms\": [{platforms}], \"autoReferenced\": false, \"overrideReferences\": true, \"noEngineReferences\": {(pure ? "true" : "false")}{constraints}}}\n");
+                $" \"includePlatforms\": [{platforms}], \"autoReferenced\": false, \"overrideReferences\": true, " +
+                $"\"noEngineReferences\": {(pure ? "true" : "false")}{constraints}{precompiled}}}\n");
             if (module is not ("Composition" or "Editor" or "Tests.Editor"))
                 AddAssemblyInfo(files, module, folder);
+        }
+
+        private static string ContentPrecompiledReferences(string name, string[] packages)
+        {
+            if (name != "Sandspire.Content" || !packages.Contains(NewtonsoftPackage))
+                return "";
+
+            var targets = ExternalReferences.Where(entry => entry.Consumer == name &&
+                entry.Field == "precompiledReferences").Select(entry => $"\"{entry.Target}\"");
+            return ",\n \"precompiledReferences\": [" + string.Join(", ", targets) + "]";
         }
 
         private static string RenderReference(string module, string reference, int index)
@@ -170,7 +187,7 @@ namespace Sandspire.Editor.Generators
                 else if (depth == dependenciesDepth) keys.Add(key);
             }
             return new[] { "com.unity.test-framework", "com.unity.ext.nunit",
-                "com.unity.test-framework.performance" }
+                "com.unity.test-framework.performance", NewtonsoftPackage }
                 .Where(keys.Contains).ToArray();
         }
 

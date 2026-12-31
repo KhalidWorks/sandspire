@@ -1,2 +1,3 @@
 {"name": "Sandspire.Content", "references": ["Sandspire.Contracts", "Sandspire.Foundation"],
- "includePlatforms": [], "autoReferenced": false, "overrideReferences": true, "noEngineReferences": true}
+ "includePlatforms": [], "autoReferenced": false, "overrideReferences": true, "noEngineReferences": true,
+ "precompiledReferences": ["Newtonsoft.Json.dll"]}
