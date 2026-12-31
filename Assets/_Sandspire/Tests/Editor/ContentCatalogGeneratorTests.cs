@@ -60,6 +60,45 @@ namespace Sandspire.Tests.Editor
                 Is.EqualTo((expected.DefaultCameraIndex, expected.DefaultAimIndex, expected.DefaultHitStopIndex,
                     expected.DefaultChargeModeIndex)));
         }
+        [Test]
+        public void GenerateAt_IsByteStableAndPreservesMetadata()
+        {
+            var directory = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N")));
+            try
+            {
+                string root = directory.FullName;
+                string source = Path.Combine(root, ContentCatalogGenerator.BalanceSource);
+                string output = Path.Combine(root, ContentCatalogGenerator.CatalogOutput);
+                string meta = output + ".meta";
+                Directory.CreateDirectory(Path.GetDirectoryName(source));
+                File.WriteAllText(source, Fixture);
+                ContentCatalogGenerator.GenerateAt(root);
+                byte[] first = File.ReadAllBytes(output);
+                Assert.That(first, Is.EqualTo(System.Text.Encoding.UTF8.GetBytes(
+                    ContentCatalogGenerator.RenderBalance(Fixture, source))));
+
+                const string companion = "fileFormatVersion: 2\nguid: 1f46eb4ce5bb44dabdd85181c5aa534c\n";
+                File.WriteAllText(meta, companion);
+                byte[] metadata = File.ReadAllBytes(meta);
+                string changed = Fixture.Replace(@"""dash_speed"":25", @"""dash_speed"":27");
+                File.WriteAllText(source, changed);
+                ContentCatalogGenerator.GenerateAt(root);
+                byte[] updated = File.ReadAllBytes(output);
+                Assert.That(updated, Is.Not.EqualTo(first));
+                Assert.That(updated, Is.EqualTo(System.Text.Encoding.UTF8.GetBytes(
+                    ContentCatalogGenerator.RenderBalance(changed, source))));
+                File.SetLastWriteTimeUtc(output, new DateTime(2000, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+                DateTime timestamp = File.GetLastWriteTimeUtc(output);
+
+                ContentCatalogGenerator.GenerateAt(root);
+                Assert.That(File.ReadAllBytes(output), Is.EqualTo(updated));
+                Assert.That(File.GetLastWriteTimeUtc(output), Is.EqualTo(timestamp));
+                Assert.That(File.ReadAllBytes(meta), Is.EqualTo(metadata));
+                Assert.That(Directory.GetFiles(Path.GetDirectoryName(output)), Is.EquivalentTo(new[] { output, meta }));
+            }
+            finally { directory.Delete(true); }
+        }
+
         [TestCase("{@", "$", "Malformed JSON")]
         [TestCase(@"{""balance_version"":2}", "balance_version", "Unsupported balance version")]
         [TestCase(Fixture, "feel.default_charge_mode_index", "Use a whole number")]
