@@ -82,6 +82,7 @@ namespace Sandspire.Editor.Generators
 
             foreach (string feature in Features)
                 AddFeatureFiles(files, feature);
+            files.Add("Generated/Sandspire.Content.asmref", Reference("Content"));
             foreach (string folder in ReservedFolders)
                 files.Add(folder + "/.gitkeep", "");
             return files;
