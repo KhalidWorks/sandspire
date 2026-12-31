@@ -9,6 +9,7 @@ namespace Sandspire.Content
         public CombatSettings Combat { get; }
         public SkillCaps Skills { get; }
         public ScoringSettings Scoring { get; }
+        public TrainingFeelSettings Feel { get; }
 
         public BalanceSettings(MovementSettings movement, CombatSettings combat, SkillCaps skills,
             ScoringSettings scoring)
@@ -18,6 +19,10 @@ namespace Sandspire.Content
             Skills = skills;
             Scoring = scoring;
         }
+
+        internal BalanceSettings((MovementSettings Movement, CombatSettings Combat, SkillCaps Skills,
+            ScoringSettings Scoring) settings, TrainingFeelSettings feel)
+            : this(settings.Movement, settings.Combat, settings.Skills, settings.Scoring) => Feel = feel;
 
         public readonly struct MovementSettings
         {

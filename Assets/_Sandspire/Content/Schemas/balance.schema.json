@@ -6,6 +6,7 @@
   "additionalProperties": false,
   "required": [
     "balance_version",
+    "feel",
     "walk_band_fraction",
     "walk_hold_seconds",
     "dash_min_swipe_fraction",
@@ -58,6 +59,40 @@
     "electric_stack_cap"
   ],
   "properties": {
+    "feel": {
+      "type": "object", "additionalProperties": false,
+      "required": ["camera_hero_height_fractions", "default_camera_index", "aim_time_scales",
+        "default_aim_index", "training_hit_stop_options", "default_hit_stop_index", "charge_modes",
+        "default_charge_mode_index"],
+      "properties": {
+        "camera_hero_height_fractions": {
+          "type": "array", "minItems": 2, "maxItems": 2, "uniqueItems": true,
+          "items": {"type": "number", "minimum": 0.12, "maximum": 0.15}
+        },
+        "default_camera_index": {"type": "integer", "minimum": 0, "maximum": 1},
+        "aim_time_scales": {
+          "type": "array", "minItems": 3, "maxItems": 3, "uniqueItems": true,
+          "items": {"type": "number", "minimum": 0.35, "maximum": 0.6}
+        },
+        "default_aim_index": {"type": "integer", "minimum": 0, "maximum": 2},
+        "training_hit_stop_options": {
+          "type": "array", "minItems": 4, "maxItems": 4, "uniqueItems": true,
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["normal_ms", "killing_ms"],
+            "properties": {
+              "normal_ms": {"type": "integer", "minimum": 50, "maximum": 90},
+              "killing_ms": {"type": "integer", "minimum": 50, "maximum": 100}
+            }
+          }
+        },
+        "default_hit_stop_index": {"type": "integer", "minimum": 0, "maximum": 3},
+        "charge_modes": {
+          "type": "array", "minItems": 2, "maxItems": 2, "uniqueItems": true,
+          "items": {"type": "string", "enum": ["charged", "unlimited"]}
+        },
+        "default_charge_mode_index": {"type": "integer", "minimum": 0, "maximum": 1}
+      }
+    },
     "balance_version": {"type": "integer", "const": 1},
     "walk_band_fraction": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
     "walk_hold_seconds": {"type": "number", "minimum": 0, "maximum": 60, "description": "Seconds."},
