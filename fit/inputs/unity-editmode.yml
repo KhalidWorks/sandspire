@@ -1,0 +1,2244 @@
+name: Unity EditMode
+run-name: >-
+  ${{ inputs.purpose == 'test' && inputs.resolver_inputs && inputs.resolver_inputs != 'pr-007a' &&
+  format('unity-editmode/{0} binding={1}', inputs.attempt_id, fromJSON(inputs.resolver_inputs).digest) ||
+  format('{0}/{1} purpose={2} not_after={3} candidate_sha={4} base_sha={5}',
+  inputs.purpose == 'rehearsal' && 'resolver-rehearsal' || 'unity-editmode', inputs.attempt_id,
+  inputs.purpose, inputs.not_after, inputs.candidate_sha, inputs.base_sha) }}
+on:
+  workflow_dispatch:
+    inputs:
+      purpose:
+        type: choice
+        options: [test, recovery, resolver, rehearsal]
+        required: true
+      attempt_id:
+        type: string
+        required: true
+      not_after:
+        type: string
+        required: true
+      candidate_sha:
+        type: string
+      base_sha:
+        type: string
+      resolver_binding:
+        type: string
+      resolver_installer:
+        type: string
+      resolver_registry:
+        type: string
+      resolver_manifest:
+        type: string
+      resolver_inputs:
+        type: string
+permissions:
+  contents: read
+jobs:
+  editmode:
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' &&
+      github.repository == 'KhalidWorks/sandspire' && github.run_attempt == 1 &&
+      (inputs.purpose == 'test' || inputs.purpose == 'recovery' || inputs.purpose == 'resolver') &&
+      github.actor_id == vars.UNITY_REMOTE_CONTROLLER_ID &&
+      vars.UNITY_REMOTE_ACTIVATION_AUDITED == 'direct-client-v1' &&
+      vars.UNITY_REMOTE_EMPTY_SEAT_SHA256 != ''
+    runs-on: windows-2022
+    environment: 'Unity ID'
+    timeout-minutes: 30
+    concurrency:
+      group: sandspire-unity-editmode-seat
+      cancel-in-progress: false
+    env:
+      ATTEMPT: ${{ inputs.attempt_id }}
+      PURPOSE: ${{ inputs.purpose }}
+      DEADLINE: ${{ inputs.not_after }}
+      CANDIDATE: ${{ inputs.candidate_sha }}
+      BASE: ${{ inputs.base_sha }}
+      PACKAGE_TRANSITION: ${{ inputs.purpose == 'test' && inputs.resolver_inputs || '' }}
+    steps:
+      - name: Validate dispatch
+        run: |
+          if ($env:RUNNER_DEBUG -eq '1') { throw 'Disable Actions debug logging' }
+          if ($env:ATTEMPT -cnotmatch '\A[A-Za-z0-9][A-Za-z0-9_-]{0,79}\z') { throw 'Invalid attempt' }
+          if ($env:PURPOSE -ceq 'test') {
+            if ($env:CANDIDATE -cnotmatch '\A[0-9a-f]{40}\z' -or $env:BASE -cnotmatch '\A[0-9a-f]{40}\z') {
+              throw 'Invalid test inputs'
+            }
+            if ($env:BASE -cne $env:GITHUB_SHA) { throw 'Dispatch base differs from protected main' }
+          } elseif ($env:PURPOSE -ceq 'resolver') {
+            if ($env:BASE -cne $env:GITHUB_SHA -or $env:CANDIDATE -cne $env:BASE) {
+              throw 'Resolver requires its approved protected base'
+            }
+          } elseif ($env:PURPOSE -cne 'recovery' -or $env:CANDIDATE -or $env:BASE) {
+            throw 'Invalid recovery inputs'
+          }
+          if ($env:DEADLINE -cnotmatch '\A[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z\z') {
+            throw 'Invalid deadline'
+          }
+          if ([DateTimeOffset]::UtcNow.AddMinutes(30) -ge [DateTimeOffset]::Parse($env:DEADLINE)) {
+            throw 'Dispatch expired before setup'
+          }
+          Add-Content $env:GITHUB_ENV "EDITOR_DEADLINE=$([DateTimeOffset]::UtcNow.AddMinutes(24).ToUnixTimeSeconds())"
+      - name: Qualify pinned PowerShell
+        id: qualify-shell
+        # GitHub writes scripts for custom shells without a .ps1 extension.
+        shell: >-
+          C:\PROGRA~1\PowerShell\7\pwsh.exe -NoLogo -NoProfile -NonInteractive
+          -Command "& ([scriptblock]::Create([IO.File]::ReadAllText('{0}')))"
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $fs = New-Object -ComObject Scripting.FileSystemObject
+          $programs = $fs.GetFolder($env:ProgramFiles)
+          $expected = $fs.GetFolder((Join-Path $programs.Path 'PowerShell/7'))
+          $expectedExe = $fs.GetFile((Join-Path $expected.Path 'pwsh.exe'))
+          if ($programs.ShortPath -ine 'C:\PROGRA~1' -or
+              $fs.GetFolder($PSHOME).ShortPath -ine $expected.ShortPath -or
+              $fs.GetFile([Environment]::ProcessPath).ShortPath -ine $expectedExe.ShortPath) {
+            throw 'Pinned PowerShell path differs from the expected runner installation'
+          }
+      - name: Install pinned standalone Unity Editor
+        env:
+          EXPECTED_INSTALLER: ${{ vars.UNITY_REMOTE_EDITOR_INSTALLER_SHA256 }}
+          RESOLVER_INSTALLER: ${{ inputs.resolver_installer }}
+          EXPECTED_CLIENT: ${{ vars.UNITY_REMOTE_LICENSE_CLIENT_SHA256 }}
+          EXPECTED_EMPTY_SEAT: ${{ vars.UNITY_REMOTE_EMPTY_SEAT_SHA256 }}
+        run: |
+          if ($env:EXPECTED_INSTALLER -notmatch '\A[0-9a-f]{64}\z' -or
+              $env:EXPECTED_CLIENT -notmatch '\A[0-9a-f]{64}\z' -or
+              $env:EXPECTED_EMPTY_SEAT -cnotmatch '\A[0-9a-f]{64}\z') {
+            throw 'Missing approved installer, client or empty-seat digest'
+          }
+          if ($env:PURPOSE -ceq 'resolver' -and $env:EXPECTED_INSTALLER -ine $env:RESOLVER_INSTALLER) {
+            throw 'Installer differs from the resolver approval'
+          }
+          $install = Join-Path $env:ProgramFiles 'SandspireUnity'
+          $installer = Join-Path $env:RUNNER_TEMP 'UnitySetup64.exe'
+          $download = 'https://download.unity3d.com/download_unity/40e81493c67d'
+          $url = "$download/Windows64EditorInstaller/UnitySetup64-6000.6.10f1.exe"
+          if (Test-Path -LiteralPath $install) { throw 'Unity install path already exists' }
+          Invoke-WebRequest $url -OutFile $installer -MaximumRedirection 0
+          if ((Get-FileHash -LiteralPath $installer).Hash -ne $env:EXPECTED_INSTALLER) {
+            throw 'Unity installer digest mismatch'
+          }
+          $setup = Start-Process $installer -ArgumentList "/S /D=$install" -Wait -PassThru
+          if ($setup.ExitCode -ne 0) { throw 'Standalone Unity installation failed' }
+          $editor = Join-Path $install 'Editor/Unity.exe'
+          $client = Join-Path $install 'Editor/Data/Resources/Licensing/Client/Unity.Licensing.Client.exe'
+          if (!(Test-Path -LiteralPath $editor -PathType Leaf) -or
+              (Get-FileHash -LiteralPath $client).Hash -ne $env:EXPECTED_CLIENT) {
+            throw 'Unity installation failed provenance checks'
+          }
+          Add-Content $env:GITHUB_ENV "UNITY_EDITOR_PATH=$editor"
+          Add-Content $env:GITHUB_ENV "UNITY_LICENSING_CLIENT_PATH=$client"
+          Add-Content $env:GITHUB_ENV "LICENSE_CLIENT_SHA256=$env:EXPECTED_CLIENT"
+      - name: Stage exact resolver replay and evidence contract
+        if: inputs.purpose == 'resolver'
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $bytes = [Convert]::FromBase64String(@'
+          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
+          '@)
+          $stream = [IO.MemoryStream]::new($bytes)
+          $gzip = [IO.Compression.GZipStream]::new($stream, [IO.Compression.CompressionMode]::Decompress)
+          $output = [IO.MemoryStream]::new()
+          try { $gzip.CopyTo($output); $bytes = $output.ToArray() }
+          finally { $gzip.Dispose(); $stream.Dispose(); $output.Dispose() }
+          $file = Join-Path $env:RUNNER_TEMP 'resolver-replay.ps1'
+          [IO.File]::WriteAllBytes($file, $bytes)
+          if ((Get-FileHash -LiteralPath $file).Hash -ine 'dc3e18e4e1001e8f22fd2965fa058fd68c0f93835a56f7375b96b698f9c99065') { throw 'Staged resolver bytes changed' }
+          $bytes = [Convert]::FromBase64String(@'
+          H4sIAAAAAAAC/7VY224cxxF911cQhBGIsbns+8UvtiIJiQCHFiQZiCMrRHV3NTnOXpiZWVGyKX97Tu9S3KGcrCQgeRC1HE53dVed
+          OufU/nrv4OAwrxaXqyUvx8OvDw5fPjj+Ox3/Io7j2ezg2/tHX371h+NXX/72zeFX7dXCr7vM7b3733RH/7j/8PvT66fPTq8f/PC3
+          69Mfvrt++P1fX2Lpq+vvnr7YfDg6+OP9n36aXX9xtN1gvso0P5tjk+Uw2ee7Jw8fnz5/fL35/+Fj7PP0xyenfz5qa+8vyvX4Zrzu
+          h/Ho6JsvtvssV+Odg5x+/wJLr1/85cmzRy+Pzw5ePX3w7MWPm0/bPz3/73vxmzxfFy5nNAy8SPO3Z2PPk70HWlzOebgeVus+89Fv
+          N8t65IKvNssWhetZ6c55GAes+xV/3uZ1tl5249vZwOPYLc+H4wUt6Zz7b9VMzuTJi/b+yePSjav+5IfNm89v3pxtn842r8y2EdqJ
+          pDXB6GzJFs8mu8BaRw462hJKLVFoTkpoqaNKOlMVlK001VSXlDE2HuJo77al7Iax79J67FbL9wVph3+5Ofz2Ci05m3O00E4IMXMz
+          Kao8uG8EB2mizs6XbWk3b3fLYaT5nPuz4YKUdW1dysYaLpKlIVeoxqC8Mq5U4UsygRMFnzNF6W2KyidOyXiZAn6UIILY7X5J40Xb
+          8RGNdPJitZoPJ39ao5QnN/CZLcru5d0BKItiUrFRyWRd0N4LxqFKjrYKZqSKZOJiS5V46KxznpRnXZMvsroyPUD+J+q3S9MHdU7t
+          NCiumInDm7+/+nDxGTDQVZR1l6JfP7YXLqGMRQpZkmMkvUaH0+OflCrIWIsXrppYJS7CkZ0lMoWjd64Sngqt35/n3e15ti003I3/
+          u9S+uOj6cvCU+vHtwel2RUszTiRk0s4ZpwqFWKQwNaOgQmoRk4uFhc/MwhohOBsVWTFFQFbpSsh7sLcnuvf+56ttO24Qd3bLSpOO
+          +gww/j+heFvKD9ms0nzgm3eGvLrckEi3HLlf4r3LfvUz5/EMJMrz1eUCdzu76saLs03Bz24ud7N8dbXE0alsbltWeTh58OjZiZDy
+          uOdhNX/N/fF2wfFtoo5BSIWXmXd9cIjQiylcJ6Ve9/O298U4Xg5fn5xsUYfNTuZ8TvOTm903Gxyv6vHAfeP+k2FVxyvq+bYrGqsT
+          4Ly+LDTyBhpKKHeMo0o3fWvA5UE2d7sHz0GGk9c2D/yHD8Lh7e+vPkTyp9/pw8v87+4g1czePTOeuLtPHnHtcKC2/OuD5+/T+Pt7
+          3ZvwxiewxoQzznu6vDim9Xix6qEi38r37FFj1doC+w70FoyDWlinJDd+KNpxDTb7GETxSpEWtmbO2Wb2XLznTDsK3AVbrMoasjij
+          DE4YutTN8XQXEk1PxN4UtFrQKXiKRhUXOdXqKNgk2BG7GqKz4OdAAv+RrBH07L20e0MWuhy713zJfV31SE3mXWDEsyHJFI3WhpKm
+          lFytUVRVmVwUpGPMyVRtE7mqNBo/ixDBAJGtt/vv2u3ihCpSJScKspWdDFGA3UgnUZIUUBUZoxAkm4yooFh7KQuujlQoUIk0e+Ms
+          S7/qys/LSTyXAooREZBDtQJ5qrIl0Eoq2UhXrBSJTLaeFei4qFxzKVa4lm0N6d8br1tQQ+YunJbVKquNiC6JCHr1NapSQnaImTkq
+          o9hAH7MmlWJREWGqClZQrUnHsjccjNaY1ssyn9QNNbERALSWq/JVMyURfApZKxZQMUFWalWV41ic9gzlFiZLjrZpt1R7A65Lt9qF
+          SqQMh0JeQRHYMcQrBVJUfSKCDHCWLgQWpfpASUroANnkccJEWfqwL1Ser8aLXShRnAhsgWvnHGchUpLRoEToGjRb8OyDN94WYN8U
+          2DdYj0QaNw45o277QpWuBx2t+l00G6oMlZDI4IxCiYowWoZggxHeWvRFLLGEGoBcZuOzt6ZyUEppB91L+6JddNxTny/e5lU/KRs2
+          klU4oBFFCwyfWmNWaLQiKi7csCFk9kg1SdI2eKliAKkY7XTUYe8FAcpzzqsl1G64A07crSqJ5nLGAx7ZxVxbe8GSSE0sHIFwUkHb
+          hSDBLAoHgw8RIcAkVVv3Bz1fT9pOWbQW9od/EdhSCuFVhNexWbQ01lRyAIisS9I52HOZAREbGY7B+mrkvlA/D9AC7juad79MUhos
+          zLuFbaKUrQb2tc/krQBLAfCO2ragMBtx92LA4OBwWZWK4ASd9sPzEk6uy/j0dhh5sYtJTDmCywAM8Apwr0URsJJARwjO2qKK14Bp
+          Lc6DDhzcH9VGcahhSW4vXV9evB26PEwwU7E4V3SfasivvnokOEFujPM2VmMYTAJjCXuLnnfoy+BKajwgnFafEkyVKXOSxBmpURgJ
+          SjGAtUDaMWcPKiWA1GIy4ITnkCnn8aDmFIS2JF1OnxCu9cQ0JHSPYHOhQB76Al5jD1a0xkCACwIGoSAJOosILai2QCVSYGBW2pR5
+          f9sPGePpMkMC19NGJOtKw40pykFBwY7B+SBQLM7aJw+MSo9BQUZkHDAxFazu4G5x3YApYm/IddoCZlLEAqmDxsssNYNMGe6ZjEQQ
+          yGBKeJYgdZhYHMKg58G2yEfVlMFIBoSwLx6MWk/dtOENiSakuiphUChYGLANRWyqgR1tMcWBe7yujDZAeWUTQgxLHtaCpfyEYL9D
+          aWQYBYH5JphskiJgJXrysDGwUNqjIaDmhVtPaPCsJ8xCLZ4qEKTqPxJzPOfJ/dDbTYBsUGSqtCAbaVKDTdBFyWwFuMAFiX6A/gcM
+          sxB2Jaz3oUQr9puWsZvzgi4n/VANZkdWHpNigSsKZCL4GsSFiKmKDJ7DnYyo4NfKln306I9cMBpj6UeCLXjeLbmuIO8fWAoIk3Hg
+          ag9rQULCxzKJVjKID6yDsaLWLJJBd8A4CgeS8wLzGHwari72KvyUsp22NXIwxZESmOMk+Mt5Dq46XMsmx3CmaG9QKbwNDqSMzvAA
+          EOTgqNT9cRjZbGPpxOoSK9m+KYBnAGlpwETB6IInHURd1oCE6or8Ip7UkClYJpzPGwPcJCP2xlukniYCryEsXmvsEJr+wSFxNbAo
+          ChuhsXWQoI8glQFKDIxaFBkSEdF4FdS6P1T7jTCpvh3v9EECsrEXagUXiY4ucC0N6gmx4G2MgcHOKCMkQcGA4I+1QvibvU8fM7qb
+          36449fyvNaabCYFywhUI5BkBFgmpKFpkHSJVuGzgw3qHDgeBM1lkPLvK0ua4+eYGM/tnBP2PbtQICYvmAdOcpAdbq40fNlGFAgID
+          jKBT8N1txEArapkK2A9+xkbgVZTPiX/XnBpZrEKtQNHIcPLQW5Gg7HDfAj0pW4tiVAO7wVUaBcKHUSVNVSiGNf6cyCO/uashvvUA
+          bExBp5ikM5jOCgwsNmwIVqGtSlTRBowizfqYAKLXnDLmA5DX58S+urqaDhsEd+FJK5VM86TZVgM1hNfPYCppFNQUgwhegaG2oAnk
+          pqkBqFAZsRdirzceeTMa34E1BR03gycg5UszVG0UVnDLcDckmnHW8P04TckyVZhotJbTQlmUve6X6Nd8sTFZE45I2sSUAWOPkI6h
+          FxWTKD5gEHCYdrLISegUE3hK+WbWoWIJ4oKW8nWv5Wlf+0wABCdT0JcF4y5sN3u4ZDSJ1qrlLidvnTG5dVWA0KQUYXCrQ6GRThYs
+          917sqltOXA4Rej1kzNDwEabNhTi5hO8wMKLFNl5CGAAEIxr6GHMJwzdXaE0EYe234W/6qQeHtjpW1pHxJnGz4CFhWI9aQZRthj9N
+          NdmsZGvQnA1kE3yL0Z+VU+7w9ivGd/fe/RtbfQuG9BgAAA==
+          '@)
+          $stream = [IO.MemoryStream]::new($bytes)
+          $gzip = [IO.Compression.GZipStream]::new($stream, [IO.Compression.CompressionMode]::Decompress)
+          $output = [IO.MemoryStream]::new()
+          try { $gzip.CopyTo($output); $bytes = $output.ToArray() }
+          finally { $gzip.Dispose(); $stream.Dispose(); $output.Dispose() }
+          $file = Join-Path $env:RUNNER_TEMP 'resolver-evidence-v2.json'
+          [IO.File]::WriteAllBytes($file, $bytes)
+          if ((Get-FileHash -LiteralPath $file).Hash -ine '6cbe40bdcc7f75ece568bc418450f1035c4145f49b19c92b20e1ac0b1a5916a5') { throw 'Staged resolver bytes changed' }
+      - name: Stage exact resolver driver
+        if: inputs.purpose == 'resolver'
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $bytes = [Convert]::FromBase64String(@'
+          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
+          jS2hIAAA
+          '@)
+          $stream = [IO.MemoryStream]::new($bytes)
+          $gzip = [IO.Compression.GZipStream]::new($stream, [IO.Compression.CompressionMode]::Decompress)
+          $output = [IO.MemoryStream]::new()
+          try { $gzip.CopyTo($output); $bytes = $output.ToArray() }
+          finally { $gzip.Dispose(); $stream.Dispose(); $output.Dispose() }
+          $file = Join-Path $env:RUNNER_TEMP 'resolver-projection.ps1'
+          [IO.File]::WriteAllBytes($file, $bytes)
+          if ((Get-FileHash -LiteralPath $file).Hash -ine '4ea07881cf36b4bcdb282ba353d5b36f60acd7e48a9582b0ca8d55793e202e8c') { throw 'Staged resolver bytes changed' }
+          $bytes = [Convert]::FromBase64String(@'
+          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
+          yTZf/NRL3vbfQ8XxbzjDsmn2OwAA
+          '@)
+          $stream = [IO.MemoryStream]::new($bytes)
+          $gzip = [IO.Compression.GZipStream]::new($stream, [IO.Compression.CompressionMode]::Decompress)
+          $output = [IO.MemoryStream]::new()
+          try { $gzip.CopyTo($output); $bytes = $output.ToArray() }
+          finally { $gzip.Dispose(); $stream.Dispose(); $output.Dispose() }
+          $file = Join-Path $env:RUNNER_TEMP 'resolver-hosted.ps1'
+          [IO.File]::WriteAllBytes($file, $bytes)
+          if ((Get-FileHash -LiteralPath $file).Hash -ine '0aaa21188160c2c72067ad19dae270830cebd8f813fa80f8a978f46b4c9f66b8') { throw 'Staged resolver bytes changed' }
+      - name: Authenticate resolver payloads before activation
+        if: inputs.purpose == 'resolver'
+        env:
+          RESOLVER_REGISTRY: ${{ vars.UNITY_RESOLVER_REGISTRY_BASE64 }}
+          RESOLVER_REGISTRY_SHA256: ${{ inputs.resolver_registry }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $script = Join-Path $env:RUNNER_TEMP "resolver-replay.ps1"
+          if ((Get-FileHash -LiteralPath $script).Hash -ine 'dc3e18e4e1001e8f22fd2965fa058fd68c0f93835a56f7375b96b698f9c99065') { throw 'Resolver source changed' }
+          . $script
+          $script = Join-Path $env:RUNNER_TEMP "resolver-projection.ps1"
+          if ((Get-FileHash -LiteralPath $script).Hash -ine '4ea07881cf36b4bcdb282ba353d5b36f60acd7e48a9582b0ca8d55793e202e8c') { throw 'Resolver source changed' }
+          . $script
+          $script = Join-Path $env:RUNNER_TEMP "resolver-hosted.ps1"
+          if ((Get-FileHash -LiteralPath $script).Hash -ine '0aaa21188160c2c72067ad19dae270830cebd8f813fa80f8a978f46b4c9f66b8') { throw 'Resolver source changed' }
+          . $script
+          $contract = Join-Path $env:RUNNER_TEMP "resolver-evidence-v2.json"
+          if ((Get-FileHash -LiteralPath $contract).Hash -ine '6cbe40bdcc7f75ece568bc418450f1035c4145f49b19c92b20e1ac0b1a5916a5') { throw 'Resolver contract changed' }
+          $resolverContract = Get-Content -LiteralPath $contract -Raw | ConvertFrom-Json -AsHashtable
+          $registry = Read-ApprovedRegistry
+          $staged = New-Item -ItemType Directory -Path "$env:RUNNER_TEMP/resolver-preflight-payloads"
+          foreach ($identity in $registry.payloads.Keys) {
+            [IO.File]::WriteAllBytes((Join-Path $staged.FullName "$identity.tgz"), $registry.payloads[$identity])
+          }
+      - name: Activate Personal license
+        id: activate-license
+        env:
+          UNITY_USERNAME: ${{ secrets.UNITY_USERNAME }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          $deadline = [DateTimeOffset]::Parse($env:DEADLINE)
+          if ([DateTimeOffset]::UtcNow.AddMinutes(30) -ge $deadline) { throw 'Activation deadline expired' }
+          if (!$env:UNITY_USERNAME -or !$env:UNITY_PASSWORD) { throw 'Missing Unity credentials' }
+          $scratch = New-Item -ItemType Directory -Path "$env:RUNNER_TEMP/unity-license-scratch"
+          Add-Content $env:GITHUB_ENV "LICENSE_SCRATCH=$($scratch.FullName)"
+          Add-Content $env:GITHUB_ENV 'LICENSE_RETURN_REQUIRED=true'
+          Set-Location -LiteralPath $scratch.FullName
+          $env:TEMP = $env:TMP = $scratch.FullName
+          $PSNativeCommandArgumentPassing = 'Standard'
+          $activateArgs = @('--activate-ulf','--username',$env:UNITY_USERNAME,
+            '--password',$env:UNITY_PASSWORD,'--include-personal')
+          & $env:UNITY_LICENSING_CLIENT_PATH @activateArgs *> $null
+          if ($LASTEXITCODE) { throw 'Unity Personal activation failed' }
+      - name: Verify activation cleanup boundary
+        run: |
+          Get-Process Unity.Licensing.Client -ErrorAction SilentlyContinue | ForEach-Object {
+            Stop-Process -InputObject $_ -Force
+            if (!$_.WaitForExit(5000)) { throw 'Licensing client still running after activation' }
+          }
+          $common = Join-Path $env:ProgramData 'Unity'
+          $grant = Join-Path $common 'Unity_lic.ulf'
+          $roots = @($common, $env:LICENSE_SCRATCH)
+          $localLow = Join-Path $env:USERPROFILE 'AppData/LocalLow'
+          foreach ($parent in @($env:ProgramData, $env:LOCALAPPDATA, $env:APPDATA, $env:USERPROFILE, $localLow)) {
+            if (!(Test-Path -LiteralPath $parent)) { continue }
+            $roots += Get-ChildItem -LiteralPath $parent -Force | Where-Object Name -Like 'Unity*' |
+              ForEach-Object FullName
+          }
+          foreach ($key in @('HKCU:/Software/Unity Technologies', 'HKCU:/Software/UnityHub')) {
+            if (Test-Path -LiteralPath $key) { Remove-Item -LiteralPath $key -Recurse -Force }
+            if (Test-Path -LiteralPath $key) { throw 'Activation registry state remains' }
+          }
+          foreach ($root in ($roots | Sort-Object -Unique)) {
+            if (!(Test-Path -LiteralPath $root)) { continue }
+            $items = @(Get-Item -LiteralPath $root -Force)
+            $items += Get-ChildItem -LiteralPath $root -Recurse -Force
+            if ($items | Where-Object { $_.Attributes -band [IO.FileAttributes]::ReparsePoint }) {
+              throw 'Unexpected redirect in activation storage'
+            }
+            if ($root -eq $common) {
+              Get-ChildItem -LiteralPath $common -Force | Where-Object FullName -NE $grant |
+                Remove-Item -Recurse -Force
+              $remaining = @(Get-ChildItem -LiteralPath $common -Force)
+              if ($remaining.Count -ne 1 -or $remaining[0].FullName -ne $grant -or
+                  $remaining[0].PSIsContainer -or $remaining[0].LinkType -or !$remaining[0].Length -or
+                  (Get-Item -LiteralPath $grant -Stream * | Where-Object Stream -NE ':$DATA')) {
+                throw 'Expected only the machine-bound Unity license grant'
+              }
+            } else {
+              Remove-Item -LiteralPath $root -Recurse -Force
+              if (Test-Path -LiteralPath $root) { throw 'Activation login material remains' }
+            }
+          }
+      - name: Checkout resolver base package inputs
+        if: inputs.purpose == 'resolver'
+        env:
+          GIT_CONFIG_COUNT: 2
+          GIT_CONFIG_KEY_0: core.autocrlf
+          GIT_CONFIG_VALUE_0: 'false'
+          GIT_CONFIG_KEY_1: core.eol
+          GIT_CONFIG_VALUE_1: 'lf'
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ inputs.base_sha }}
+          path: resolver-base
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /Packages/manifest.json
+            /Packages/packages-lock.json
+            /ProjectSettings/ProjectVersion.txt
+      - name: Resolve approved packages twice
+        if: inputs.purpose == 'resolver'
+        env:
+          EXPECTED_INSTALLER: ${{ vars.UNITY_REMOTE_EDITOR_INSTALLER_SHA256 }}
+          RESOLVER_REGISTRY: ${{ vars.UNITY_RESOLVER_REGISTRY_BASE64 }}
+          RESOLVER_REGISTRY_SHA256: ${{ inputs.resolver_registry }}
+          RESOLVER_MANIFEST: ${{ inputs.resolver_manifest }}
+          RESOLVER_BINDING: ${{ inputs.resolver_binding }}
+          RESOLVER_INPUTS: ${{ inputs.resolver_inputs }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $hashes = $env:RESOLVER_INPUTS.Split(',')
+          if ($hashes.Count -ne 3 -or ($hashes | Where-Object { $_ -cnotmatch '\A[0-9a-f]{64}\z' }) -or
+              $env:RESOLVER_BINDING -cnotmatch '\A[0-9a-f]{64}\z') { throw 'Invalid resolver binding' }
+          $env:RESOLVER_BASE_MANIFEST, $env:RESOLVER_BASE_LOCK, $env:RESOLVER_BASE_EDITOR = $hashes
+          if ((git -C resolver-base rev-parse HEAD) -cne $env:BASE -or $LASTEXITCODE) {
+            throw 'Wrong resolver checkout'
+          }
+          $script = Join-Path $env:RUNNER_TEMP "resolver-replay.ps1"
+          if ((Get-FileHash -LiteralPath $script).Hash -ine 'dc3e18e4e1001e8f22fd2965fa058fd68c0f93835a56f7375b96b698f9c99065') { throw 'Resolver source changed' }
+          . $script
+          $script = Join-Path $env:RUNNER_TEMP "resolver-projection.ps1"
+          if ((Get-FileHash -LiteralPath $script).Hash -ine '4ea07881cf36b4bcdb282ba353d5b36f60acd7e48a9582b0ca8d55793e202e8c') { throw 'Resolver source changed' }
+          . $script
+          $script = Join-Path $env:RUNNER_TEMP "resolver-hosted.ps1"
+          if ((Get-FileHash -LiteralPath $script).Hash -ine '0aaa21188160c2c72067ad19dae270830cebd8f813fa80f8a978f46b4c9f66b8') { throw 'Resolver source changed' }
+          . $script
+          $contract = Join-Path $env:RUNNER_TEMP "resolver-evidence-v2.json"
+          if ((Get-FileHash -LiteralPath $contract).Hash -ine '6cbe40bdcc7f75ece568bc418450f1035c4145f49b19c92b20e1ac0b1a5916a5') { throw 'Resolver contract changed' }
+          $resolverContract = Get-Content -LiteralPath $contract -Raw | ConvertFrom-Json -AsHashtable
+          Invoke-HostedResolver "$env:RUNNER_TEMP/resolver-preflight-payloads"
+      - name: Stage reviewed package transition helpers
+        if: inputs.purpose == 'test'
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $file = Join-Path $env:RUNNER_TEMP "reviewed-package-transition.ps1"
+          $bytes = [Convert]::FromBase64String(@'
+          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
+          '@)
+          $stream = [IO.Compression.GZipStream]::new(
+            [IO.MemoryStream]::new($bytes), [IO.Compression.CompressionMode]::Decompress)
+          $output = [IO.File]::Create($file)
+          try { $stream.CopyTo($output) } finally { $output.Dispose(); $stream.Dispose() }
+      - name: Allocate fresh test workspace
+        if: inputs.purpose == 'test'
+        run: |
+          $name = "unity-$([Guid]::NewGuid().ToString('N').Substring(0,12))"
+          $root = Join-Path $env:SystemDrive $name
+          New-Item -ItemType Directory -Path $root | Out-Null
+          New-Item -ItemType Directory -Path "$root/outputs","$root/project" | Out-Null
+          @'
+          function Stop-Candidate($Sid) {
+            for ($sweep = 0; $sweep -lt 4; $sweep++) {
+              $found = $false
+              foreach ($process in Get-CimInstance Win32_Process) {
+                $owner = Invoke-CimMethod -InputObject $process -MethodName GetOwnerSid -ErrorAction SilentlyContinue
+                if ($owner.Sid -ne $Sid) { continue }
+                $candidate = Get-Process -Id $process.ProcessId -ErrorAction SilentlyContinue
+                if (!$candidate) { continue }
+                $found = $true
+                try {
+                  Stop-Process -InputObject $candidate -Force -ErrorAction Stop
+                } catch {
+                  if (!$candidate.HasExited) { throw }
+                }
+                if (!$candidate.WaitForExit(5000)) { throw 'Candidate process did not exit' }
+              }
+              if (!$found) { return }
+            }
+            throw 'Unable to verify candidate process cleanup'
+          }
+          '@ | Set-Content -LiteralPath (Join-Path $env:RUNNER_TEMP 'stop-candidate.ps1')
+          Add-Content $env:GITHUB_ENV "ISOLATION=$root"
+      - name: Checkout trusted package inputs
+        if: inputs.purpose == 'test'
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          path: trusted
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /Packages/manifest.json
+            /Packages/packages-lock.json
+            /ProjectSettings/ProjectVersion.txt
+      - name: Checkout exact candidate
+        if: inputs.purpose == 'test'
+        env:
+          GIT_CONFIG_COUNT: 1
+          GIT_CONFIG_KEY_0: lfs.url
+          GIT_CONFIG_VALUE_0: https://github.com/KhalidWorks/sandspire.git/info/lfs
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ inputs.candidate_sha }}
+          lfs: true
+          fetch-depth: 0
+          path: candidate
+          persist-credentials: false
+      - name: Verify candidate and LFS objects
+        if: inputs.purpose == 'test'
+        working-directory: candidate
+        run: |
+          if ((git rev-parse HEAD) -cne $env:CANDIDATE -or $LASTEXITCODE) { throw 'Wrong candidate checkout' }
+          git merge-base --is-ancestor $env:BASE $env:CANDIDATE
+          if ($LASTEXITCODE) { throw 'Base is not an ancestor' }
+          git lfs fsck --objects --pointers HEAD
+          if ($LASTEXITCODE) { throw 'LFS verification failed' }
+          if (git lfs ls-files | Select-String '^[0-9a-f]+ - ') { throw 'Unmaterialized LFS objects' }
+          if ($LASTEXITCODE) { throw 'Unable to inspect LFS checkout' }
+          $revision = Get-Content -LiteralPath 'ProjectSettings/ProjectVersion.txt'
+          if ('m_EditorVersionWithRevision: 6000.6.10f1 (40e81493c67d)' -cnotin $revision) {
+            throw 'Candidate Editor revision differs from the installed revision'
+          }
+          if (git ls-tree -r HEAD | Select-String '^120000 |^160000 ') { throw 'Unsupported checkout entry' }
+          if ($LASTEXITCODE) { throw 'Unable to inspect checkout entries' }
+      - name: Run isolated EditMode
+        id: editmode
+        if: inputs.purpose == 'test'
+        shell: >-
+          C:\PROGRA~1\PowerShell\7\pwsh.exe -NoLogo -NoProfile -NonInteractive
+          -Command "& ([scriptblock]::Create([IO.File]::ReadAllText('{0}')))"
+        run: |
+          $ErrorActionPreference = 'Stop'
+          function Grant-Directory($Path, $Account) {
+            & icacls $Path /grant:r "${Account}:(OI)(CI)M" /Q | Out-Null
+            if ($LASTEXITCODE) { throw 'Unable to restrict Unity workspace' }
+          }
+          . (Join-Path $env:RUNNER_TEMP 'stop-candidate.ps1')
+          function Invoke-CandidateProcess($Executable, $Directory, [string[]]$Arguments, [int]$Seconds) {
+            $start = [Diagnostics.ProcessStartInfo]::new($Executable)
+            $start.UseShellExecute = $false
+            $start.UserName = $name
+            $start.Domain = '.'
+            $start.Password = $password
+            $start.LoadUserProfile = $true
+            $start.RedirectStandardInput = $true
+            $start.RedirectStandardOutput = $true
+            $start.RedirectStandardError = $true
+            $start.WorkingDirectory = $Directory
+            $start.Environment.Clear()
+            $systemVariables = @('SystemRoot','SystemDrive','ProgramFiles','ProgramData','ALLUSERSPROFILE','ComSpec')
+            foreach ($key in $systemVariables) {
+              $start.Environment[$key] = [Environment]::GetEnvironmentVariable($key)
+            }
+            $start.Environment['PATH'] = ("$env:SystemRoot\System32;$env:SystemRoot")
+            $start.Environment['USERPROFILE'] = $profile
+            $start.Environment['APPDATA'] = $roaming
+            $start.Environment['LOCALAPPDATA'] = $local
+            $start.Environment['UPM_CACHE_ROOT'] = $packageCache
+            $start.Environment['TEMP'] = $temp
+            $start.Environment['TMP'] = $temp
+            foreach ($arg in $Arguments) {
+              $start.ArgumentList.Add($arg)
+            }
+            $child = [Diagnostics.Process]::Start($start)
+            try {
+              $child.StandardInput.Close()
+              $null = $child.StandardOutput.BaseStream.CopyToAsync([IO.Stream]::Null)
+              $null = $child.StandardError.BaseStream.CopyToAsync([IO.Stream]::Null)
+              if (!$child.WaitForExit($Seconds * 1000)) { throw 'Isolated process timed out' }
+              return $child.ExitCode
+            } finally { $child.Dispose() }
+          }
+          function Invoke-Editor($Directory, [string[]]$Arguments) {
+            $budget = [long]$env:EDITOR_DEADLINE - [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+            if ($budget -le 0) { throw 'No Editor time remains' }
+            $editorArgs = @('-batchmode','-nographics','-projectPath',$Directory) + $Arguments
+            return (Invoke-CandidateProcess $env:UNITY_EDITOR_PATH $Directory $editorArgs $budget)
+          }
+          function Protect-Directory($Path, $Rights, $Mask) {
+            $directoryInfo = Get-Item -LiteralPath $Path -Force
+            if (!$directoryInfo.PSIsContainer -or ($directoryInfo.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+              throw 'Unexpected path at candidate ACL boundary'
+            }
+            & "$env:SystemRoot/System32/icacls.exe" $Path /deny "${identity}:(OI)(CI)$Rights" /Q | Out-Null
+            if ($LASTEXITCODE) { throw 'Unable to apply candidate deny ACL' }
+            $rules = (Get-Acl -LiteralPath $Path).GetAccessRules($true, $false, [Security.Principal.SecurityIdentifier])
+            if (!($rules | Where-Object {
+              $_.IdentityReference -eq $user.SID -and $_.AccessControlType -eq 'Deny' -and
+              $_.InheritanceFlags -eq [Security.AccessControl.InheritanceFlags]'ContainerInherit, ObjectInherit' -and
+              $_.PropagationFlags -eq 'None' -and
+              ($_.FileSystemRights -band $Mask) -eq $Mask
+            })) { throw 'Candidate deny ACL readback failed' }
+          }
+          $isolation = $env:ISOLATION
+          $name = Split-Path $isolation -Leaf
+          $password = ConvertTo-SecureString ([Guid]::NewGuid().ToString('N') + 'aA!7') -AsPlainText -Force
+          $user = New-LocalUser -Name $name -Password $password
+          $users = 'S-1-5-32-545'
+          if ($user.SID -notin (Get-LocalGroupMember -SID $users).SID) {
+            Add-LocalGroupMember -SID $users -Member $user
+          }
+          $identity = "*$($user.SID.Value)"
+          $project = Join-Path $isolation 'project'
+          $outputs = Join-Path $isolation 'outputs'
+          $results = Join-Path $outputs 'results.xml'
+          $log = Join-Path $outputs 'Editor.log'
+          $worker = (Get-Process Runner.Worker -ErrorAction Stop | Select-Object -First 1).Path
+          $runnerInstall = Split-Path (Split-Path $worker)
+          $gitRoot = Join-Path $env:ProgramFiles 'Git'
+          $workRoot = Split-Path $env:RUNNER_TEMP
+          foreach ($directory in @($workRoot, "$workRoot/_actions", $env:RUNNER_TEMP, $env:GITHUB_WORKSPACE,
+              "$env:GITHUB_WORKSPACE/trusted", "$env:GITHUB_WORKSPACE/candidate", $runnerInstall, $env:USERPROFILE)) {
+            Protect-Directory $directory 'F' ([Security.AccessControl.FileSystemRights]::FullControl)
+          }
+          $writeRights = 'Write, Delete, DeleteSubdirectoriesAndFiles, ChangePermissions, TakeOwnership'
+          $writeMask = [Security.AccessControl.FileSystemRights]$writeRights
+          foreach ($directory in @($gitRoot, $PSHOME, (Split-Path (Split-Path $env:UNITY_EDITOR_PATH)),
+              (Join-Path $env:ProgramData 'Unity'))) {
+            Protect-Directory $directory '(WD,AD,WEA,WA,DE,DC,WDAC,WO)' $writeMask
+          }
+          # Keep the runner's executable search inside OS-managed and verified roots.
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot;$PSHOME;$gitRoot\cmd"
+          Add-Content $env:GITHUB_ENV "PATH=$env:PATH"
+          $systemModules = "$env:SystemRoot/System32/WindowsPowerShell/v1.0/Modules"
+          $env:PSModulePath = "$PSHOME/Modules;$systemModules"
+          Add-Content $env:GITHUB_ENV "PSModulePath=$env:PSModulePath"
+          foreach ($variable in Get-ChildItem Env:PYTHON*) {
+            Add-Content $env:GITHUB_ENV "$($variable.Name)="
+            Remove-Item -LiteralPath "Env:$($variable.Name)"
+          }
+          $probeDirectory = Join-Path $isolation 'probe'
+          New-Item -ItemType Directory -Path $probeDirectory | Out-Null
+          # Anchor the probe path while leaving the candidate workspace grants on child directories.
+          & icacls $isolation /deny "${identity}:(WD,AD,WEA,WA,DE,DC,WDAC,WO)" /Q | Out-Null
+          if ($LASTEXITCODE) { throw 'Unable to protect the probe directory entry' }
+          Protect-Directory $probeDirectory '(WD,AD,WEA,WA,DE,DC,WDAC,WO)' $writeMask
+          & icacls $probeDirectory /grant:r "${identity}:(OI)(CI)RX" /Q | Out-Null
+          if ($LASTEXITCODE) { throw 'Unable to grant candidate probe read access' }
+          $warmup = Join-Path $isolation 'warmup'
+          $packageCache = Join-Path $isolation 'upm'
+          $temp = Join-Path $isolation 'temp'
+          $profile = Join-Path $isolation 'profile'
+          $roaming = Join-Path $profile 'AppData/Roaming'
+          $local = Join-Path $profile 'AppData/Local'
+          New-Item -Type Directory -Path $packageCache,$temp,$roaming,$local,"$warmup/Assets" -Force | Out-Null
+          $helper = [IO.File]::ReadAllBytes((Join-Path $env:RUNNER_TEMP "reviewed-package-transition.ps1"))
+          $helperHash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($helper)).ToLowerInvariant()
+          if ($helperHash -cne '097e7d08361c3c9e661174a2cb6f112e4a4efe6ca507d6324f0fda7001bf1210') {
+            throw 'Package transition helper bytes changed'
+          }
+          . ([scriptblock]::Create([Text.Encoding]::UTF8.GetString($helper)))
+          $baseInputs = Get-CommittedPackagePair 'trusted' $env:BASE
+          $candidateInputs = Get-CommittedPackagePair 'candidate' $env:CANDIDATE
+          $approvedBefore = '746d45b77b664da5d9ab76360e4cffb9ccfe76ecf4c5a4ac3ec608696e59ad7b:4543b917ad067e09291bc8013e406d93e07cb215ea3d14d012422729a4a1a1f4'
+          $approvedAfter = 'ebe0653c1096c23f75d765263b8bdeeb9d062c68eb34d9e1ad4025fa91cd09cb:f24cfa4001fbc018ee1cbb12e0cfded5fe1c99a806fd2f11d9806b7f3e6baabf'
+          $transition = Read-CommittedTransition $baseInputs $candidateInputs $approvedBefore $approvedAfter
+          Initialize-PackageWarmup 'trusted' 'candidate' $warmup $baseInputs $candidateInputs
+          $manifest = Get-Content (Join-Path $warmup 'Packages/manifest.json') -Raw | ConvertFrom-Json
+          $locked = Get-Content (Join-Path $warmup 'Packages/packages-lock.json') -Raw | ConvertFrom-Json
+          if ($manifest.scopedRegistries -or $manifest.registry -or !$locked.dependencies) {
+            throw 'Unexpected Unity registry configuration'
+          }
+          foreach ($package in $manifest.dependencies.PSObject.Properties) {
+            $entry = $locked.dependencies.($package.Name)
+            if (!$entry -or $package.Value -cnotmatch '\A[0-9]+\.[0-9]+\.[0-9]+(?:-[a-zA-Z0-9.-]+)?\z' -or
+                ($entry.source -cne 'builtin' -and $entry.version -cne $package.Value)) {
+              throw 'Manifest dependency differs from the protected-main lockfile'
+            }
+          }
+          foreach ($package in $locked.dependencies.PSObject.Properties.Value) {
+            if ($package.source -cne 'builtin' -and
+                ($package.source -cne 'registry' -or $package.url -cne 'https://packages.unity.com')) {
+              throw 'Unexpected Unity lockfile source'
+            }
+          }
+          $inventory = if ($transition) { Get-TransitionInventory $warmup $transition }
+          foreach ($directory in @($warmup, $packageCache, $temp, $profile)) {
+            Grant-Directory $directory $identity
+          }
+          try {
+            if ((Invoke-Editor $warmup @('-quit','-logFile',(Join-Path $temp 'Setup.log'))) -ne 0) {
+              throw 'Unity failed'
+            }
+          } finally {
+            Stop-Candidate $user.SID.Value
+          }
+          Assert-PackagePair "$warmup/Packages" $candidateInputs
+          if ($inventory) { Assert-TransitionInstallation $warmup $inventory.archives $inventory.lock (Join-Path (Split-Path -Parent $env:UNITY_EDITOR_PATH) 'Data/Resources/PackageManager/BuiltInPackages') }
+          Set-NetFirewallProfile -Profile Domain,Private,Public -Enabled True
+          $profiles = @(Get-NetFirewallProfile -PolicyStore ActiveStore)
+          if ($profiles.Count -ne 3 -or ($profiles | Where-Object { $_.Enabled -ne 'True' })) {
+            throw 'Windows Firewall is inactive in the effective policy'
+          }
+          $probeIP = [Net.Dns]::GetHostAddresses('github.com') | Where-Object AddressFamily -EQ InterNetwork |
+            Select-Object -First 1
+          if (!$probeIP) { throw 'No public firewall probe address' }
+          $probe = @'
+          $socket = [Net.Sockets.TcpClient]::new()
+          try {
+            $pending = $socket.ConnectAsync([Net.IPAddress]::Parse('PROBE_IP'), 443)
+            if (!$pending.Wait(5000)) { exit 74 }
+            exit 0
+          } catch {
+            $errorCause = $_.Exception.GetBaseException()
+            if ($errorCause -is [Net.Sockets.SocketException] -and $errorCause.NativeErrorCode -eq 10013) { exit 73 }
+            exit 74
+          } finally { $socket.Dispose() }
+          '@
+          $probe = $probe.Replace('PROBE_IP', $probeIP.IPAddressToString)
+          $probePath = Join-Path $probeDirectory 'probe.ps1'
+          Set-Content -LiteralPath $probePath -Value $probe -Encoding utf8
+          $probeArgs = @('-NoLogo','-NoProfile','-NonInteractive','-File',$probePath)
+          $shell = Join-Path $PSHOME 'pwsh.exe'
+          if ((Invoke-CandidateProcess $shell $probeDirectory $probeArgs 15) -ne 0) {
+            throw 'Firewall probe destination was unreachable before applying the block'
+          }
+          $localUser = "D:(A;;CC;;;$($user.SID.Value))"
+          New-NetFirewallRule -Name $name -DisplayName $name -Direction Outbound -Action Block `
+            -Profile Any -LocalUser $localUser | Out-Null
+          try {
+            $effectiveRule = Get-NetFirewallRule -Name $name -PolicyStore ActiveStore
+            if ($effectiveRule.Enabled -ne 'True' -or $effectiveRule.Action -ne 'Block' -or
+                $effectiveRule.Direction -ne 'Outbound' -or $effectiveRule.Profile -ne 'Any' -or
+                ($effectiveRule | Get-NetFirewallSecurityFilter).LocalUser -ne $localUser) {
+              throw 'Outbound block is absent from the active firewall policy'
+            }
+            if ((Invoke-CandidateProcess $shell $probeDirectory $probeArgs 15) -ne 73) {
+              throw 'Candidate account did not demonstrate denied egress'
+            }
+            $control = [Net.Sockets.TcpClient]::new()
+            try {
+              if (!$control.ConnectAsync($probeIP, 443).Wait(5000)) { throw 'Firewall control probe timed out' }
+            } finally { $control.Dispose() }
+            if ($transition -and (Test-Path -LiteralPath 'candidate/Library')) {
+              throw 'Candidate checkout includes a prewarmed Library'
+            }
+            $copyFlags = @('/E','/XJ','/XD','.git','/R:0','/W:0','/NFL','/NDL','/NJH','/NJS','/NP')
+            & "$env:SystemRoot/System32/robocopy.exe" "$env:GITHUB_WORKSPACE/candidate" $project @copyFlags |
+              Out-Null
+            if ($LASTEXITCODE -notin @(0,1)) { throw 'Candidate staging failed' }
+            Assert-PackagePair "$project/Packages" $candidateInputs
+            Grant-Directory $project $identity
+            Grant-Directory $outputs $identity
+            & "$env:SystemRoot/System32/icacls.exe" $outputs /deny "${identity}:(DE)" /Q | Out-Null
+            if ($LASTEXITCODE) { throw 'Unable to protect the result directory' }
+            # Checkout's pinned post hook returns immediately when .git/config is absent.
+            foreach ($checkout in @('trusted', 'candidate')) {
+              $gitConfig = Join-Path $env:GITHUB_WORKSPACE "$checkout/.git/config"
+              Remove-Item -LiteralPath $gitConfig -Force
+              if (Test-Path -LiteralPath $gitConfig) { throw 'Checkout post-hook input remains' }
+            }
+            Set-Location -LiteralPath $env:RUNNER_TEMP
+            [Environment]::CurrentDirectory = $env:RUNNER_TEMP
+            $editorExit = Invoke-Editor $project @('-buildTarget','win64','-job-worker-count','2','-runTests',
+              '-testPlatform','EditMode','-testResults',$results,'-logFile',$log)
+          } finally {
+            Disable-LocalUser -Name $name
+            Stop-Candidate $user.SID.Value
+            Remove-NetFirewallRule -Name $name
+          }
+          Assert-PackagePair "$project/Packages" $candidateInputs
+          if ($inventory) { Assert-TransitionInstallation $project $inventory.archives $inventory.lock (Join-Path (Split-Path -Parent $env:UNITY_EDITOR_PATH) 'Data/Resources/PackageManager/BuiltInPackages') }
+          for ($dir = [IO.DirectoryInfo]::new($outputs); $dir; $dir = $dir.Parent) {
+            if (!$dir.Exists -or ($dir.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+              throw 'Unsafe NUnit result directory'
+            }
+          }
+          function Clean-Diagnostic([string]$Text, [int]$Limit, [switch]$Multiline) {
+            if ($Multiline) {
+              $lines = [Collections.Generic.List[string]]::new()
+              $matchesLine = [regex]::new('[^\r\n\u0085\u2028\u2029]+').Match($Text)
+              while ($matchesLine.Success -and $lines.Count -lt 4) {
+                $line = $matchesLine.Value.Trim()
+                if ($line) { $lines.Add($line) }
+                $matchesLine = $matchesLine.NextMatch()
+              }
+              $Text = $lines -join ' '
+            }
+            $first = ($Text -split '[\r\n\u0085\u2028\u2029]', 2)[0]
+            $paths = '(?i)(?:[a-z]:[\\/]|\\\\|(?<![\w/])/(?:Users|home|tmp|var)/)\S+'
+            $clean = $first -creplace '[^ -~]', '?' -replace '(?i)https?://\S+', '[redacted]'
+            $clean = $clean -replace $paths, '[path]' -replace '(?i)\b(?:gh[pousr]_|github_pat_|eyJ)\S+', '[redacted]'
+            return $clean.Substring(0, [Math]::Min($clean.Length, $Limit)).Trim()
+          }
+          function Save-Failure($Kind, $Counts, $Diagnostics) {
+            if (!$Diagnostics.Count) { throw 'Unity failed without structured diagnostics' }
+            $payload = [ordered]@{
+              kind = $Kind
+              editor_exit_code = [int]$editorExit
+              'candidate-sha' = $env:CANDIDATE
+              'base-sha' = $env:BASE
+              'controller-attempt-id' = $env:ATTEMPT
+              purpose = 'test'
+              run_id = [long]$env:GITHUB_RUN_ID
+              run_attempt = [int]$env:GITHUB_RUN_ATTEMPT
+              diagnostics = $Diagnostics.ToArray()
+            }
+            if ($Counts) { $payload['counts'] = $Counts }
+            $json = ConvertTo-Json -InputObject $payload -Depth 4 -Compress
+            if ([Text.Encoding]::UTF8.GetByteCount($json) -gt 32KB) { throw 'Unity diagnostics exceed size limit' }
+            $target = New-Item -ItemType Directory -Path "$env:RUNNER_TEMP/unity-$env:ATTEMPT"
+            [IO.File]::WriteAllText((Join-Path $target.FullName 'failure.json'), $json)
+            Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value 'evidence=failure' -Encoding utf8
+          }
+          function Assert-SafeFile($File) {
+            if ($File -isnot [IO.FileInfo] -or $File.LinkType -or
+                ($File.Attributes -band [IO.FileAttributes]::ReparsePoint) -or $File.Length -gt 32MB) {
+              throw 'Unsafe Unity output file'
+            }
+          }
+          function Save-CompileFailure($Counts) {
+            Assert-SafeFile (Get-Item -LiteralPath $log -Force -ErrorAction Stop)
+            $errors = [Collections.Generic.List[object]]::new()
+            $prefix = $project.Replace('\','/') + '/'
+            $pattern = '^(?<file>(?:Assets|Packages|Library/PackageCache)/[A-Za-z0-9_@./ +()-]{1,210}\.cs)' +
+              '\((?<line>[1-9][0-9]{0,8}),[0-9]+\): error (?<code>CS[0-9]{4}): (?<message>.+)$'
+            foreach ($line in [IO.File]::ReadLines($log)) {
+              if ($line.Length -gt 8192) { continue }
+              $entry = $line.Replace('\','/')
+              if ($entry.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) {
+                $entry = $entry.Substring($prefix.Length)
+              }
+              if ($entry -cmatch $pattern) {
+                $fields = $Matches
+                if (($fields.file -split '/') -match '^\.{0,2}$') { continue }
+                $message = Clean-Diagnostic $fields.message 480
+                if (!$message) { continue }
+                $errors.Add(@{file=$fields.file; line=[int]$fields.line; code=$fields.code; message=$message})
+                if ($errors.Count -ge 16) { break }
+              }
+            }
+            Save-Failure 'compile' $Counts $errors
+          }
+          try {
+            $file = Get-Item -LiteralPath $results -Force -ErrorAction Stop
+          } catch [System.Management.Automation.ItemNotFoundException] {
+            if ($editorExit -eq 0 -or [IO.FileInfo]::new($results).LinkTarget) { throw }
+            Save-CompileFailure $null
+            return
+          }
+          Assert-SafeFile $file
+          $xmlSettings = [Xml.XmlReaderSettings]::new()
+          $xmlSettings.DtdProcessing = [Xml.DtdProcessing]::Prohibit
+          $xmlSettings.XmlResolver = $null
+          $xmlSettings.MaxCharactersInDocument = 32MB
+          $stream = [IO.File]::Open($results, 'Open', 'Read', 'Read')
+          try {
+            $reader = [Xml.XmlReader]::Create($stream, $xmlSettings)
+            try {
+              $document = [Xml.XmlDocument]::new()
+              $document.XmlResolver = $null
+              $document.Load($reader)
+            } finally { $reader.Dispose() }
+          } finally { $stream.Dispose() }
+          function Read-NUnitInventory($Report, $Cases) {
+            $counts = [ordered]@{}
+            $actual = [ordered]@{passed=0L; failed=0L; skipped=0L; inconclusive=0L; warnings=0L}
+            foreach ($key in @('total','passed','failed','skipped','inconclusive','warnings')) {
+              $value = $Report.GetAttribute($key)
+              if (!$Report.HasAttribute($key) -and $key -cin @('inconclusive','warnings')) { $value = '0' }
+              if ($value -cnotmatch '\A[0-9]{1,10}\z') { throw 'Invalid NUnit counters' }
+              $counts[$key] = [long]$value
+            }
+            # Unity Test Framework 1.8.0 ResultsWriter totals four adaptor counters.
+            # Warning assertions are annotations. The writer emits no warning aggregate.
+            foreach ($case in $Cases) {
+              if ($case.get_NamespaceURI()) { throw 'Unsupported NUnit case namespace' }
+              switch -CaseSensitive ($case.GetAttribute('result')) {
+                'Passed' { $actual.passed++ }
+                'Failed' { $actual.failed++ }
+                'Skipped' { $actual.skipped++ }
+                'Inconclusive' { $actual.inconclusive++ }
+                default { throw 'Unsupported NUnit case verdict' }
+              }
+            }
+            foreach ($key in $actual.Keys) {
+              if ($counts[$key] -ne $actual[$key]) { throw 'Inconsistent NUnit case counts' }
+            }
+            if ($counts.total -ne $Cases.Count) { throw 'Inconsistent NUnit total' }
+            if ($Report.HasAttribute('testcasecount') -and
+                $Report.GetAttribute('testcasecount') -cne [string]$counts.total) {
+              throw 'Inconsistent NUnit testcasecount'
+            }
+            return $counts
+          }
+          function Get-FailedDiagnostics($Cases) {
+            $diagnostics = [Collections.Generic.List[object]]::new()
+            foreach ($case in $Cases) {
+              if ($case.GetAttribute('result') -cne 'Failed') { continue }
+              $name = Clean-Diagnostic ($case.GetAttribute('fullname')) 240
+              $message = $case.SelectSingleNode('failure/message')
+              if (!$name -or !$message) { continue }
+              $clean = Clean-Diagnostic $message.InnerText 480 -Multiline
+              if (!$clean) { continue }
+              $diagnostics.Add(@{name=$name; message=$clean})
+              if ($diagnostics.Count -ge 16) { break }
+            }
+            return ,$diagnostics
+          }
+          $report = $document.DocumentElement
+          $verdict = $report.GetAttribute('result')
+          $rootPattern = '\A(Passed|Failed|Skipped|Inconclusive|Warning)(?:\([A-Za-z]{1,32}\))?\z'
+          if ($report.get_Name() -cne 'test-run' -or $report.get_NamespaceURI() -or
+              $verdict -cnotmatch $rootPattern) {
+            throw 'Invalid NUnit root verdict'
+          }
+          $normalized = $Matches[1]
+          if ($verdict -ceq 'Failed(Cancelled)') { throw 'Unity test execution was cancelled' }
+          $cases = $report.SelectNodes(".//*[local-name()='test-case']")
+          $counts = Read-NUnitInventory $report $cases
+          if ($normalized -ceq 'Failed' -and $verdict -cin @('Failed','Failed(Child)','Failed(Error)') -and
+              $counts.failed -gt 0) {
+            Save-Failure 'nunit' $counts (Get-FailedDiagnostics $cases)
+            return
+          }
+          $warnings = $report.SelectNodes(".//assertion[@result='Warning']").Count
+          if ($editorExit -ne 0 -and $verdict -cin @('Failed','Failed(Error)','Skipped') -and
+              $counts.total -eq $counts.skipped -and !$warnings) {
+            Save-CompileFailure $counts
+            return
+          }
+          if ($editorExit -ne 0 -or $verdict -cne 'Passed' -or !$counts.passed -or
+              $counts.failed -or $counts.inconclusive -or $counts.warnings -or $warnings) {
+            throw 'EditMode evidence requires consistent positive passing NUnit counts'
+          }
+          $evidence = [Xml.XmlDocument]::new()
+          $element = $evidence.CreateElement('test-run')
+          foreach ($key in $counts.Keys) { $element.SetAttribute($key, [string]$counts[$key]) }
+          $element.SetAttribute('candidate-sha', $env:CANDIDATE)
+          $element.SetAttribute('base-sha', $env:BASE)
+          $element.SetAttribute('controller-attempt-id', $env:ATTEMPT)
+          $element.SetAttribute('purpose', 'test')
+          $element.SetAttribute('result', 'Passed')
+          $null = $evidence.AppendChild($element)
+          $target = New-Item -ItemType Directory -Path "$env:RUNNER_TEMP/unity-$env:ATTEMPT"
+          $evidence.Save((Join-Path $target.FullName 'results.xml'))
+      - name: Clean isolated package workspace
+        if: always() && inputs.purpose == 'test' && env.ISOLATION != ''
+        working-directory: ${{ runner.temp }}
+        shell: >-
+          C:\PROGRA~1\PowerShell\7\pwsh.exe -NoLogo -NoProfile -NonInteractive
+          -Command "& ([scriptblock]::Create([IO.File]::ReadAllText('{0}')))"
+        run: |
+          $helper = [IO.File]::ReadAllBytes((Join-Path $env:RUNNER_TEMP "reviewed-package-transition.ps1"))
+          $helperHash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($helper)).ToLowerInvariant()
+          if ($helperHash -cne '097e7d08361c3c9e661174a2cb6f112e4a4efe6ca507d6324f0fda7001bf1210') {
+            throw 'Package transition helper bytes changed'
+          }
+          . ([scriptblock]::Create([Text.Encoding]::UTF8.GetString($helper)))
+          $ErrorActionPreference = 'Stop'
+          $env:PSModulePath = "$PSHOME/Modules;$env:SystemRoot/System32/WindowsPowerShell/v1.0/Modules"
+          $name = Split-Path $env:ISOLATION -Leaf
+          $account = Get-LocalUser | Where-Object Name -CEQ $name
+          if ($account) {
+            Disable-LocalUser -SID $account.SID
+            . (Join-Path $env:RUNNER_TEMP 'stop-candidate.ps1')
+            Stop-Candidate $account.SID.Value
+            Remove-LocalUser -SID $account.SID
+          }
+          if (Get-NetFirewallRule -PolicyStore PersistentStore -ErrorAction Stop | Where-Object Name -CEQ $name) {
+            Remove-NetFirewallRule -Name $name -ErrorAction Stop
+          }
+          Remove-PackageWorkspace $env:ISOLATION
+      - name: Return Personal license
+        id: license-return
+        if: >-
+          always() && steps.qualify-shell.outcome == 'success' && env.LICENSE_RETURN_REQUIRED == 'true'
+        shell: >-
+          C:\PROGRA~1\PowerShell\7\pwsh.exe -NoLogo -NoProfile -NonInteractive
+          -Command "& ([scriptblock]::Create([IO.File]::ReadAllText('{0}')))"
+        working-directory: ${{ runner.temp }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $systemModules = "$env:SystemRoot/System32/WindowsPowerShell/v1.0/Modules"
+          $env:PSModulePath = "$PSHOME/Modules;$systemModules"
+          if ($env:ISOLATION) {
+            $name = Split-Path $env:ISOLATION -Leaf
+            $account = Get-LocalUser | Where-Object Name -CEQ $name
+            if ($account) {
+              Disable-LocalUser -SID $account.SID
+              . (Join-Path $env:RUNNER_TEMP 'stop-candidate.ps1')
+              Stop-Candidate $account.SID.Value
+            }
+          }
+          if ((Get-FileHash -LiteralPath $env:UNITY_LICENSING_CLIENT_PATH).Hash -ne $env:LICENSE_CLIENT_SHA256) {
+            throw 'Licensing client digest mismatch before return'
+          }
+          $start = [Diagnostics.ProcessStartInfo]::new($env:UNITY_LICENSING_CLIENT_PATH)
+          $start.UseShellExecute = $false
+          $start.WorkingDirectory = $env:RUNNER_TEMP
+          $start.Arguments = '--return-ulf'
+          $start.RedirectStandardOutput = $true
+          $start.RedirectStandardError = $true
+          $return = [Diagnostics.Process]::Start($start)
+          try {
+            $null = $return.StandardOutput.BaseStream.CopyToAsync([IO.Stream]::Null)
+            $null = $return.StandardError.BaseStream.CopyToAsync([IO.Stream]::Null)
+            if (!$return.WaitForExit(120000)) {
+              $return.Kill($true)
+              throw 'Unity license return timed out'
+            }
+            $returnCode = $return.ExitCode
+          } finally { $return.Dispose() }
+          Get-Process Unity.Licensing.Client -ErrorAction SilentlyContinue | ForEach-Object {
+            Stop-Process -InputObject $_ -Force
+            if (!$_.WaitForExit(5000)) { throw 'Licensing client still running after return' }
+          }
+          if ($returnCode) { throw 'Unity license return command failed' }
+      - name: Verify released seat
+        id: verify-seat
+        if: >-
+          always() && steps.activate-license.outcome == 'success' && steps.license-return.outcome == 'success'
+        env:
+          EXPECTED_EMPTY_SEAT: ${{ vars.UNITY_REMOTE_EMPTY_SEAT_SHA256 }}
+        shell: >-
+          C:\PROGRA~1\PowerShell\7\pwsh.exe -NoLogo -NoProfile -NonInteractive
+          -Command "& ([scriptblock]::Create([IO.File]::ReadAllText('{0}')))"
+        working-directory: ${{ runner.temp }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $env:PSModulePath = "$PSHOME/Modules;$env:SystemRoot/System32/WindowsPowerShell/v1.0/Modules"
+          if ((Get-FileHash -LiteralPath $env:UNITY_LICENSING_CLIENT_PATH).Hash -ne $env:LICENSE_CLIENT_SHA256) {
+            throw 'Licensing client digest mismatch before verification'
+          }
+          $start = [Diagnostics.ProcessStartInfo]::new($env:UNITY_LICENSING_CLIENT_PATH)
+          $start.UseShellExecute = $false
+          $start.WorkingDirectory = $env:RUNNER_TEMP
+          $start.Arguments = '--showEntitlements'
+          $start.RedirectStandardOutput = $true
+          $start.RedirectStandardError = $true
+          $query = [Diagnostics.Process]::Start($start)
+          try {
+            $buffer = [char[]]::new(65537)
+            $read = $query.StandardOutput.ReadBlockAsync($buffer, 0, $buffer.Length)
+            $null = $query.StandardError.BaseStream.CopyToAsync([IO.Stream]::Null)
+            if (!$query.WaitForExit(30000)) {
+              $query.Kill($true)
+              throw 'Licensing Client query timed out'
+            }
+            if ($query.ExitCode) { throw "Licensing Client query failed (exit $($query.ExitCode))" }
+            if (!$read.Wait(5000) -or $read.Result -ge $buffer.Length) {
+              throw 'Licensing Client query failed'
+            }
+            $output = [string]::new($buffer, 0, $read.Result).Trim()
+          } finally { $query.Dispose() }
+          $digest = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData(
+            [Text.Encoding]::UTF8.GetBytes($output))).ToLowerInvariant()
+          $grant = Join-Path $env:ProgramData 'Unity/Unity_lic.ulf'
+          $grantExists = Test-Path -LiteralPath $grant
+          if (!$output -or $digest -cne $env:EXPECTED_EMPTY_SEAT -or $grantExists) {
+            throw "Unable to verify the released seat (observed empty-seat digest $digest, grant exists $grantExists)"
+          }
+          $license = if ($env:PURPOSE -ceq 'recovery') { 'recovered' } else { 'returned' }
+          $receipt = @{
+            repository = $env:GITHUB_REPOSITORY
+            run_id = [long]$env:GITHUB_RUN_ID
+            run_attempt = [int]$env:GITHUB_RUN_ATTEMPT
+            controller_attempt = $env:ATTEMPT
+            license = $license
+            evidence_sha256 = $digest
+          }
+          $target = New-Item -ItemType Directory -Path "$env:RUNNER_TEMP/unity-license-$env:ATTEMPT"
+          $receipt | ConvertTo-Json -Compress |
+            Set-Content -LiteralPath (Join-Path $target.FullName 'license-receipt.json') -Encoding utf8NoBOM
+      - name: Upload seat receipt
+        if: always() && steps.verify-seat.outcome == 'success'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: unity-license-${{ inputs.attempt_id }}
+          path: ${{ runner.temp }}/unity-license-${{ inputs.attempt_id }}/license-receipt.json
+          if-no-files-found: error
+          retention-days: 7
+      - name: Upload NUnit evidence
+        if: >-
+          inputs.purpose == 'test' && steps.verify-seat.outcome == 'success' &&
+          steps.editmode.outputs.evidence != 'failure'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: unity-editmode-${{ inputs.attempt_id }}
+          path: ${{ runner.temp }}/unity-${{ inputs.attempt_id }}/results.xml
+          if-no-files-found: error
+          retention-days: 7
+      - name: Upload candidate failure evidence
+        if: >-
+          inputs.purpose == 'test' && steps.verify-seat.outcome == 'success' &&
+          steps.editmode.outputs.evidence == 'failure'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: unity-editmode-${{ inputs.attempt_id }}
+          path: ${{ runner.temp }}/unity-${{ inputs.attempt_id }}/failure.json
+          if-no-files-found: error
+          retention-days: 7
+      - name: Preserve failed EditMode conclusion
+        if: always() && steps.editmode.outputs.evidence == 'failure'
+        shell: >-
+          C:\PROGRA~1\PowerShell\7\pwsh.exe -NoLogo -NoProfile -NonInteractive
+          -Command "& ([scriptblock]::Create([IO.File]::ReadAllText('{0}')))"
+        working-directory: ${{ runner.temp }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          throw 'Unity EditMode reported a candidate failure'
+      - name: Upload resolver evidence
+        if: inputs.purpose == 'resolver' && steps.verify-seat.outcome == 'success' && success()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: unity-resolver-${{ inputs.attempt_id }}
+          path: ${{ runner.temp }}/unity-resolver-${{ inputs.attempt_id }}/resolver.json
+          if-no-files-found: error
+          retention-days: 7
+  resolver-rehearsal:
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.run_attempt == 1 &&
+      inputs.purpose == 'rehearsal' && inputs.candidate_sha == '' &&
+      github.ref_protected &&
+      (github.repository != 'KhalidWorks/sandspire' || github.ref != 'refs/heads/main')
+    runs-on: windows-2022
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    env:
+      PURPOSE: rehearsal
+      EXPECTED_INSTALLER: bc454ed1e14a6daf9827246df07db48eba87cca9175b927bebb471b8471d8080
+      RESOLVER_REGISTRY_SHA256: f70f689f5eea986996062f6a881213b5d24bc215b6003c00d4c88a74ce7fbd53
+      RESOLVER_REGISTRY: eyJjb20udW5pdHkuY2xvdWQuZ2x0ZmFzdEA2LjIxLjAiOnsibWFuaWZlc3Rfc2hhMjU2IjoiMDZlNWVlZmVkNWVkNjQxOGZmNzBjYzZjYjI5NGZlYzg5NzE3MzE0YmVmYmY5NzUxYmMzNTlhODNmNzYzMTNmOCIsInBheWxvYWRfc2hhMjU2IjoiYmE4ZjY0YzM3ZTgxNWE3MmZkOTNmMWVjMzg2M2RkMDRiYjZkZWNjZDc5MTQzNTAyNTY2ZTAwYmJiZDFiMjYxNyJ9LCJjb20udW5pdHkuaWRlLnJpZGVyQDMuMS4wIjp7Im1hbmlmZXN0X3NoYTI1NiI6IjBiMjVlMDEwYjBkMjIxNzFiNTQ5ZDljZWZlMWVlODUzNWNmNzg5NzhlNmVjMDMyMWI3ZWZlMzgwY2MwZTA3OTgiLCJwYXlsb2FkX3NoYTI1NiI6ImM0NmZjMjhjZWRmMWUyMTQ0ZjgwYTE2MThiYjg5NDg0NGMwY2QxMjM2OWEzMjhkZjU3MjFkMTkzMjgwOTAyYTYifSwiY29tLnVuaXR5LmlkZS52aXN1YWxzdHVkaW9AMi4wLjI2Ijp7Im1hbmlmZXN0X3NoYTI1NiI6ImJkYjdiMjNmMjE3ZjlhOWNiNGRlYzVmNmI3OTQ0Yzc1MWM2NTE5OGExNGE5YmZlNzFiMGRiNzk5ODg0ZmFhYWYiLCJwYXlsb2FkX3NoYTI1NiI6IjliMTI1YjMxY2VjYjllMjhlMTkwNzYzOTI2Nzc2MjU1ZThjMGQ0ODBhMmY3NDA3NjMzNGQ3NTcxZTE5YWY1NzYifSwiY29tLnVuaXR5LmlucHV0c3lzdGVtQDEuMjAuMSI6eyJtYW5pZmVzdF9zaGEyNTYiOiI2MTc5YzAzNTQ1OTg0OTdkNjkzODgxNjYwODFmN2YyZTc5OTQ4MWU3M2JkNjg5YjJkMmQwNzUyOTNkYmI1YTZjIiwicGF5bG9hZF9zaGEyNTYiOiI0OTVhZjIxMWViNTUwOTQ5OTI0ZDU3ZTE2OTdhY2U3N2M2MjM2MDgyNzE0MTdlMTYyOTE4Nzg1NGRhYWQyYWM2In0sImNvbS51bml0eS5udWdldC5tb25vLWNlY2lsQDEuMTEuNiI6eyJtYW5pZmVzdF9zaGEyNTYiOiI3MzQzMDU2YzdmYmNkMjg5ZmJlMzRkZWRmOGQzMzMwYjQ1M2I4Nzc1YTM1OWI5Yzk0ODE0MmJjMDBkYWExNmU0IiwicGF5bG9hZF9zaGEyNTYiOiI0MmEwZDZhNWIxNzk0OGQ5NjBmZGIwNzU1Mjk5NWMzNWY5NzRkMzNjOTYwZDFjMGJkODY4OWU3NTFkYTdjZDYwIn0sImNvbS51bml0eS5wcm9maWxpbmcuY29yZUAxLjAuMyI6eyJtYW5pZmVzdF9zaGEyNTYiOiIzNWIzMjU4YmQyNjg4ZmY3ZWVkNWJmNzM5OTkxZmRhNDIwZGExNmE0MGNjNWNmNDc2MTBmZGI5NTdlMWZmOTY0IiwicGF5bG9hZF9zaGEyNTYiOiI4Y2ZkZWI1MzA1N2IwMTcyM2M3ZTM5NTI5Y2RiMjY4MmVkMjY3MmU4YjY0ODJmMTk0YjFkZGEyNGEwNGJhZTEwIn0sImNvbS51bml0eS5zZWFyY2hlckA0LjkuNSI6eyJtYW5pZmVzdF9zaGEyNTYiOiJiNGU3YTU5YTU0ZTM1YzYzZDBiM2QzMzgwYzQyYzQyYjliNzcyNzA0MzQ2YmEyNjVjZDY5MjExMDFkYzAxOTllIiwicGF5bG9hZF9zaGEyNTYiOiI4ZjQ2ZjJhMTA5NDUzOWE2NGVhYWU3NzE2YWY1NzQ2OTMzOTg1NzE5MjliZjJmMzljMWI2Y2I5MDFjMzc2ZTA4In0sImNvbS51bml0eS5zZXR0aW5ncy1tYW5hZ2VyQDIuMS4xIjp7Im1hbmlmZXN0X3NoYTI1NiI6IjlmMDQwZTE1ZGI2OTUzZjdkOWE2NmNlZTVhZGNiZTY4MTFmY2RmNTA5Yzc3MjgzY2VkMzk2YzkwMzIwY2Y0ZTMiLCJwYXlsb2FkX3NoYTI1NiI6IjIxZmFmZWQxNjc2ZGQ1OWVlZWVlZGUwZmUxM2Y5MzZhNTIyYWM2OWRkYTk3MzUzZjk4MTllOTQxYjBiODg1NGQifSwiY29tLnVuaXR5LnNwbGluZXNAMi45LjIiOnsibWFuaWZlc3Rfc2hhMjU2IjoiMmQxNWJhMTZmYzc0ZjYwOGJjNDY1MWEzYjJmYzM0NDJiN2JjMzM2OGNmMWE3NWMxMmYyMTc4ZmZmNDZlNGYwZiIsInBheWxvYWRfc2hhMjU2IjoiODRmNjY5ZjFlM2U3ZjdmYTk2MWYxMmI3YzIwZDM1MmI3OTc0ODc2YTE5M2VkNmI1MjYyMjI5NTE2Njg5YzY0ZCJ9fQ==
+      REHEARSAL_STUB_SHA256: ded0f77182e577af81d250a4ffc497d772b81eb75f30e4eeb40013c5ccc82b1a
+      REHEARSAL_COMPANION_SHA256: 6c1e5a5d2d687015f3e277cf1a706f10cec034643d395078e61b690c211c4a5e
+    steps:
+      - name: Checkout exact rehearsal base with CRLF
+        env:
+          GIT_CONFIG_COUNT: 2
+          GIT_CONFIG_KEY_0: core.autocrlf
+          GIT_CONFIG_VALUE_0: 'false'
+          GIT_CONFIG_KEY_1: core.eol
+          GIT_CONFIG_VALUE_1: 'crlf'
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 545db9ceec19da537f89d344599cc87bc3d1aa34
+          path: resolver-crlf
+          repository: KhalidWorks/sandspire
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /Packages/manifest.json
+            /Packages/packages-lock.json
+            /ProjectSettings/ProjectVersion.txt
+      - name: Checkout exact rehearsal base with LF
+        env:
+          GIT_CONFIG_COUNT: 2
+          GIT_CONFIG_KEY_0: core.autocrlf
+          GIT_CONFIG_VALUE_0: 'false'
+          GIT_CONFIG_KEY_1: core.eol
+          GIT_CONFIG_VALUE_1: 'lf'
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 545db9ceec19da537f89d344599cc87bc3d1aa34
+          path: resolver-base
+          repository: KhalidWorks/sandspire
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /Packages/manifest.json
+            /Packages/packages-lock.json
+            /ProjectSettings/ProjectVersion.txt
+      - name: Stage exact resolver replay and evidence contract
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $bytes = [Convert]::FromBase64String(@'
+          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
+          '@)
+          $stream = [IO.MemoryStream]::new($bytes)
+          $gzip = [IO.Compression.GZipStream]::new($stream, [IO.Compression.CompressionMode]::Decompress)
+          $output = [IO.MemoryStream]::new()
+          try { $gzip.CopyTo($output); $bytes = $output.ToArray() }
+          finally { $gzip.Dispose(); $stream.Dispose(); $output.Dispose() }
+          $file = Join-Path $env:RUNNER_TEMP 'resolver-replay.ps1'
+          [IO.File]::WriteAllBytes($file, $bytes)
+          if ((Get-FileHash -LiteralPath $file).Hash -ine 'dc3e18e4e1001e8f22fd2965fa058fd68c0f93835a56f7375b96b698f9c99065') { throw 'Staged resolver bytes changed' }
+          $bytes = [Convert]::FromBase64String(@'
+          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
+          '@)
+          $stream = [IO.MemoryStream]::new($bytes)
+          $gzip = [IO.Compression.GZipStream]::new($stream, [IO.Compression.CompressionMode]::Decompress)
+          $output = [IO.MemoryStream]::new()
+          try { $gzip.CopyTo($output); $bytes = $output.ToArray() }
+          finally { $gzip.Dispose(); $stream.Dispose(); $output.Dispose() }
+          $file = Join-Path $env:RUNNER_TEMP 'resolver-evidence-v2.json'
+          [IO.File]::WriteAllBytes($file, $bytes)
+          if ((Get-FileHash -LiteralPath $file).Hash -ine '6cbe40bdcc7f75ece568bc418450f1035c4145f49b19c92b20e1ac0b1a5916a5') { throw 'Staged resolver bytes changed' }
+      - name: Stage exact resolver driver
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $bytes = [Convert]::FromBase64String(@'
+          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
+          jS2hIAAA
+          '@)
+          $stream = [IO.MemoryStream]::new($bytes)
+          $gzip = [IO.Compression.GZipStream]::new($stream, [IO.Compression.CompressionMode]::Decompress)
+          $output = [IO.MemoryStream]::new()
+          try { $gzip.CopyTo($output); $bytes = $output.ToArray() }
+          finally { $gzip.Dispose(); $stream.Dispose(); $output.Dispose() }
+          $file = Join-Path $env:RUNNER_TEMP 'resolver-projection.ps1'
+          [IO.File]::WriteAllBytes($file, $bytes)
+          if ((Get-FileHash -LiteralPath $file).Hash -ine '4ea07881cf36b4bcdb282ba353d5b36f60acd7e48a9582b0ca8d55793e202e8c') { throw 'Staged resolver bytes changed' }
+          $bytes = [Convert]::FromBase64String(@'
+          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
+          yTZf/NRL3vbfQ8XxbzjDsmn2OwAA
+          '@)
+          $stream = [IO.MemoryStream]::new($bytes)
+          $gzip = [IO.Compression.GZipStream]::new($stream, [IO.Compression.CompressionMode]::Decompress)
+          $output = [IO.MemoryStream]::new()
+          try { $gzip.CopyTo($output); $bytes = $output.ToArray() }
+          finally { $gzip.Dispose(); $stream.Dispose(); $output.Dispose() }
+          $file = Join-Path $env:RUNNER_TEMP 'resolver-hosted.ps1'
+          [IO.File]::WriteAllBytes($file, $bytes)
+          if ((Get-FileHash -LiteralPath $file).Hash -ine '0aaa21188160c2c72067ad19dae270830cebd8f813fa80f8a978f46b4c9f66b8') { throw 'Staged resolver bytes changed' }
+      - name: Stage pinned rehearsal executables
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $directory = Join-Path $env:RUNNER_TEMP 'Resolver stub editor'
+          New-Item -ItemType Directory -Path $directory | Out-Null
+          $bytes = [Convert]::FromBase64String(@'
+          H4sIAAAAAAAC/+1WQU8TQRR+u7SoYGlJPKosyZoQTRaqF2OiFtuVNZRSKIpBgt3Sga7Z7prtglyMGkTTNE048AOIJ3+Ah+pp40GU
+          yMV40ZAYT9bogcQbB9Y3uwsIgsaEAypf8ua9+fbNm3lvZme3a2AaagDAh2LbABVwEYHf4y5KQ9OzBnhyYKG5wsQXmvtySoG7aeij
+          hpznhmVN000uQzhjTOMUjYt1p7i8niVCIFDHezGSIkD2gX9D3CUQ2HqWPQ4sdmpRWDRC4AoujQHPZt11U/gdZ0TaJR9eAMwrja6c
+          y4dWo4c29TeYuCAWcgzsOHIY91c1FUwyYdLlM+u5rSXnATNJC4aelU0ZWjxirUY/AOeJCFh6IoxqTvZtnt/+LfwyhQK1Z6lDZNt9
+          tgTFmdatDebixKv7KZ4Fe/ir8C14dDkllY/MtDHQXqFbLZUDn4Koiu+lya/pqk0vhpdnV+4AjNc9vY29zy+wqX7AJvwGnQfwdI3E
+          Sr7QiDhlmYeke8srOMZ8OxIr+hqlyefsl49S2T/TSt3F8CsxbEnFGC8hN9tKp4nxkbBV7ONbUDipOC8V31HyNG3a5vy30ClHJxzC
+          ZsoK3p+wbVsqBTqRn4vxg3RF1TPYINeK3OS8Xb3muI41InWYzlHu4wer51yfeiSq9OCW4kg2ojFtHxs6z8L0H+tgUwTvTBer9dzc
+          3+3oBREklHa0UtjG4TpEoRu6IIm9BFxCO7H3mvyz8HmfG/oF7khcpte6RbmavdL8F2hJsmv21R7W+U/ZCo89vuLp155e9PSSpw/2
+          uJrvYXd0/COIqnqBSLKWVQn29zFRg8gmSRr6MCkU+qlPiREnFNNj6JlmO4gZ1fN5HBRXNEKdFMqJ2rhi6FqeaOYV2VDkjOo8U51n
+          GCKKP6nrYeBEbb+smBd1I6Vooyrpztwgw6b3r7iddIq9CTF+6qSQVdXdvP/fAeLcEIkADAAA
+          '@)
+          $stream = [IO.MemoryStream]::new($bytes)
+          $gzip = [IO.Compression.GZipStream]::new($stream, [IO.Compression.CompressionMode]::Decompress)
+          $output = [IO.MemoryStream]::new()
+          try { $gzip.CopyTo($output); $bytes = $output.ToArray() }
+          finally { $gzip.Dispose(); $stream.Dispose(); $output.Dispose() }
+          $file = Join-Path $directory 'ResolverLauncher.exe'
+          [IO.File]::WriteAllBytes($file, $bytes)
+          if ((Get-FileHash -LiteralPath $file).Hash -ine 'ded0f77182e577af81d250a4ffc497d772b81eb75f30e4eeb40013c5ccc82b1a') { throw 'Staged resolver bytes changed' }
+          $bytes = [Convert]::FromBase64String(@'
+          H4sIAAAAAAAC/60Za3PbNvK7fwXDDy11sXiOk7Rz8WWmqizHmpMtjagkc5NmPDAFSWgokgeAstRc/vvt4sE3ZadXfbBJAPvAvneZ
+          CRavneAgJN1enGSlN/+SkXWcCMlCUdsZT2sLAQ0zzuTBH/JDKpM1J+nmUDuz2HBKlrBwcXLCYkl5TCJHSAL4nTAiQjhzuqGECxKN
+          lkwm/OTriQO/lLMdkdQeFZIj0lG888zjF3roOV8dTmXGY9xgPIm3NJb+OypLrx8IZ+Q+oh4CXDjfTtrQ7xK2BEb+kzFOvfskiZww
+          iYEdlsSnlvaSSsKingLXPOKPrRzvWX6458gNTx6cmD4443hHIracppQT3BvtQ5rig2cwXSgk7QwZmtdEbOyFUyI3depa1N6OcEds
+          iPPWCa4H569/AoVQQOb1em0nVyyicPQK/vnAXTwHBXkKe3Ecf0a0vzI5TOId5aA8f5EEihsPyPnDZJtmkiomEWmv589pGpGQem7f
+          PXVctwcAk+SBchQG6CGW3tFrKz2M9imJl/bahIcbtqO5GiThayrrgsB7wQ5cawYXQc7uWUw9tBdXW+I8SaTbA6b068tzZBBAfLqn
+          rmHKYgJuuARcqMYZT0IqRIBL43iVePAAkP39HyvnN9d1nlsO4cn9zXX6Q7OsGdWrZQIKuf9e0GBDo2i0ByeSqI8ViQS9aFNYqlnA
+          y+knX3HjKUwlpX2tqM9A+R8Jk1cJH+1ZLnz7sxZvj+KZYbIEbt46Z3DJOV0zEPsBbO8QJWTp0L3kJEQjBnZB48vyxb4dUSy4vnOd
+          REs0OqtZZTLtBp3bprKrU2WrN8CYWptybd56eRAq1tGIP0IwMqvBhnDq3yYx7ZSPoqFABlG0gJspWqgvH0PWAe0jSsIv1UviT8c0
+          P4goTb2XZ/hriKHkQGePWvwHytnqMI7Bm4SRzqfPYFdrkZs9qOh3GsriHUJn/rIlMVtRUexyKpJoR5d18VqFI+pPZ59Rz27/nshw
+          swXpus4PPyiqn16YrVgHdcgFuFcRgjp3bs4BVllAvzSrhmf0yGLztdmMkjVqAKVsIqVDVQLAY7u6R4Yk3NC6d2sZuGqvDFC55U+K
+          Xhuczjc+MKLiguUC3lWsbcNYTjPDjHP4fwnrIeA5IBkVb+aj69FgHgwmd8OPlwr1R4BZ2+s9JPyLyicWsIOQ576f3dwNB8Pr0d18
+          Ol24PaSgBQHCzE/c5qdmg8W1PlW5rgIBLuJ0C7s1NdYIPYIiJeEXsqbiCJ5348Xd5Cp4Gr41k/1oJUpCAhROQ6EmCJrE1c6Z3u6W
+          ZTCaz+bTq/FkpPmx+KwoB7PZ5WAxqG5CMPg7T8gW9OW23ngyHQ4mnaAQPkjk5iQWo5tZ8xAko7Qd+aLzeC4uu4MGK9our5KzjQ+9
+          Fhu9GdyOr0bB4g5Kh6ZaFXgeTUrgwXTyYTS/+3UQjO5ACP/qAK36nY1h7kw/BVRKEK1wiyUIhQLSiy/3kK27CI4ux4vpHKymQtCF
+          rLimS8cYKeQcjKfgZ6sV5WXZqMg/SCGVLG3orwllMnh/C+YboGFitADJl13/lj5M4EKA8pGUp/L0MKIkzlJMf5R7pfjdVsS02biJ
+          V81kpCLjhkXLrlrF1gtQEptwZVa8nn9DWAw5NQNZoEBuyRb9aANcmgLGmly1fFH0/pLyRWH6jvRc09H1dHI5misNGbTjZVGf9mo5
+          ewWR10OVMODj7AL+/dN5cXaGvvlMkYLaR0D2rdUA0DGw58971ZT/+qyjjjqGCGRrDMFBRToPRIDOoKx2SKigW2qpUhHx6uWjVcQs
+          SbMIFm3V5v2p0kGENIZSPWk1TmXCDfPM3XrC7jnhqnKaaSccduXmZ3nezAWmkPfKZadOdigpTjNRlVABr6vB/N0iqqUPXcGKDt/i
+          hmQbqwUlcCNUsfAsNoD8my/Xf0CjM6HxWm4wYP3jCZGwgBcxScUmkf7vIolbQ9589G4cLOb/vtPNXSPs6UwgdPCzFzHRr3wfcAEK
+          AtVOyZYQDKB3h3Pa1bCABk/DuCbqrpZzAFkUKppOn0XEthtqyNneOKeMzqFkV3WmvDuI15SDnceyut/W875o6XhrZ5U8Gm2v4bYG
+          pqRV0AeopzXBisb3dMFlwcUQgIGSFY8fpBF0bD/+8mMPK3UQ1i86KOds+UF2r4XlQbP24rwFp02FNWVoDzlVJGtQ3W5lcNXOm2Y9
+          79LbTyEvWYx7FHOVZQstwC67XXzcJDta9x4FXtSjGF0tns77XNKIStpxjRo5i6zrPjj1sYHSefZWDRL6YZJC/Kic+9owK2V+hpWO
+          S/mCrWMCUR/uVaP7VAxESqpSA1RS6c/bbjxD4Nlrjkya5aEqhZSJotIMKROzThu4i99xxVkEjuRZXcbfWpIhFG3RITCCz824iC2l
+          bGbT2KNps4rTRh+DOk+ZlsKfSZsClBVKZfmVXGJfGM2zH7h6aVL0wCTG6yrupl2FRFDHfcA00BfZasX27pu6RVseTgtuQJF9BYRV
+          zj14+5eLFrRZTPepAgCkzaKsot+CSAlMl/KwBHxpoz5CbcsEhmxLqs3MS0SqVnQML/7tq67+TcNYUUWghDXD0XQtUnYSu2hFoybc
+          W2j0iaRHUGEPl2Cl1IlM3V4pznJ2WkF+FKR88LSTiVlNeA2Ejympr/v0N80YW1DRft2NigBb6yzJRAuyegKqGO4yg/QYwv5xczJu
+          au2p2vQVTuw6R9HYNNNuO2b3xmD7P0yohccacsNqOyS00wMJ4ege6hHRhFRn3h0703P+q2eq+Qn/mi2hIPke64BUeE+iqEVYLdd7
+          Um0NQRHHfBsCpc/SfZyXxwbR2PlWx6xtX3VwvVTVn+cTTDM3xU7Z7dn+LB9um/lpxziyhPDnp00+TXcFVqUwv/pc72tUZ12R44xg
+          p2/7sp5/lUURtvd1SD3L627nZvm0rwq57bB0i/G0cLyGqSO8nScdgbePfeyVG0gq83I9Js+51g1d4dr58MoMa/KkbMu35tR2EIzK
+          1CrFHmpef/ro0z2ThQG8Oj8CIdmWJpl0/4Jhx7GRzrEByFM/WjR4D/XUorhpy1BLTbMKbI1JRKd2amVatS6tD+XUmLHQaKNqbLAu
+          KH6ZVTakprDK2kygQYfQfKuj+NQ/r5XvLQGrIF4NxE0Nmq8PcPB9DKmKxkK15+Zjt2lNiTVculRjId/tHDV2fVX6dvI/YDfMr84f
+          AAA=
+          '@)
+          $stream = [IO.MemoryStream]::new($bytes)
+          $gzip = [IO.Compression.GZipStream]::new($stream, [IO.Compression.CompressionMode]::Decompress)
+          $output = [IO.MemoryStream]::new()
+          try { $gzip.CopyTo($output); $bytes = $output.ToArray() }
+          finally { $gzip.Dispose(); $stream.Dispose(); $output.Dispose() }
+          $file = Join-Path $env:RUNNER_TEMP 'RehearsalEditor.cs'
+          [IO.File]::WriteAllBytes($file, $bytes)
+          if ((Get-FileHash -LiteralPath $file).Hash -ine '36a99d35588fbee2072d63254c9c19e1bd16d048b139e3cadf121fb545fd86bd') { throw 'Staged resolver bytes changed' }
+      - name: Stage projected lock and controller content validator
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $bytes = [Convert]::FromBase64String(@'
+          H4sIAAAAAAAC/9Va25aiOhB976/o5XObEXQ8PfM3EUqoGQicJLTtmdX/fgpUFOUWhpsPfYMQdu1Udu2K/efl9XXhQgzCBeEgqMXP
+          1z90ja46UcgSgfrIdolUOr9Btz5AKowEXVrYbMVWi7fLHZpK+3Tdyq+oKJEOpEN3CQYaRWFw4b1f2Y2vt/v3Oygg5I5PPypQbNm2
+          DMWqC4rz9QKCMHKTABTD0EswncUqhF0Yq+KAgKoTOe9sszgPqowuiBKXeYHe80qWt8y22gYowUOl5dEswssaU2TvbF0RmhMFATia
+          QJ3D27L38pEh1z6tmUZHnSZds3XFyDO1vxTNChJ5gP9BA8WXZ7K/DrCT8G8CF/jpUxfKcwoSGaR3fa1j9fPbt5g7v7l3mYHiChdV
+          q1MI2SD3rL5yr7Ay9vdyRkTigSZeRLR0wMHgNN6y2LZ8vCa6lnvJQzhE8vdp9KbdYBaD3Ecy5OIU1JrZN4xX0AifmjDSr5UyUprf
+          dp8y4kke+0ueaD+SKLwKJFa5oPWKBF1gkr7JCgxr1uNu72ETpHg/UCU8UDpxMaqpBfZ2SJUqS1vSlnWPGx5FnGh1VBrCygyxV8wa
+          Msxc3xACCEFoNYS0FTW6PNLN4MW9RLnKoRTErHZfjrInYhntkSq9R4Mk1IjJekagZTqhXMYYQ2ZSarH/M2ZhszYtLcemTyPxsIjn
+          FWuoZg800uWUOR4YctmbQa1a2Ps3twxj6URij17TBMrnNEFWV2+Gdibv+tZJ8rGJw4a4FHDp+JU1fcN+sO8zkgIFmhjy1JKMHD0h
+          a4yZNSfYhZSbJE8efWSdxHTamTe5dE6cpuTLm87yRfzB7HaMdDQs9+2efZM03TvpxxS90+e/z6cHR1lext8Hzajb7uiuFepMXkM5
+          bMin2pbPoAu2+z6BManujd1ClTE+v4s7DiiFO3II+mjWLq76tMg5HpfHmmpl82r0iapuNVSyO7VKqnVm5cHgHBgVrozQ/SVwYiK7
+          7dJrGJiKbwZ5ckoVyfYuEW4Ac0BTc1wxJg4niLQ/cY7F/lHlBdogu1yU1IFFcmL4t0nepvBdlt4sWB9Bpt7r2NDVD30sci315GOo
+          L7q+fupUvpiPqXHcS+bUeGIuyf/Sb/VnhyMCyvf7TJDY7jwUMN3aGRYzabh/empWlSOBRpMnTOTURvBRpsy4LRjJoTV3OCOmQUqO
+          c1DpM5LxNMDIedQW7iuJpuRrD2bBPQYQ8ngepHcQOo1hdla1j8jGj9VXDLcpZ+FWCh/lPZONvjfEbZ7p4XzqrT89uYXSNmXCneRz
+          yJr0Ly54cNTTq/gg/6HThoDC87NYkiuicY87ajd2AckEizPWWYtB0z9m+Bo+52zEx6TicDg83WYwyZyeSTZ56q93ebdjsY/sBDD7
+          5HP6QtSNfhNTUvePV41M+dkp0JMe9n6gC08l4jiSxB1QzOHQ51M+oQs08+vNHyq+pF9fL/8DbfbuDL0wAAA=
+          '@)
+          $stream = [IO.MemoryStream]::new($bytes)
+          $gzip = [IO.Compression.GZipStream]::new($stream, [IO.Compression.CompressionMode]::Decompress)
+          $output = [IO.MemoryStream]::new()
+          try { $gzip.CopyTo($output); $bytes = $output.ToArray() }
+          finally { $gzip.Dispose(); $stream.Dispose(); $output.Dispose() }
+          $file = Join-Path $env:RUNNER_TEMP 'rehearsal-lock.json'
+          [IO.File]::WriteAllBytes($file, $bytes)
+          if ((Get-FileHash -LiteralPath $file).Hash -ine '188318d87c32b4c92e3c72a3589a7df146626f9e5d90f5260b29acd706fdd220') { throw 'Staged resolver bytes changed' }
+          $bytes = [Convert]::FromBase64String(@'
+          H4sIAAAAAAAC/4VVQY7jNhC86xUEckkAW5A8lmac2wYJkEMQDMYz5zFFtSxmaVIgKU98yyPywrwk1ZQle7MLBDAMwyKrq6uqW9+J
+          Tz+/iKIsxT9//S1eKDhzJi9+aXV0Xih3GpwlGwWddUtWUZbto4xj+FE8eze4QG2WvfYkBu/+IBXFGCiIN6vjRTyTD85KIz507GfE
+          uiiKvM7LoivF99uCnsrt7kHVj+0PecJ52AmjQ6T2KwpBSE+iGW1r8HSQHv+4TsRexvmstK3o5Zky63BAfZZHWhunQMFoRTZQLriG
+          RzP0AZCjl0OPCjZKbYOodgJ1vKaQi9+1pczTEVz8ZQYLqUIkCxraxDVf4nrfLgaUn0YfYtZLXLxVbRlTN2PUzn5JzMUe2kOCGzz0
+          zA6U2ntfpDgsdogObWsbybPQswktncm44cTGJfGBe9UoX+xK5olGBh0EPnxk8u0q5t518YMlfyV/CisxDq1kXzbFpl6X5bqsV1lA
+          NXQRxCYvV/h6TAJt8qfVpNSCmTDYrj35M1r+H7hyk1cJAT/qBaqlTgONZWOkK79JOjbRS/TuSTnfhowvuK7TSkOYt5ffJu/oTz5z
+          izWrGAHJZiUHPiwcOI2BD9lO+1MCksMAo2Rj6L/ZZmuY8gouKDO22h5RCInxGhrG1PZZGt2aC+LEOaN2JRqCbwnWOzyFKc+3+UEL
+          p5THMDbpv+jEN0lM6NwWVwyEmYCkIKx9u+YBuR6ZWktZFNZFyD9hIc9X6Lsh07MoHYuSwvJK8YjMc6G3U+PlrDGu8a5ggHksT64d
+          DTsVlNcDYoTi+4VY4suJxRXtBe6QNxeW7J6zPg2GOLtyCsMkx137zAqJXWZAGRkCDzPzx+iHCKrSoKF5MOcxW4ngRq9YYgi9giNf
+          DKPXxz7CSjAMhLUix9g7D6mvU3OrOKdt/+un9aaqMUDZoVYNbYumVeqxe6xIUVU/NWpbPm0rbLviocLvbdVtd025U7tNsymolKpo
+          SlntylpWh0ntFMH1Z7pATk+DkSqJAU2VDswSWni5mULaaNtiP1x5vQ8OjV7eQy9B6rBK1swU066k6wTw0m8ukdgOYxyvpeaS3Z4v
+          DaZDHCB5x2D2XypFA8RWNKFDhUWiiUqOV0pP0gceFSR9lFwzLhvo+nZwY1yG4V71fwEpbd58ngYAAA==
+          '@)
+          $stream = [IO.MemoryStream]::new($bytes)
+          $gzip = [IO.Compression.GZipStream]::new($stream, [IO.Compression.CompressionMode]::Decompress)
+          $output = [IO.MemoryStream]::new()
+          try { $gzip.CopyTo($output); $bytes = $output.ToArray() }
+          finally { $gzip.Dispose(); $stream.Dispose(); $output.Dispose() }
+          $file = Join-Path $env:RUNNER_TEMP 'resolver-evidence-adr.md'
+          [IO.File]::WriteAllBytes($file, $bytes)
+          if ((Get-FileHash -LiteralPath $file).Hash -ine 'ce4c1c32d6fc4e327a75f14b15fb5d34781cbb445da13f900011ab007db5816f') { throw 'Staged resolver bytes changed' }
+          $bytes = [Convert]::FromBase64String(@'
+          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
+          s+OT07Pn5+l4QvUREf2mncjbj7urZtmUcWPsQDAKGiHi+q2o7mWP0tEBf9942eM29ttwSSWFYPm3X9J0N+Ic5i2XzudtryBkM6nY
+          W2EXCe93Y4lft9dNV6o5x4BbEqWrq+u3cWkTdugUIPNYHJKPh2T6UhVrCrVvIFrH/6gcJdof1wpdYK2dPDUg94/IF8IM36doEeEj
+          66vZGNTmExsV+wIWvDgjBKCzspSjR8gYeAXkgmAPXMGcg56NvERGpcSpkIVWpnxhbOoimCdbzuxdtW7oamW7PnvLvyuo8knyi/PY
+          PmfVG7MCbksrjOURPm4/qdp4NJntOGlUJJRYdOMKKw69qJ3Br7ytoyIWKvP+r+qsrV0pauGvxloaYwZoWFVoyD1E8CdV7DV3adtP
+          aUqTjN1mdGWrehBku/FBrRVArB5A73OQ8ttuiD7P81vCEAjX3NGObeMtDPox1W9byaCtJcLxwNoifhBYgpk0NwOxWTlBNv7BJEQ0
+          sC1dlrktoGL7FB/IHKgXDwgCbe+ETuRF4g1qhIQbyWCupay2/wf0LKx+Ze6IUImVqyWWxVAuN8x9WirLCKhoc4pEpgp+yM3XCxWA
+          5Vhul6X8KtdjYCmTrDRP7vXPP/KVubiW+1TF4tX7F6ASgtwCkF5d/nR5cfXu4ufRDxfvqDLcyfHJdHw+ybJJ73yanjw7mz0/nz47
+          Pj45P59Mnp+NJ8+mvTR9dhxb316+fPX+zRVdW3t4eNg97fYOZ72ofXyYPe8dnz+bnJ5NE7v9q9dvf3k/wlsGqDacYrcmINeNFOxH
+          8dnx6fT4ZHx2Nj49PQagpiCHnZ0+Oz3MjiezGUA7mWVnp9lkdjw5SY/TybNscnr4/PT8NDs5T6dnY3a9mhECpedgmOOT42fj895Z
+          Oj08PcsOz4/Oe+PJ88Pes+z48HR6/iw7PJuMj3onWQo4OJ6CVHh8dHR2dA5D9tLe7FgPs7vYHIx2An1m5+nZyWQCYJ7NjsfPz8+m
+          GbCCo2kGQ6a985Pn48lZb3z2/Pk4mzw7fXY4fX50enQ4PT8/nTyD0UwAGhPZiNX7tl8Yi+tW0p255n5cCqVTB1ji3nhre2nCK6cF
+          pn1KYnox+6q8TKjfbaLeC23Ao5rKy3XNzKiCPnEwRy2TINlg6LYpVNVAgWw/rNLiJqvk3uFl2c0WH/NiubiOr355/fryavT+8p9v
+          qQ5SwJDNORF2T927D3j3YfYZ2Mto+cHyaLR5qKdRPWq2+6nI0aZDiyRTSRrS1ExGUj+cM0SZSZyaZtfksNKI6vlI/UBikRVSqZN9
+          +lGvo6M3XS6DxhN1eYv9RvEQJ5nNtRv2Iwfll+/e/AwAjARUvkiG8O/d/eJ+e/l/316+eH/5Eqju3fuLn3++vLIjd5sjqjWJa8Q7
+          +Wa0wLpA7J+e5OLGnE5S2Ohk38OYZeXIkS2hIwbzwrWL190ixnwIopJzWNcCyIybUSX5eoaFtt6OTw2bjeEPkqMcquW++FY7fYx1
+          i/WifR3f5HgpYXzwIjbzwb8nKqSlyLrpulpOivlsMEPrXey+zJbzwXzWEGoTwylN7VH0cnOqhjyatQkfMXugthtiLtZ0VM13gB7I
+          onle5S3swE40i/teOorjZeARvhsIMLuEvxdCH9GPeaUcLfipGHzk7j1l+xYRhdOsvfR1fq+DqPv1fBiSA5XDb7DVmdcRnw8hmuwU
+          yxJ5wf3A3qE/vnr/0y8/wN5+++YdsoV/NYXWA9GM8ukAZKp26PtfXoNKpaQ4aMjMadBTS1osiUXI05ggyZExBofCDTmoczI38nyw
+          Le5cbq9qZnmOxax+qZWVXVe/2EroleT6rzue9Nz5LKEbclm3wi2tW8o5ZMsKzr2hePr/Z9Q7P4qeRL3Do2P+3w7fd7pQ0QFaWBYl
+          Ep372bTk67hFOp7ndzrtBITdFRFhANoD2mpdaBKbq7VZOu7+T776B1bcVR0AXnAn6pev3o5eXv7j5ws4J8LXasv1w8TbsCxTHUnE
+          yjVy1CgYuFdR/N6ozP/IEFNHz/fH1Ivl3QpWr/xaXK0K3Cmz+Mr/mNYSji1ZxA3ub1qWTvQQBH5DWV0KHGctuusFnFwfmDBCJ1VI
+          CmWz1jYPvl0M4RuEMBRAJEvywAR2cwVqLmSHaY66FTv7baDMd/ZWSBoSjJyAC3OZlvbGGSeV8EXxgpkDSYByLp7DOvA4mMiAqGiM
+          7pSrQhtbTZy8mocHQOJmxNfnredqlRsxLknXEenZt+rmSF11SN8NEopU90rRJLt93IQyyxKFtxY0XB/CM1RVmd25h9Er90WD4owL
+          yxp0O5DvJMXspaxRR0oF1W4MbCj8Fiq4yINYGXVOeAfZrAkwDCpo1+JY7MtWk3503onaunRoqEHvMHQiOd8EbwNNSOR32nnXTUOb
+          Z+ebHbeUarlC8yZeCmXl4Y0BrEpNWmL6xuuCikF6yLq2qt1TI3wUnIK+DoSaWdcHI2J3XuZNMrT+ZD9XIkcd/ECwO+ZtvnLO3GL+
+          lTu7b2eHuKX/FTu8L4GW4kfsa6tQtG9zu+aR/KwPZR/HO6X5+8SrmLXrgg7fu/Yf0Vvg8+haYlePHBCquBtZVumNeAs0TaEoEOiO
+          EayOwy70zvk/2J85U6ky9HgJk1LrEuVVN1DVa25KQJvrqpxoR++AsERHxH/y1acFR0UasgvEQGIGdiwgHlhBs2U56AnNDOQaus3f
+          Y/GIorhDfYW4ciBjNCTJCC7TCQKKqby1iF4rMb3VAlBHI2SLoxGRxGiENdhHI6YJRg2RpGcL0+la92U3LW4+Xvf6VGwOiLvAnMfM
+          pm4lIm0R5C2np9+hOkTs/raoUY2Iekd78vIz+jF0YCjDyhcK4ChJ6/8BKeI2qVWrAAA=
+          '@)
+          $stream = [IO.MemoryStream]::new($bytes)
+          $gzip = [IO.Compression.GZipStream]::new($stream, [IO.Compression.CompressionMode]::Decompress)
+          $output = [IO.MemoryStream]::new()
+          try { $gzip.CopyTo($output); $bytes = $output.ToArray() }
+          finally { $gzip.Dispose(); $stream.Dispose(); $output.Dispose() }
+          $file = Join-Path $env:RUNNER_TEMP 'resolver-validator.py'
+          [IO.File]::WriteAllBytes($file, $bytes)
+          if ((Get-FileHash -LiteralPath $file).Hash -ine '7d6b7fca95ac7dcf4c85b8db1a4f6582b1edfeecc10be70486618355c86a3ced') { throw 'Staged resolver bytes changed' }
+      - name: Stage observed installed manifests
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $fixtures = (New-Item -ItemType Directory -Path "$env:RUNNER_TEMP/resolver-installed-fixtures").FullName
+          $bytes = [Convert]::FromBase64String(@'
+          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
+          /PHi33gr8I6MFAAA
+          '@)
+          $stream = [IO.MemoryStream]::new($bytes)
+          $gzip = [IO.Compression.GZipStream]::new($stream, [IO.Compression.CompressionMode]::Decompress)
+          $output = [IO.MemoryStream]::new()
+          try { $gzip.CopyTo($output); $bytes = $output.ToArray() }
+          finally { $gzip.Dispose(); $stream.Dispose(); $output.Dispose() }
+          $file = Join-Path $fixtures 'com.unity.cloud.gltfast@15da4aaf9675.package.json'
+          [IO.File]::WriteAllBytes($file, $bytes)
+          if ((Get-FileHash -LiteralPath $file).Hash -ine '930b0299ccfc6df487baba167b04ebc72c5f7e0aafed8d0dfe2663728ce43744') { throw 'Staged resolver bytes changed' }
+          $bytes = [Convert]::FromBase64String(@'
+          H4sIAAAAAAAC/21Sy27bMBC85ysWPjc09bSUU9A2h/RQFEVzLihyKbOVSIGkjBpB/r1L2YodwBdB2J2d2Znl6x3AxooRNw+wkW5k
+          szXxyIxC5unjN58SQJkwDeL4/Yz7hvGzF8YG+Jkw8KRMdCsUg/RmisbZBP21R7gNh0nIv6JHmLw7UD2AsGBsxN6LNA2aMHMwtod4
+          g+T56xMImgHpFAKeKNPIy2IAniMIpQKEeZqcj0urR4uJnCiZDKT7B7QZSDk1Fx5KYBpwkRdWgZijuyfz0h3QH8FpWjBEMQzLhoGd
+          LFMvnO0WLGP8VF2CTLWac74WPdIoqh8n64Har1SGm9GziCGGCysB3xaS3/M0Xk3uhe1xcH1C3p/sw2isGedxdY8KzkuSAelRBITo
+          4LzZOzHxfjEXZu1cnDydJDF3Wd0Wea5rzGtZyqps61Zp1TQtr5paF1mHvKpkdWFTTs4j2rhk9eKHxLKPcQoP2y31wslvoRh5366J
+          bG8E8Uj+t6Owsxi2xir8x/ZxHNZAJxfS7Y+XveePWr2J+7ljUgWWnpe3Yvggvfzf0mU0uagQZzxOy9O/Knk8mPXulczbupC602Um
+          8443lJXa8Uw2mONOlznn1a7LiqsjanqG6N/zrXa8bVpViqbJy7rMyo4TRdepVvKirXSbE2eh883d291/6aGh/LUDAAA=
+          '@)
+          $stream = [IO.MemoryStream]::new($bytes)
+          $gzip = [IO.Compression.GZipStream]::new($stream, [IO.Compression.CompressionMode]::Decompress)
+          $output = [IO.MemoryStream]::new()
+          try { $gzip.CopyTo($output); $bytes = $output.ToArray() }
+          finally { $gzip.Dispose(); $stream.Dispose(); $output.Dispose() }
+          $file = Join-Path $fixtures 'com.unity.ide.rider@570989d4a882.package.json'
+          [IO.File]::WriteAllBytes($file, $bytes)
+          if ((Get-FileHash -LiteralPath $file).Hash -ine '6d19c8b88ed90d517c0bc942a74cd66d50ab9a19bf1df22992397cab112452fa') { throw 'Staged resolver bytes changed' }
+          $bytes = [Convert]::FromBase64String(@'
+          H4sIAAAAAAAC/31TXW/bMAx8768Q8twosR3bcZ829AMYNmwFiu2pQCtLlKNVlgRJbhsU+++jlLRJh22AAzjk8cjj0S8nhMwMG2F2
+          RmbcjnQyKm6pEkAfVZiYDnESys5OE06o4DTbft3Df2QAuckIcilUtH4PhMC9clFZk4DnVgCBnCfKRBg8Syki8X+YnLM+KjOQ93ws
+          EH5Ul7C72chHIcJrXY4PYCBRIgcPztufRCoNIedSP61VABOAuMk7GyCcEjZFS1APt4/gt8RKBIbItM6TIQAipzsxCAh7ISVd0rLZ
+          hfMwObgsC1q9CndgBBiuIGDuBWPkeK8RQpxLjwt8sv4hVRcUi6sZAn9lBg84Aohrxh/Y8HeSP83JrGE3X0GXB667yY1HBBtmBtB2
+          SMhPBxvObs2tmZMr9UwQIXRaI+6DhQBx7pQDjADxID2EzXxMnmAmbZumymvcN/D4ZsIbIdpE7i8N6zV8MxcwIvflM9eTAHFltQD/
+          xTKBLPeEM8d6pVEbedqAOfbz5uLz/CZuNXq360MP8lDduTrok9ZG59HvpK9tarkUDazWHVQlq/mqbSvW1hI6vgbOVk0NK97BgU1Y
+          Po1gYpbw3evEsonRhbPFAnNht/xKUDRi8WrP4t+ufMBjWaBoDCwU3sQz3cRRz/Ym4xmms94exp/etxxU3Ew95SLQdMLeMP1ugvz+
+          n/YUCXIzpI5blz/Yo5AHBO+vmtWllBX+Olhzuap6aOquxaerOpBNVZQN61fN0ZHeSfQG/Nu2WdeJuhHAm0rKvmJdUbCadT2Hrm/b
+          nq2bkjXLgs9Ofp38BkczWEdyBAAA
+          '@)
+          $stream = [IO.MemoryStream]::new($bytes)
+          $gzip = [IO.Compression.GZipStream]::new($stream, [IO.Compression.CompressionMode]::Decompress)
+          $output = [IO.MemoryStream]::new()
+          try { $gzip.CopyTo($output); $bytes = $output.ToArray() }
+          finally { $gzip.Dispose(); $stream.Dispose(); $output.Dispose() }
+          $file = Join-Path $fixtures 'com.unity.ide.visualstudio@a99d56dec63f.package.json'
+          [IO.File]::WriteAllBytes($file, $bytes)
+          if ((Get-FileHash -LiteralPath $file).Hash -ine '421bdce3e296efa1bdd9000671e32995d472e8a747fba176e06ce13da703cc0d') { throw 'Staged resolver bytes changed' }
+          $bytes = [Convert]::FromBase64String(@'
+          H4sIAAAAAAAC/8Va23IbNxJ9z1egmAdLteJNIikprkqt1pITVa1il2RlHyJXBM6AJKIZYAJgSGlT2W/f0w0ML7Kt0Luq0ovF4QCN
+          7oO+nG76j2+EaBlZqtZ3opXZslMbHR462lR18A8+qLK1R0ty7atCPvyUVp7Te3G1tmCunNfW0Mt+Z7/X6cevWRx9Oer1ep1eEqZ8
+          5nQV0voTYdRC8JEinikWM53NRCaNGCtRe5UL6YUUpXVKqPugjNfjQglpcpHVPthS/1vyF0VQzsig50oEK67p9FdeZIX0XmebZ2gT
+          35+ZqTaqwyZ1ooJ36mFhXe6h3S94xje8k1/iQc2VCb55wuKxlS5vnksLhZuHKQCr5PJdsHU2ax7mrvl071r48DGBUymTK5NpRef/
+          EVesrqa0eV0o36m1KlTJijDmhC7W/slCfq2rcm3zTJqpKuyUVn777bfirb5X+Y25Me34UYSZEvFOTzK6Fi9UroN1YqFNbheAsDZe
+          zlXejrK8wJ+80GYqrAG81qvvhA7C2AVdl2eBZywCe8e1LkIbeJMIUTlbVkHsaJMVdZ5ExLXi91qH3T0h62DbtNgLAoPWNOcuZsqw
+          9KiZ0D4en+OLMFvtFMqQR+R77CTxTI87x9XLXNiJ8LoAeMWDyJ2tqvUj9AR71iRNpC682FGdaUckNxeZNcHZQjg1YfckjbKZyu5s
+          HXY74pfr64t2fzg46h193JmFUPnvul3tfa2Ck9mdcvEyD/IOLrYL7fI6C13+Li7z3Wmt8+5KzO7qskrtZaGnBh8LOVYFmfXlG4Tw
+          SrmgCUsJP1/qNjwYPYduELOmmwSuZopIzAqd3Ym4m8ANC4tXZV0EKIEIERwK6xd6quY6U+KKFknSfK4V3y/0N3yLN630UokPtDsZ
+          /BaXKy4o6gR2vVfmpkXbkgNsgnOqxvV0qtzrJCEJpCsl3/V1VTnlyYM13CUGOmUjyi1/oWHC9WCw3/u4GVleSYezJojYpTo3rZM8
+          5/OsC1iXs2xoXtmqrsTOeoYV73EvcoqTVQgA04vvxdVyZ9SKvrtp/e2mtQuHlguCfFLUHhExleT1fCjLRkAWahLgH1MVg8bY+E0p
+          HVLhHmK90HeKEXB6Ogttr3NYUUm6ydcU57CZ4IJgFSjRljLAwIRAb79/+AyeRWJ2N4GEAzw2G4gVGuZt3PKXYPOaP3wOGXhl8Skk
+          Xbb/MTB8p7Vzto65iS/WfxYYpEgUsCoKpX0W/zh4RNIo5RG/wq73PNj1HmN3bnylMvLamSoq5OQQ4PQTPCNmUUoyAvU2Vn4ZU8gt
+          qi7ZsXPTekcefqkmyqEyKd62nm3EecnX4sj/KBoIFkmZitKByG1WU6mKgVbhTl431QIA3VEyYB2TsBM61QN1U8uClyd4BsfD/jMk
+          VBaznrSMuH2HzD4p7OLsPlPMTG5jZsqckiFa0+R8j7xVKrEDDOJtEn9CYMPldrEJxQg8pGgbmOxAOugtSEumVO7F7bkJB/udC3n/
+          syxqdbuXqA6yzlwjhVE90j4DnUjXBtSAeR6lUBKcqKIQY9jcgJariURabSAaHo6eIa+zmN2tCYIAuZhGlG5ab1EvaQu838o8+hDC
+          VDXIUr1Pu32QLlB4ENSUb5hkLIXKB5RTsQD3Q1LG+pjNJZWV3+CwtM3FcHSNa6bzxA/X56eAEsDZQLttMYfTrREHcj5mDp5YhyIm
+          0LCDhOTg4FmcjcQwkmegIA8InSKHVaCzUJ3SjAXpABIzu4jhCHnIa946z/etyQFSQEJ/GUC95rxzmUQiNbkBK4cTBwrBpQX7w2ex
+          YH+4jS8Ea4uxdCm3gPcpplWFriq61KbQpyh/v0lMCjF1qKYBoQOnt/V0Rh5EsFCCyhB4JHtTizcpIq84Ij1TuZxwfIoQURhrUzMp
+          sSI1NjgjRxKkHBjDG1UyhtwE8LMw9BDhcQ6IrlnaORHNNXIJh4uXQ0fctH6yj1VFPNRQo2DJ0WNJVnR/Gw9M+jpFCVXlDXMb9Iej
+          g2e4VRLz2VttOFITKTv/in+/FydGFg9eE9fYXLqb7hp2N52YG2to5TTiypd0qdFeCvLGT8i9I+/pRgfvpogPTqlIrhZqI0pqD+EP
+          eMX937KIKIPAIQ5EJceAnpWN7lCnKR4Hh/3+8f+PG4t5hFvy6AtZ+c+wkUf+h5xDUDVtI2IeLWzyM/bBVDtltSe8jSF/yr65J07r
+          Crxa0kcCT4KDLNqQBF+d62ksr3fIsgLt611qrdjDuJlpqrxTcPmMm0c6hskJwe4UMqHj4w212U4mGp8c77A/3H8GxyMxjwD8hFlX
+          RY16AlsUt2YxxYMMcHMdWzpkEwRv5PiRoTdGY2MszGfrNcp3KAgnMIgRTlOCW24cbru36Btukzc2uXkB+GJBXj+FdFkpumpD+R6Z
+          TRDC7ab9oKi2uAaZVgjKFnCGwqtYvpq6PewdP0fdhpjdzhbJWnMG5jK65MfkmqshQl2Vb/RqijCxNlTwjkBThN5kmB8fq8k460/6
+          Uo5k/1Ad5IO+UrLf6x9lmRoejY57RytpGxzw2hUkpbEW7/yGlYm5++5nR1J/pwlTN9LDLvBX951ZKIs4u4FzwwpY+LBSvd48bgp/
+          r8d8EE+A2h9UNjMWHAbFqMtoxQ6ig5XL0c1DxaOvta+IszVDL3l8MBj0+4fDUXZ0NNrPxkBokMthfyCPx4dZ1s96vZ7cH68A8bKs
+          CrWaMUVdP521veEBl/iHjs3GG1uygc2I6dN52hVqphdUOFF8NB3CkS7TqAw1LEkQ4yizsxJVyTBjGVG5/3Tj6atDeeGfe9toHIP6
+          f1YzDutiRP61humwr1ZPXHtytO20DHK6TBHc0SVVa5IBMus4ijhjr80u95jWqXtWeC+RDgq4WqMLpZGIxgumD9KQaBAIbjGJf5Db
+          0Rfx2ET1Xv0Qx4qvUHcl5RzkF1aR2wFeiITE2ShteA/7leu/EnPfPOy/IqLx6p9oc39EzoqvLqnf5cfdbTFPAG6DfFI7DWve1A4s
+          94vIn5gGs4ioX78J2k/WpvkqI5w7PU+1k+VnLJ9f0SNf2PW5f8qupCDrl9Tbxq5z06ad4ke9mgt/atApiCLu2KF8L+3g9pLuvk2W
+          iBkJaNjD9XlqDtHcUOUmgxyFSArb2B8Qc0Id2ySmqHWXXMzTKBZpjiaXKKCXNFx24r2uFM8mdq4v3++CgMdJCTQaJ08sqHgRdn4m
+          aQdlDR1HZU8heG4IiQjEdtAhyqMjfUCPp57wB9gGHsyWSs0TBiAEjZGEUQiI6PEUtpmoICbm4J80a1yN2daTykuC9NjoraGCbpl1
+          +RM4bWSsTFahdiqREu50IgRxtNkRJ4XnaJrUhRg/ED1XxYRzFFH79cXoN3+vqcX2f2naUsdtzHpn2lcIA9C51CNtGUE0aubsgOap
+          ruIki2YLbR+l/WZRw8Fen9L2nYlHL0/eRuFLlQIQ/rdN9oKXcsk1BCKnsvzLmQCLJ9z0NWek1v/FfHVpLYzdBp2reCl0VU+E8kIW
+          d2HmuM1HdVveZTaTNOxQronjgrvvx5h5eKSD8YGIm4ZberasaQCW09b1H/w64LkxRVyenZxenHVKwKG58DblljTgSqIC/ebzYphH
+          DBnCr4D8IjIJqu1fVYNo+IAAWt5BYTPqtFbSOPFSKn1hQNYN3AaX9BNP4tlP1BXldKRdyQe40PjEHOIUhyRFb1o618ZvDcnWjvgw
+          076Rw78GBAphFCh0kpV0oWF3acMeTcuE4eFwxIkGWDQ4pYnPC8HNwDW4bYM0stYc4cIk6Hztp/KvZHU5tfjxd9xyrMGPeTrI60qa
+          0TlNPI7miOihHc6P3X4akM45eza/ivPow1YxuzC54lt9MUyvz+ee8InwbAUq9abQq7RPNHtreEbgllWRyRLpGRzjxIO1aPJSrJBV
+          9XKIkCLJvG3w+Lnhee6Jdi0VhgaThhvKOPuAM8QgblhidznxMQ05bAruE5qvaxI1X/73jV8nmiaVy0HJ/uBgpEZH2aiXDUbHKh9n
+          mZocTUbjg+ygfzw+Hgz6k8HocNj65s9v/guLBGR6jSMAAA==
+          '@)
+          $stream = [IO.MemoryStream]::new($bytes)
+          $gzip = [IO.Compression.GZipStream]::new($stream, [IO.Compression.CompressionMode]::Decompress)
+          $output = [IO.MemoryStream]::new()
+          try { $gzip.CopyTo($output); $bytes = $output.ToArray() }
+          finally { $gzip.Dispose(); $stream.Dispose(); $output.Dispose() }
+          $file = Join-Path $fixtures 'com.unity.inputsystem@2436e68c60c4.package.json'
+          [IO.File]::WriteAllBytes($file, $bytes)
+          if ((Get-FileHash -LiteralPath $file).Hash -ine '265e63bc15bb45ddfec3412fdf03edf62cb28910b672074e8e1ccfdafd1de04f') { throw 'Staged resolver bytes changed' }
+          $bytes = [Convert]::FromBase64String(@'
+          H4sIAAAAAAAC/31TTU/cMBC98ytGe2oRzQf5Ak6VOFOhCm5IaGKPE7eOHdnOQoT477W9u005UMkHe2b85r039tsZwE7jRLsb2DEz
+          ZYuWfs30MpDPJqPNN0ZMqt1FrOPSzQrXH8fyu5CG2y29J+uk0TFVZmWZtYdwQozBy6K8zuojFDlm5eyP9Q8jQewGqRso2Vu0Kwhr
+          Jhi9n91Nnr+8vBx5GTvkM7LfOJDLI4ssscif9JN+GKWDYxLCVmpPmhMHYWw6WI0KHiMnWByB0WrN4M44vwWtgxepFPQUlg9XwC3S
+          B4zFST2AD2TpVTofD8GzKSkEb4wKkSxwMIB7IzmgczT1agWm0I3kLmBWhKFr7Ow/MBWwmuXINkClik1adnJtjmI0k+SCbW/vKfq8
+          zFM8hX04sRH1QMoM0ddzSH6EhRDGI4UMKiwdSBiRpHw+9eCCHyEoIB4d5Eq5eGkreNLn8DhzjN4knpF5EWffHO4iDBZFTM/o2XgY
+          aBLeLwMI+Qr3P+HLacJDuLL0WSCU/+ppj1LnqU0+L0rl12X9dRc0HkQHzbdyUy2M8bMN9kXVXS94U1TYUkXYNYKzkhN1PV51BWsZ
+          F22NhEW3oXHDlom0x/ggH62KKCdWIecOBlU8cbs/Pb3PnfseP0A+oV5Q5TKM7DUb/XT8J5Zm46Q3dt34Lx97npzgLju92Q8U0v4/
+          /bMAkJoFaL/O6bv+E7K0l6evin1dNEXXN/zqUjQd1qKq+5YXhIxhydu+7IqqLvlm1rMIz5zsX7uJ9dfdZU11K4S4ahpWtxGlEwVW
+          VddhxUKcFe3u7P3sD2evoppwBAAA
+          '@)
+          $stream = [IO.MemoryStream]::new($bytes)
+          $gzip = [IO.Compression.GZipStream]::new($stream, [IO.Compression.CompressionMode]::Decompress)
+          $output = [IO.MemoryStream]::new()
+          try { $gzip.CopyTo($output); $bytes = $output.ToArray() }
+          finally { $gzip.Dispose(); $stream.Dispose(); $output.Dispose() }
+          $file = Join-Path $fixtures 'com.unity.nuget.mono-cecil@ecb9724e46ff.package.json'
+          [IO.File]::WriteAllBytes($file, $bytes)
+          if ((Get-FileHash -LiteralPath $file).Hash -ine '36fad1b3680dfc0afd6c6a2a193959e7d4532dd15ddfc35016519d0cdf27cb25') { throw 'Staged resolver bytes changed' }
+          $bytes = [Convert]::FromBase64String(@'
+          H4sIAAAAAAAC/3WSTY/bIBCG7/kVyDnsJSX+IP7YW5VTL1VUtaeqqsYwOCi2QUCyilb73wt2nOSwPQHDM+/MO/C+IiQZYcDklSRc
+          D/Q8Kn+lxmqpejV2lGuLySZSQjnTw/X7Df4VQXJYQLIPIPl6+DbDF7RO6TGCGU1pMUcn8RjL0zyl2U0XHbfK+Bv+84jkU20D/ARd
+          WK2+qJBEYIz1iNSWcC2QqNF5ex5w9BDFyAD2dDabwIkJupsiLhLOKx4S+x55xOnczQmvb9oKF1r5Hc4hMqehne7v5yCzBMCoJOz+
+          zBbNEFLf5xt+hLHDXnfR2Hq9JvspIDZfyA8c9AUFeTEWLwrfFnsvYWOhs2CORFo9EKH5wxONhT6mQhZ78CgOc5p7KvqfV6QenXfL
+          i+QPpdDyXj3ypdbeWDX6iBayaGRV7LK6SUFKnnGWImvTtoGyKqoc06pmKRPPfRntlNf2+pA82z6KHb037nW77ZQ/nlvKhaOhDNoR
+          +rnjQoROh+203y5zpwFfRu2vZvp8T6E4vuWr5aHNFjLGikZUJbC0LuSukYB1lZVFy1ohBWv4k/e/MowH7d1vDSz4TfNKpGVWY87b
+          ugRokKHYyTbo5lhneQbJ6mP1D+KjS+E8AwAA
+          '@)
+          $stream = [IO.MemoryStream]::new($bytes)
+          $gzip = [IO.Compression.GZipStream]::new($stream, [IO.Compression.CompressionMode]::Decompress)
+          $output = [IO.MemoryStream]::new()
+          try { $gzip.CopyTo($output); $bytes = $output.ToArray() }
+          finally { $gzip.Dispose(); $stream.Dispose(); $output.Dispose() }
+          $file = Join-Path $fixtures 'com.unity.profiling.core@8a49f7027d06.package.json'
+          [IO.File]::WriteAllBytes($file, $bytes)
+          if ((Get-FileHash -LiteralPath $file).Hash -ine '2b14f52db262b86982ee8e3f3d03b2e2231edb4f250fd50e916b1ae1a62d5b5a') { throw 'Staged resolver bytes changed' }
+          $bytes = [Convert]::FromBase64String(@'
+          H4sIAAAAAAAC/3VTyW7bQAy9+ysIX9oCyViyFC05FSjanFoUCNxLWxSUhpIG0SyYGcUxgvTbO1ps110OBjR8j+Qj+fy8AlgrlLS+
+          hXWtJRuU8AfmCG3dkV1fjTgXzvR4+LTQ7i/AR7JOaDUCKSvZzRydyoyxLIoiFi11yNVWGL/Q70iRxR7mZrAXius9NNrC4AiEAt8R
+          vOfCa8vgg7DOg0fbkp9xN1HvLJrui6A9KM1pqcXmfg902GvLXWj2NbxDZIYn9PQKg4Tn9ynjx2BkYD/PeN2haqnX7aj2GnaGoyeQ
+          Qgk5yEUZLPOD1zDP+k1dB7VPxMEZrMlBWB8aE3oJ1UJFfk+koBNt14efDzyJPshw48jLLiy5ofcOXu92H6/jNEuz8g0bZb7M2zXy
+          nTjrbLT2JlT3o07KiybOM35TZhTncVbFTZJURRlXcYRVQpiUMUfOz9W4rgdJyuN4mJ3txyqd98bdbjYBc7MnEs6CPzafsX7Altzm
+          b7O8DfffSFQD9ptwS3pinZf9fApLRrtxX4ez7OGyVSt8N1Ss5o6FUcgq7C86T9//aMtC4vGi/mAmi/4WsvQojgalfFtXUbrleZZj
+          lGdFweMiw5iKqMl5CNMNpyJvzrtxKE1PZwfN0v//n3Bwv2RcnZiXrr/XkuBIf+WgQidqoKc/0wz6buLPwM/1BLycrdoEO5E93R3T
+          LIm322ZbR1FTJElZNGmcl1GZbsOoZZImMeUR4Xr1svoF6vVH1/YDAAA=
+          '@)
+          $stream = [IO.MemoryStream]::new($bytes)
+          $gzip = [IO.Compression.GZipStream]::new($stream, [IO.Compression.CompressionMode]::Decompress)
+          $output = [IO.MemoryStream]::new()
+          try { $gzip.CopyTo($output); $bytes = $output.ToArray() }
+          finally { $gzip.Dispose(); $stream.Dispose(); $output.Dispose() }
+          $file = Join-Path $fixtures 'com.unity.searcher@a463122f2c00.package.json'
+          [IO.File]::WriteAllBytes($file, $bytes)
+          if ((Get-FileHash -LiteralPath $file).Hash -ine 'd7393d92df5b4fd05fe58db0f38eafb73fab0e9d9eda50579033ceee8c352610') { throw 'Staged resolver bytes changed' }
+          $bytes = [Convert]::FromBase64String(@'
+          H4sIAAAAAAAC/31TTU/bQBC98ytG5kocO3GcmFOBUqlSP1BbTgSh8XrWXmHvWrtrwEX0t3dsBwKt2ouTnXnz5s3b2ccDgEBjQ8Ex
+          BMI0YaeV70NH3itdulmDGkuywdGAK5Rra+y/7ODfdyD4/Bp0R9YpowfAIozDeIqOtGMsWizC5Y6PnLCq9Tv4CUjL1PfG3oI0Fhq8
+          ZXpA3YMjq7BWPzGvCaSiugCEncgjYN1tTZ7gXvmKE62lWd6p2j9DHCjtyUoUFE6tHQ4ljtte8RHgcfz+PeMld4aXQc8fxrKRYkK/
+          nWCXZ0EFgavM/aC/cwRGgq8I/nQM0Hur8s6TC/ekLfpq9HfS+CsYE0/8vR61V6qgj/q8UN5Yxnnb0Ri/6dqGz9MogahQl1SbcqA6
+          PDyEszHgtnqrZ3CuRytPOm/gG0mypAXL1Gy60oDOUZPXfTiAh9rTroQP6uG5+kqgo2O4OP30frZKr+GkKKgAb0ztVcu/sA2+jqa4
+          bQAloQUlmJsTriWhZM9uoGeb+FYePDSkO1CeGgdoCSzVdIfas5y6H4oG6xwHhecuAj2VxvbhYMvTtFxtc6b2k0tjfGv5xsedpjhf
+          Z6s4SWS0yqJsE/NJZBjjZpklVCS0iFLMkj1bYUTHijwOA1zaemCpvG/d8XzOOTc9kWUR8trNL1Dc8k26+b/fzjt+BnP+32E9V7qg
+          h7DyTT2toaXWuOEe+7387m3Lkne6y8dmlwP/7AeJShu+WPXftiEX7nYq8H07bvOrkKU79fxOU8pXVGxWhHK5WKdCRJmMhEikWC7j
+          WKwXMpIiztK9RzeSW5F9cTnKN+lyI1aCNmkUZcV6syowXufxGlGmiyxK1jJNBAUHTwe/AefNEixzBAAA
+          '@)
+          $stream = [IO.MemoryStream]::new($bytes)
+          $gzip = [IO.Compression.GZipStream]::new($stream, [IO.Compression.CompressionMode]::Decompress)
+          $output = [IO.MemoryStream]::new()
+          try { $gzip.CopyTo($output); $bytes = $output.ToArray() }
+          finally { $gzip.Dispose(); $stream.Dispose(); $output.Dispose() }
+          $file = Join-Path $fixtures 'com.unity.settings-manager@0b8638c5ce86.package.json'
+          [IO.File]::WriteAllBytes($file, $bytes)
+          if ((Get-FileHash -LiteralPath $file).Hash -ine 'f40f8cfe928f47797a46c8463416d32a85655a75afc70ed7c801a2dbec281207') { throw 'Staged resolver bytes changed' }
+          $bytes = [Convert]::FromBase64String(@'
+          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
+          '@)
+          $stream = [IO.MemoryStream]::new($bytes)
+          $gzip = [IO.Compression.GZipStream]::new($stream, [IO.Compression.CompressionMode]::Decompress)
+          $output = [IO.MemoryStream]::new()
+          try { $gzip.CopyTo($output); $bytes = $output.ToArray() }
+          finally { $gzip.Dispose(); $stream.Dispose(); $output.Dispose() }
+          $file = Join-Path $fixtures 'com.unity.splines@c3dd4719f1ee.package.json'
+          [IO.File]::WriteAllBytes($file, $bytes)
+          if ((Get-FileHash -LiteralPath $file).Hash -ine '9e233a67c407ba43409355b0b7298816fb2ee20168caceb3818a07866e20b27d') { throw 'Staged resolver bytes changed' }
+      - name: Install hash-verified rehearsal editor
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $installer = Join-Path $env:RUNNER_TEMP 'rehearsal-installer.exe'
+          $install = Join-Path $env:RUNNER_TEMP 'Resolver rehearsal installation'
+          $uri = 'https://download.unity3d.com/download_unity/40e81493c67d/Windows64EditorInstaller/UnitySetup64-6000.6.10f1.exe'
+          if ((Test-Path -LiteralPath $install) -or (Test-Path -LiteralPath $installer)) {
+              throw 'Rehearsal installation paths must be fresh'
+          }
+          Invoke-WebRequest -Uri $uri -OutFile $installer -MaximumRedirection 0
+          if ((Get-FileHash -LiteralPath $installer).Hash -ine $env:EXPECTED_INSTALLER) {
+              throw 'Rehearsal installer digest mismatch'
+          }
+          $setup = Start-Process -FilePath $installer -ArgumentList "/S /D=$install" -Wait -PassThru
+          if ($setup.ExitCode -ne 0) { throw "Standalone rehearsal installation failed ($($setup.ExitCode))" }
+          $editor = Join-Path $install 'Editor'
+          if (!(Test-Path -LiteralPath (Join-Path $editor 'Unity.exe') -PathType Leaf)) {
+              throw 'Rehearsal installation lacks the editor'
+          }
+          $destination = Join-Path $env:RUNNER_TEMP 'Resolver stub editor'
+          Move-Item -LiteralPath (Join-Path $editor 'Data') -Destination $destination
+          Remove-Item -LiteralPath $installer -Force
+      - name: Stage verified editor package data
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $destination = Join-Path $env:RUNNER_TEMP 'Resolver stub editor'
+          $tree = Join-Path $destination 'Data/Resources/PackageManager/BuiltInPackages'
+          if (!(Test-Path -LiteralPath $tree -PathType Container)) { throw 'Installer package data is missing' }
+          $contract = Get-Content -LiteralPath "$env:RUNNER_TEMP/resolver-evidence-v2.json" -Raw | ConvertFrom-Json -AsHashtable
+          foreach ($row in $contract.distribution_licenses) {
+              foreach ($path in @($row.path; $row.notices.Keys)) {
+                  $expected = if ($path -ceq $row.path) { $row.sha256 } else { $row.notices[$path] }
+                  if ((Get-FileHash -LiteralPath (Join-Path $destination $path)).Hash -ine $expected) {
+                      throw "Verified editor distribution bytes changed: $path"
+                  }
+              }
+          }
+      - name: Run unlicensed rehearsal and rejection cases
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $env:PYTHONUTF8 = '1'
+          . "$env:RUNNER_TEMP/resolver-replay.ps1"
+          . "$env:RUNNER_TEMP/resolver-projection.ps1"
+          . "$env:RUNNER_TEMP/resolver-hosted.ps1"
+          $resolverContract = Get-Content -LiteralPath "$env:RUNNER_TEMP/resolver-evidence-v2.json" -Raw |
+              ConvertFrom-Json -AsHashtable
+          $env:BASE = '545db9ceec19da537f89d344599cc87bc3d1aa34'
+          $env:RESOLVER_BASE_MANIFEST = '746d45b77b664da5d9ab76360e4cffb9ccfe76ecf4c5a4ac3ec608696e59ad7b'
+          $env:RESOLVER_BASE_LOCK = '4543b917ad067e09291bc8013e406d93e07cb215ea3d14d012422729a4a1a1f4'
+          $env:RESOLVER_BASE_EDITOR = '506de9a75cce597f4b897deace2de3e4a1958bc71b788bec3630d82620d996c3'
+          $hashes = @{
+              'Packages/manifest.json' = $env:RESOLVER_BASE_MANIFEST
+              'Packages/packages-lock.json' = $env:RESOLVER_BASE_LOCK
+              'ProjectSettings/ProjectVersion.txt' = $env:RESOLVER_BASE_EDITOR
+          }
+          $paths = @('Packages/manifest.json', 'Packages/packages-lock.json', 'ProjectSettings/ProjectVersion.txt')
+          git --version
+          & "$env:SystemRoot/System32/tar.exe" --version
+          Write-Host ("PowerShell $($PSVersionTable.PSVersion), .NET $([Environment]::Version), " +
+              "image $env:ImageOS $env:ImageVersion")
+          foreach ($folder in 'resolver-crlf', 'resolver-base') {
+              if ((git -C $folder rev-parse HEAD) -cne $env:BASE -or $LASTEXITCODE) { throw 'Wrong rehearsal base' }
+              $eol = if ($folder -eq 'resolver-crlf') { 'crlf' } else { 'lf' }
+              git -C $folder -c core.autocrlf=false -c "core.eol=$eol" config --show-origin --get-regexp '^core\.(autocrlf|eol)$'
+              git -C $folder check-attr --all -- $paths
+              git -C $folder ls-files --eol -- $paths
+              foreach ($path in $paths) { Get-FileHash -LiteralPath "$folder/$path" }
+          }
+          $crlfHashes = @(
+              'ca1019d291af4d5d29ef7bd8d4f26065bd3c7afbf386edb43fda54a1bd1edf4e',
+              'fc1dc46409d185b407933f62ffebb8125e4f0bcd7ee8cd269f5357414cf49aea',
+              $env:RESOLVER_BASE_EDITOR
+          )
+          for ($i = 0; $i -lt $paths.Count; $i++) {
+              if ((Get-FileHash -LiteralPath "resolver-crlf/$($paths[$i])").Hash -ine $crlfHashes[$i]) {
+                  throw 'Wrong CRLF reproduction'
+              }
+          }
+          try {
+              Read-ResolverBase "$env:GITHUB_WORKSPACE/resolver-crlf" $hashes $paths | Out-Null
+              throw 'CRLF checkout unexpectedly accepted'
+          } catch {
+              if ($_.Exception.Message -notlike '*differs from the approved*') { throw }
+          }
+          Read-ResolverBase "$env:GITHUB_WORKSPACE/resolver-base" $hashes $paths | Out-Null
+          $env:RESOLVER_BINDING = & python "$env:RUNNER_TEMP/resolver-validator.py" prepare
+          if ($LASTEXITCODE -or $env:RESOLVER_BINDING -cnotmatch '\A[0-9a-f]{64}\z') { throw 'Fixture binding failed' }
+          $inputs = Join-Path $env:RUNNER_TEMP 'resolver-rehearsal-inputs'
+          $manifest = [IO.File]::ReadAllBytes("$inputs/manifest.json")
+          $env:RESOLVER_MANIFEST = Encode-ResolverBytes $manifest
+          $env:REHEARSAL_MANIFEST_SHA = Get-ResolverHash $manifest
+          $env:REHEARSAL_LOCK = Join-Path $env:RUNNER_TEMP 'rehearsal-lock.json'
+          $projected = Get-Content -LiteralPath $env:REHEARSAL_LOCK -Raw | ConvertFrom-Json -AsHashtable
+          $env:REHEARSAL_REGISTRY_USED = Join-Path $inputs 'registry-used.txt'
+          $projected.dependencies.GetEnumerator() | Where-Object { $_.Value.source -ceq 'registry' } |
+              ForEach-Object { "$($_.Key)@$($_.Value.version)" } | Sort-Object |
+              Set-Content -LiteralPath $env:REHEARSAL_REGISTRY_USED -Encoding utf8NoBOM
+          $env:REHEARSAL_MANIFESTS = Join-Path $env:RUNNER_TEMP 'resolver-installed-fixtures'
+          $compiler = "$env:SystemRoot/Microsoft.NET/Framework64/v4.0.30319/csc.exe"
+          $stubFolder = Join-Path $env:RUNNER_TEMP 'Resolver stub editor'
+          & $compiler /nologo /target:exe "/out:$stubFolder/RehearsalEditor.exe" "$env:RUNNER_TEMP/RehearsalEditor.cs"
+          if ($LASTEXITCODE) { throw 'Rehearsal stub build failed' }
+          $env:REHEARSAL_CWD = [Environment]::CurrentDirectory
+          $env:REHEARSAL_HOLDER = Join-Path $inputs 'holder.txt'
+          $env:REHEARSAL_LAUNCHES = Join-Path $inputs 'launches.txt'
+          $env:UNITY_EDITOR_PATH = Join-Path $env:RUNNER_TEMP 'Resolver stub editor/ResolverLauncher.exe'
+          $env:REHEARSAL_COMPANION = Join-Path (Split-Path $env:UNITY_EDITOR_PATH) 'RehearsalEditor.exe'
+          if ((Get-FileHash -LiteralPath $env:UNITY_EDITOR_PATH).Hash -ine $env:REHEARSAL_STUB_SHA256) {
+              throw 'Rehearsal stub bytes differ'
+          }
+
+          function Invoke-RehearsalTimeout($Scratch) {
+              # Exercise the real process timeout without making registry download part of its budget.
+              $env:EDITOR_DEADLINE = [DateTimeOffset]::UtcNow.AddSeconds(10).ToUnixTimeSeconds()
+              $project = Join-Path $scratch 'pass-1/project'
+              $cache = Join-Path $scratch 'pass-1/cache'
+              $log = Join-Path $scratch 'pass-1/Editor.log'
+              New-Item -ItemType Directory -Path "$project/Packages","$project/ProjectSettings",$cache | Out-Null
+              Copy-Item -LiteralPath "$inputs/manifest.json" -Destination "$project/Packages"
+              Copy-Item -LiteralPath 'resolver-base/Packages/packages-lock.json' -Destination "$project/Packages"
+              Copy-Item -LiteralPath 'resolver-base/ProjectSettings/ProjectVersion.txt' `
+                  -Destination "$project/ProjectSettings"
+              try { Invoke-ResolverEditor $project $cache $log }
+              finally { Remove-Item -LiteralPath $scratch -Recurse -Force }
+          }
+
+          function Assert-RehearsalCleanup($Case, $Scratch, $ExpectedLaunches) {
+              if ($Case -eq 'timeout') {
+                  $child = [int](Get-Content -LiteralPath $env:REHEARSAL_HOLDER)
+                  if (Get-Process -Id $child -ErrorAction SilentlyContinue) {
+                      throw 'Timed-out rehearsal child survived'
+                  }
+              }
+              if ((Test-Path -LiteralPath $scratch) -or
+                  @(Get-Content -LiteralPath $env:REHEARSAL_LAUNCHES).Count -ne $ExpectedLaunches) {
+                  throw "Unproven rehearsal isolation or cleanup: $Case"
+              }
+          }
+
+          function Invoke-RehearsalCase($Case, $ErrorPattern, $ExpectedLaunches, $CleanupFailure = $false) {
+              $env:ATTEMPT = $Case
+              $env:REHEARSAL_CASE = $Case
+              [IO.File]::WriteAllText($env:REHEARSAL_LAUNCHES, '')
+              Remove-Item -LiteralPath $env:REHEARSAL_HOLDER -ErrorAction SilentlyContinue
+              $scratch = Join-Path $env:RUNNER_TEMP "unity-resolver-scratch-$Case"
+              $target = Join-Path $env:RUNNER_TEMP "resolver-rehearsal-$Case"
+              Write-Host "Rehearsal case $Case"
+              try {
+                  $env:EDITOR_DEADLINE = [DateTimeOffset]::UtcNow.AddMinutes(4).ToUnixTimeSeconds()
+                  if ($Case -eq 'deadline') {
+                      $env:EDITOR_DEADLINE = [DateTimeOffset]::UtcNow.AddSeconds(-1).ToUnixTimeSeconds()
+                  }
+                  if ($Case -eq 'timeout') {
+                      Invoke-RehearsalTimeout $scratch
+                  } else {
+                      Invoke-HostedResolver $stagedRegistry
+                  }
+                  if ($ErrorPattern) { throw "Rehearsal unexpectedly succeeded: $Case" }
+              } catch {
+                  if (!$ErrorPattern -or $_.Exception.Message -notlike $ErrorPattern) { throw }
+                  if (Test-Path -LiteralPath $target) { throw "Failed rehearsal emitted evidence: $Case" }
+              } finally {
+                  if ($CleanupFailure) {
+                      if (!(Test-Path -LiteralPath "$scratch/pass-1/locked")) { throw 'Cleanup failure was never exercised' }
+                      $holder = [int](Get-Content -LiteralPath $env:REHEARSAL_HOLDER)
+                      $process = Get-Process -Id $holder
+                      Stop-Process -InputObject $process -Force
+                      if (!$process.WaitForExit(5000)) { throw 'Rehearsal holder survived' }
+                      Remove-Item -LiteralPath $scratch -Recurse -Force
+                  }
+              }
+              Assert-RehearsalCleanup $Case $scratch $ExpectedLaunches
+          }
+
+          $extracted = @{}
+          $builtIn = Join-Path (Split-Path $env:UNITY_EDITOR_PATH) 'Data/Resources/PackageManager/BuiltInPackages'
+          foreach ($package in $projected.dependencies.GetEnumerator()) {
+              if ($package.Value.source -ceq 'builtin') {
+                  $extracted[$package.Key] = Read-ResolverTree (Join-Path $builtIn $package.Key)
+              }
+          }
+          $extracted | ConvertTo-Json -Depth 4 -Compress |
+              Set-Content -LiteralPath "$inputs/extracted-inventory.json" -Encoding utf8NoBOM
+          $registry = Read-ApprovedRegistry
+          $stagedRegistry = (New-Item -ItemType Directory -Path "$env:RUNNER_TEMP/rehearsal-payloads").FullName
+          foreach ($identity in $registry.payloads.Keys) {
+              [IO.File]::WriteAllBytes((Join-Path $stagedRegistry "$identity.tgz"), $registry.payloads[$identity])
+          }
+          Invoke-RehearsalCase 'positive' '' 2
+          Invoke-RehearsalCase 'second-lock' '*replay-output pass=2*' 2
+          Invoke-RehearsalCase 'manifest' '*project-manifest pass=1*' 1
+          Invoke-RehearsalCase 'tarball' '*staged-registry pass=1*' 1
+          Invoke-RehearsalCase 'package' '*installed-tree pass=1*' 1
+          Invoke-RehearsalCase 'missing-cache' '*cache-folder pass=1*' 1
+          Invoke-RehearsalCase 'ambiguous-cache' '*cache-folder pass=1*' 1
+          Invoke-RehearsalCase 'tar-copy' '*installed-tree pass=1*' 1
+          Invoke-RehearsalCase 'wrong-suffix' '*cache-folder pass=1*' 1
+          Invoke-RehearsalCase 'unexpected' '*installed-tree pass=1*' 1
+          Invoke-RehearsalCase 'missing' '*installed-tree pass=1*' 1
+          Invoke-RehearsalCase 'case-path' '*installed-tree pass=1*' 1
+          Invoke-RehearsalCase 'failed-exit'  '*Resolver editor failed*' 1
+          Invoke-RehearsalCase 'deadline' '*deadline expired before process start*' 0
+          Invoke-RehearsalCase 'timeout' '*Resolver editor deadline expired*' 1
+          Invoke-RehearsalCase 'cleanup' '*being used by another process*' 1 $true
+          & python "$env:RUNNER_TEMP/resolver-validator.py" verify
+          if ($LASTEXITCODE) { throw 'Rehearsal collector rejected the evidence' }
+      - name: Retain verified rehearsal evidence
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: resolver-rehearsal-evidence
+          path: ${{ runner.temp }}/resolver-rehearsal-positive/rehearsal.json
+          if-no-files-found: error
+          retention-days: 7

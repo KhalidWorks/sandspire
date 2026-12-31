@@ -1,0 +1,67 @@
+{
+  "workflow_blob": "4f2a50dfa1a891724f2ad8feaa12253845ef0ac8",
+  "workflow_sha256": "3ca6cc592cc58d37ec2f9fbf64010a40ff8433aa4ef2a3e003a359bf3f565d2a",
+  "packages": [
+    {
+      "name": "com.unity.addressables",
+      "version": "2.11.2",
+      "depth": 1,
+      "sha256": "1970f2bde5d721bdb3a5a025783bdb533af9e8fe66e99be69dddf962b995ab90"
+    },
+    {
+      "name": "com.unity.localization",
+      "version": "1.5.14",
+      "depth": 0,
+      "sha256": "473ca7c3a51a8c6cc660a9685e9c985e4ff940cb3e9c69a50408972ff3303141"
+    },
+    {
+      "name": "com.unity.scriptablebuildpipeline",
+      "version": "3.0.3",
+      "depth": 2,
+      "sha256": "8b933dd7fbd6f44f9cb86827136a97f323ab2f8075c4000c01b564f21910003a"
+    }
+  ],
+  "lock_entries": {
+    "com.unity.addressables": {
+      "version": "2.11.2",
+      "depth": 1,
+      "source": "registry",
+      "dependencies": {
+        "com.unity.profiling.core": "1.0.2",
+        "com.unity.test-framework": "1.4.5",
+        "com.unity.modules.assetbundle": "1.0.0",
+        "com.unity.modules.jsonserialize": "1.0.0",
+        "com.unity.modules.imageconversion": "1.0.0",
+        "com.unity.modules.unitywebrequest": "1.0.0",
+        "com.unity.scriptablebuildpipeline": "3.0.3",
+        "com.unity.modules.unitywebrequestassetbundle": "1.0.0"
+      },
+      "url": "https://packages.unity.com"
+    },
+    "com.unity.localization": {
+      "version": "1.5.14",
+      "depth": 0,
+      "source": "registry",
+      "dependencies": {
+        "com.unity.addressables": "1.25.0",
+        "com.unity.nuget.newtonsoft-json": "3.0.2"
+      },
+      "url": "https://packages.unity.com"
+    },
+    "com.unity.scriptablebuildpipeline": {
+      "version": "3.0.3",
+      "depth": 2,
+      "source": "registry",
+      "dependencies": {
+        "com.unity.test-framework": "1.4.5",
+        "com.unity.modules.assetbundle": "1.0.0"
+      },
+      "url": "https://packages.unity.com"
+    }
+  },
+  "runner_artifacts": {
+    "EDITOR_INSTALLER_SHA256": "bc454ed1e14a6daf9827246df07db48eba87cca9175b927bebb471b8471d8080",
+    "LICENSE_CLIENT_SHA256": "ebb5b6d8585cf2dd2b4c8c8349e022ed5507653fea39890329ceb99833fc01c3"
+  },
+  "runner_licensing_profile": "github-hosted-windows-2022/unity-6000.6.10f1/personal-direct-client-v1"
+}

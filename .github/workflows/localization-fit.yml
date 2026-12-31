@@ -1,0 +1,59 @@
+name: Localization archive fit without licence
+on:
+  push:
+    branches: [claude/localization-fit]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  transport:
+    runs-on: windows-2022
+    timeout-minutes: 5
+    steps:
+      - name: Write a same-shape result
+        shell: pwsh
+        run: |
+          $xml = '<test-run total="586" passed="586" failed="0" skipped="0" inconclusive="0" warnings="0" candidate-sha="9dc8f4232efc811da185dd6ca7a09d75f6f8b413" base-sha="4fc48f38fb15545ffc3ca7fd2ad92ec9cdde86db" controller-attempt-id="8800dd9d4177491f9e37fcbebe6faf36" purpose="test" result="Passed" />'
+          [IO.File]::WriteAllText("$env:RUNNER_TEMP\results.xml", $xml)
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: transport-fixture
+          path: ${{ runner.temp }}\results.xml
+          if-no-files-found: error
+          retention-days: 7
+  fit:
+    needs: transport
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - name: Keep committed bytes
+        shell: pwsh
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Measure the pinned helper without Unity
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FIT_RUNNER_LABEL: windows-2022
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $api = "repos/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID"
+          $env:FIT_JOB_ID = gh api "$api/jobs" --jq '.jobs[] | select(.name == "fit") | .id'
+          if (!$env:FIT_JOB_ID) { throw 'No provider job identity' }
+          $artifact = gh api "$api/artifacts" --jq '.artifacts[] | select(.name == "transport-fixture") | .archive_download_url'
+          $zip = Join-Path $env:RUNNER_TEMP 'transport.zip'
+          Invoke-WebRequest -Uri $artifact -Headers @{ Authorization = "Bearer $env:GH_TOKEN" } -OutFile $zip
+          $os = Get-CimInstance Win32_OperatingSystem
+          Write-Host "image $env:ImageVersion pwsh $($PSVersionTable.PSVersion) free memory MB $([int]($os.FreePhysicalMemory/1KB)) of $([int]($os.TotalVisibleMemorySize/1KB))"
+          Get-PSDrive -PSProvider FileSystem | Format-Table Name, Free | Out-String | Write-Host
+          $output = Join-Path $env:RUNNER_TEMP 'localization-fit.json'
+          ./fit/Measure-RunnerFit.ps1 -Inputs (Resolve-Path fit/inputs) -Identity (Resolve-Path fit/identity.json) -Output $output -HelperMemoryBudgetBytes 2147483647 -HelperDeadlineMilliseconds 500000 -FixtureReceiptZip $zip
+          Get-Content -LiteralPath $output -Raw | Write-Host
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: localization-fit
+          path: ${{ runner.temp }}\localization-fit.json
+          if-no-files-found: error
+          retention-days: 30
