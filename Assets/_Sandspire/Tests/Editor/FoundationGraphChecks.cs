@@ -26,6 +26,46 @@ namespace Sandspire.Tests.Editor
             ExternalReferences_DoNotCount(check);
             ExternalReferences_StayOutsideDag(check);
             PureAssemblies_RequireNoEngineReferences(check);
+            PlatformExclusivePair_ResolvesOnce(check);
+            SharedEditorTarget_IsAmbiguous(check);
+            SharedAndroidTarget_IsAmbiguous(check);
+            MissingAndroidTarget_IsMissing(check);
+            MissingPluginMetadata_IsRejected(check);
+            UnavailablePluginImporter_PreservesLegacyResolution(check);
+        }
+
+        private static void PlatformExclusivePair_ResolvesOnce(Action<FoundationChecks.Context> check) =>
+            CheckDll(check, (null, true), (true, false), (false, true));
+        private static void SharedEditorTarget_IsAmbiguous(Action<FoundationChecks.Context> check) =>
+            CheckDll(check, ("ambiguous reference", true), (true, false), (true, false), (false, true));
+        private static void SharedAndroidTarget_IsAmbiguous(Action<FoundationChecks.Context> check) =>
+            CheckDll(check, ("ambiguous reference", true), (true, false), (false, true), (false, true));
+        private static void MissingAndroidTarget_IsMissing(Action<FoundationChecks.Context> check)
+        {
+            CheckDll(check, ("missing reference", true), (true, false), (false, false));
+            CheckDll(check, ("missing reference", true), (false, true), (false, false));
+        }
+        private static void MissingPluginMetadata_IsRejected(Action<FoundationChecks.Context> check) =>
+            CheckDll(check, ("missing metadata", false), (true, true));
+        private static void UnavailablePluginImporter_PreservesLegacyResolution(Action<FoundationChecks.Context> check)
+        {
+            CheckDll(check, (null, true), new (bool, bool)?[] { null });
+            CheckDll(check, ("ambiguous reference", true), null, null);
+        }
+        private static void CheckDll(Action<FoundationChecks.Context> check, (string reason, bool metadata) expected,
+            params (bool, bool)?[] targets)
+        {
+            const string field = "precompiledReferences", dll = "Example.dll";
+            var context = Fixture(Graph(new[] { ("A", "B") }), new[] { ("A", "B") });
+            context.External = new[] { ("A", field, dll) };
+            for (int index = 0; index < targets.Length; index++)
+            {
+                string guid = (expected.metadata ? "plugin" : "missing:plugin") + index;
+                context.Guids.Add(guid, new List<string> { dll });
+                if (expected.metadata) context.PluginTargets.Add(guid, targets[index]);
+            }
+            if (expected.reason != null) RejectReference(check, context, field, (dll, expected.reason));
+            else { SetReference(context, field, dll); check(context); }
         }
 
         private static void BaselineEdges_MatchPythonMembership(Validator check)
@@ -151,7 +191,6 @@ namespace Sandspire.Tests.Editor
                 RejectExternal(check, context, source, (field, sample.Item2, reason));
             }
         }
-
         private static void SetExternal(FoundationChecks.Context context, string source, string field, string value)
         {
             var refs = value == null ? Array.Empty<string>() : new[] { value };
@@ -253,13 +292,11 @@ namespace Sandspire.Tests.Editor
                 precompiledReferences = new[] { "Newtonsoft.Json.dll" } };
             RejectContext(check, context, "Sandspire.Content", "noEngineReferences");
         }
-
         private static void SetReference(FoundationChecks.Context context, string field, string reference)
         {
             if (field == "references") context.Graph["A"].references = new[] { reference };
             else context.Graph["A"].precompiledReferences = new[] { reference };
         }
-
         private static void RejectReference(Action<FoundationChecks.Context> check, FoundationChecks.Context context,
             string field, (string reference, string reason) sample)
         {
