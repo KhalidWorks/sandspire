@@ -20,9 +20,9 @@
 | --- | --- | --- | --- | --- |
 | Claude | 42 | 11835 | 85 | 11920 |
 | Sol 6.2 | 225 | 70072 | 28587 | 98659 |
-| Terra 6.2 | 393 | 120552 | 44389 | 164941 |
+| Terra 6.2 | 394 | 120832 | 44409 | 165241 |
 | Controller | 11 | 8546 | 310 | 8856 |
-| Luna 6 | 145 | 81345 | 2310 | 83655 |
+| Luna 6 | 144 | 81065 | 2290 | 83355 |
 
 ## 2. تغطية الخطة
 
@@ -264,7 +264,7 @@
 | PR-016AC | Editor | احفظ GUIDs واكتب C# المولد والملفات المصاحبة بثبات وتحقق من صفر فرق بعد تشغيلين واربط فحص الانحراف وحدّث `generated_baseline.json`. بعد PR-016AB | Sol 6.2 | 140 | 65 | UE, UTF, PY | pending | PR-016AB | — | phase.foundation |
 | PR-016B | Editor | ولّد manifest وحدات السلوك بترتيب ثابت دون اكتشاف Runtime بالـReflection وحدّث `generated_baseline.json`. بعد PR-016AC | Sol 6.2 | 135 | 70 | C#, UE, UTF | pending | PR-016AC | — | phase.foundation |
 | PR-017A | Content | مخطط `content-manifest` ومولد الإصدارات الخمسة وبصمات المصادر وفحص الانحراف وتحديث `generated_baseline.json`. بعد PR-015B وPR-016B Include the committed movement, walk and feel source in the original five-version manifest emission, baseline registration and drift tests. | Sol 6.2 | 325 | 95 | PY, JSON | pending | PR-015B, PR-016B | — | phase.foundation |
-| PR-017B | Content | Author the initial versioned Balance JSON values from GDD §§4.1–4.2 and 4.5, including the ADR-0007 walk defaults. Use the PR-014C strict reader and typed mapping, and validate configuration, units, bounds and unsupported versions. Supply the final typed values and reader-backed test fixtures to consuming rows. Catalog emission and baseline registration belong to PR-016AB/PR-016AC. File fingerprints and the five-version content manifest belong to PR-017A. Do not add a player JSON acquisition path, duplicate defaults, or hand-written generated output. | Luna 6 | 280 | 20 | NJ, JSON | pending | PR-014C, PR-008D | — | phase.foundation |
+| PR-017B | Content | Author the initial versioned Balance JSON values from GDD §§4.1–4.2 and 4.5, including the ADR-0007 walk defaults. Use the PR-014C strict reader and typed mapping, and validate configuration, units, bounds and unsupported versions. Supply the final typed values and reader-backed test fixtures to consuming rows. Catalog emission and baseline registration belong to PR-016AB/PR-016AC. File fingerprints and the five-version content manifest belong to PR-017A. Do not add a player JSON acquisition path, duplicate defaults, or hand-written generated output. | Terra 6.2 | 280 | 20 | NJ, C#, JSON, UTF | pending | PR-014C, PR-008D | — | phase.foundation |
 | PR-018A | Movement | `DashModel` نقي فوق `Vec2` للشحنات والوضع غير المحدود. امتلك دورة التصويب والإفلات عبر `IAimStateView` للقراءة. احتفظ بآخر إفلات صالح أثناء الاندفاع ونفّذه عند أول حد مؤهل. سجّل التطبيق عند تغير التصويب أو بدء الاندفاع فعليًا والرفض عند الحسم أو الإسقاط والاستبدال بمعرّف الإفلات القديم. أتح لـPR-018B معرّف عينة الاندفاع الفعلي وأتح معرّف أمر التصويب عبر `IAimStateView` بما فيه الإلغاء. أنشئ `dash_id` حتميًا وانشر `DashStarted` مرة بعد حسم الشحنة. طبّق الإعداد عند حد الخطوة. اختبر التصويب دون استهلاك الشحنة والاستبدال والرفض والتطبيق المؤجل وربط المعرف بالأثر والشحنات والإشعار. انقل حالات الحركة القديمة ووثّق فروق 0.2 المقصودة. بعد PR-008B وPR-010A وPR-010B وPR-013D وPR-013AE وPR-017B Cover aim promotion, low-charge release and recharge during walk. | Terra 6.2 | 565 | 255 | C#, UTF | pending | PR-008B, PR-010A, PR-010B, PR-013D, PR-013AE, PR-017B | — | phase.foundation |
 | PR-019A | Contracts | عقد عالم التصادم والاستعلام والنتائج والحواجز وبيانات المرشحين. بعد PR-010A وPR-010B Extend collision contracts with stable support ID, normal and step displacement. After PR-008D. | Sol 6.2 | 145 | 0 | C# | pending | PR-010A, PR-010B, PR-008D | — | phase.foundation |
 | PR-019B | Movement | التصادم الممسوح والأهداف المتحركة وترتيب الاصطدام بزمن التماس ثم معرف الكيان. بعد PR-019A Cover support sweep, ties, slopes and loss at a lip. | Sol 6.2 | 325 | 220 | C#, UTF | pending | PR-019A | — | phase.foundation |
