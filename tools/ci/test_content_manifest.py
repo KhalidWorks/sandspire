@@ -54,9 +54,9 @@ class ContentManifestTests(unittest.TestCase):
         extra.write_bytes(BALANCE)
         self.cli('--check', 1)
         self.cli('--write')
-        extra.rename(extra.with_name('renamed.json'))
+        renamed = extra.rename(extra.with_name('renamed.json'))
         self.cli('--check', 1)
-        self.source.with_name('renamed.json').unlink()
+        renamed.rename(extra).unlink()
         self.cli('--check', 1)
     def test_check_rejects_missing_or_changed_manifest(self):
         self.cli('--check', 1)
