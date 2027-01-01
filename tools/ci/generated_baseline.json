@@ -31,6 +31,8 @@
     "Assets/_Sandspire/Editor/Validators/.gitkeep": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "Assets/_Sandspire/Generated.meta": "4426bbcbca336995515a27592dc93ed278133b723eec585df25f79b143120996",
     "Assets/_Sandspire/Generated/.gitkeep": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "Assets/_Sandspire/Generated/BehaviorModuleManifest.g.cs": "0c6fff0efba7b43732a43a9bb713b3c2d773863f032136c1abb3e3e302ec36df",
+    "Assets/_Sandspire/Generated/BehaviorModuleManifest.g.cs.meta": "48ca78110d94fe54e6c323271d768d49a2179517604f084ea071e1067d45374b",
     "Assets/_Sandspire/Generated/RuntimeContentCatalog.g.cs": "bf382bc349c97c4e0a0fcd2e050aff8684e989cd93b2d9a5d3a971751bcdc32b",
     "Assets/_Sandspire/Generated/RuntimeContentCatalog.g.cs.meta": "f6834430bd8590ba1115db2cc071b2817c9a12e3542b51707cf3046f5f77f890",
     "Assets/_Sandspire/Generated/Sandspire.Content.asmref": "41fcefc0f7220086349309165989d00b1a093b91d463105870545551a93ff1c7",
