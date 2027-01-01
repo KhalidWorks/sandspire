@@ -20,7 +20,8 @@ def run_runner(analyzer_exit, mutate=False, check_exit=0):
         return analyzer_exit if command[:2]==['dotnet', 'run'] else check_exit * (not kwargs and command[0] != 'dotnet')
 
     namespace = {'__file__': str(SCRIPT)}
-    with mock.patch.object(subprocess, 'run'), mock.patch.object(subprocess, 'call', side_effect=result_for) as call:
+    with (mock.patch('toolchain_locks.prepare_python'),
+          mock.patch.object(subprocess, 'call', side_effect=result_for) as call):
         with contextlib.redirect_stdout(io.StringIO()):
             try:
                 exec(compile(source, str(SCRIPT), 'exec'), namespace)

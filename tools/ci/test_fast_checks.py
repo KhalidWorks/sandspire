@@ -171,7 +171,8 @@ class FastChecks(unittest.TestCase):
         call_count = len(ast.literal_eval(checks)) + analyzer_steps
         results = [0] * call_count
         results[0] = 8
-        with mock.patch('subprocess.run'), mock.patch('subprocess.call', side_effect=[0] + results) as calls:
+        with (mock.patch('toolchain_locks.prepare_python'),
+              mock.patch('subprocess.call', side_effect=[0] + results) as calls):
             with mock.patch.object(sys, 'argv', [str(script)]), contextlib.redirect_stdout(io.StringIO()):
                 with self.assertRaises(SystemExit) as result:
                     import runpy

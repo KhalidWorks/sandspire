@@ -37,6 +37,8 @@
     "Assets/_Sandspire/Generated/RuntimeContentCatalog.g.cs.meta": "f6834430bd8590ba1115db2cc071b2817c9a12e3542b51707cf3046f5f77f890",
     "Assets/_Sandspire/Generated/Sandspire.Content.asmref": "41fcefc0f7220086349309165989d00b1a093b91d463105870545551a93ff1c7",
     "Assets/_Sandspire/Generated/Sandspire.Content.asmref.meta": "cbc350d8c32fc859600a09737dc817e5384cfd4aea031894ae2fadc02d3dd89d",
+    "Assets/_Sandspire/Generated/content-manifest.json": "ca9cb19c3559b6167bd54c92165bd166b59beefbd2e0464fcc10517b42120f5f",
+    "Assets/_Sandspire/Generated/content-manifest.json.meta": "f39aa2ac57d9dca6b61e4eb1c37c278c8f39669738d06c5ade0581418358c3c8",
     "Assets/_Sandspire/Runtime.meta": "5391b1fe259f82caf2fdf0eefa6edae5df0a16176c9744490c3ec3f7de712f73",
     "Assets/_Sandspire/Runtime/Composition.meta": "58499ca2fa4eaf7a808de736bc5c92eeab8669615d9d418a531f1ec1caf5734a",
     "Assets/_Sandspire/Runtime/Composition/Sandspire.Composition.asmdef": "7ba30a5cc896da0d0fc88e0f31d40aa03c51aa0b29eec41931f7a3c1093b5de6",
