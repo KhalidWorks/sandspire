@@ -6,6 +6,7 @@ checks = ["dependency_gate.py", "check_line_limit.py", "check_readmes.py", "chec
           "check_asmdef_deps.py", "test_asmdef_deps.py",
           "check_content_schemas.py", "test_content_schemas.py",
           "check_content_index.py", "test_content_index.py",
+          ["content_manifest.py", "--check"], "test_content_manifest.py",
           "test_fast_checks.py", "test_pr_checks.py",
           "test_dependency_gate.py", "test_toolchain_locks.py", "test_plugin_inventory.py"]
 fail = 0
@@ -20,7 +21,8 @@ try:
         prepare_python(root, target)
         os.environ["PYTHONPATH"] = target + os.pathsep + os.environ.get("PYTHONPATH", "")
         for c in checks[1:]:
-            fail |= subprocess.call([sys.executable, str(here / c)])
+            script, *args = [c] if isinstance(c, str) else c
+            fail |= subprocess.call([sys.executable, str(here / script), *args])
 except (OSError, ValueError, subprocess.CalledProcessError) as exc:
     print("Locked Python package installation failed:", exc, file=sys.stderr)
     sys.exit(1)

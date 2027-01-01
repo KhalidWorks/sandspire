@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Sandspire content manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "content_version",
+    "balance_version",
+    "generator_version",
+    "save_schema_version",
+    "files"
+  ],
+  "$defs": {
+    "version": {"type": "integer", "minimum": 1}
+  },
+  "properties": {
+    "schema_version": {
+      "$ref": "#/$defs/version",
+      "description": "Manifest JSON shape"
+    },
+    "content_version": {
+      "$ref": "#/$defs/version",
+      "description": "Content definitions"
+    },
+    "balance_version": {
+      "$ref": "#/$defs/version",
+      "description": "Balance tuning"
+    },
+    "generator_version": {
+      "$ref": "#/$defs/version",
+      "description": "Generator behavior"
+    },
+    "save_schema_version": {
+      "$ref": "#/$defs/version",
+      "description": "Save format"
+    },
+    "files": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^(?![A-Za-z]:)(?:(?!\\.{1,2}(?:/|$))[^/\\\\\\u0000]+/)*(?!\\.{1,2}$)[^/\\\\\\u0000]+$"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 64,
+        "maxLength": 64,
+        "pattern": "^[0-9a-f]{64}$"
+      }
+    }
+  }
+}
