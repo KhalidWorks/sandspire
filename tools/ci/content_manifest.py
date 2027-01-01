@@ -133,7 +133,7 @@ def main(argv=None):
         expected = manifest_bytes(root)
         if args.write:
             publish(root, expected)
-        elif read_bytes(root, MANIFEST) != expected:
+        elif read_bytes(root, MANIFEST).replace(b'\r\n', b'\n') != expected:
             raise ValueError(f'{MANIFEST.as_posix()}: stale manifest, run content_manifest.py --write')
     except ValueError as exc:
         print(f'content manifest: FAIL: {exc}', file=sys.stderr)
