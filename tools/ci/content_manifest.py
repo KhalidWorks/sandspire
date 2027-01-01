@@ -89,7 +89,7 @@ def manifest_bytes(root):
         if route not in validators:
             validators[route] = validator_at(root, SCHEMAS[route])
         raw, document = read_source(root, relative, validators[route])
-        files[relative.as_posix()] = digest(raw)
+        files[relative.as_posix()] = digest(raw.replace(b'\r\n', b'\n').replace(b'\r', b'\n'))
         if relative == MOVEMENT:
             balance_version = document['balance_version']
             if type(balance_version) is not int:

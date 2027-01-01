@@ -6,7 +6,7 @@ import content_manifest as manifest
 from check_content_schemas import DIALECT
 from check_generated import BASELINE, check_baseline, digest
 VERSIONS = dict(schema_version=1, content_version=1, balance_version=7, generator_version=1, save_schema_version=2)
-BALANCE = b'{"balance_version": 7, "movement": 1, "walk": 2, "feel": 3}\n'
+BALANCE = b'{"balance_version": 7, "movement": 1,\n "walk": 2, "feel": 3}\n'
 class ContentManifestTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(self.enterContext(TemporaryDirectory()))
@@ -36,7 +36,7 @@ class ContentManifestTests(unittest.TestCase):
         self.assertFalse(any(validator.is_valid(dict(valid, files={'a': v})) for v in ('A' * 64, 'f' * 63)))
     def test_manifest_emits_stable_source_fingerprints(self):
         earlier = self.source.with_name('extra.json')
-        earlier.write_bytes(BALANCE.replace(b'\n', b'\r\n'))
+        earlier.write_bytes(BALANCE.rstrip(b'\n').replace(b'\n', b'\r\n') + b'\r')
         self.cli('--write')
         first = self.output.read_bytes()
         self.cli('--write')
