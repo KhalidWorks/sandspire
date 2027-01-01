@@ -5,7 +5,7 @@
 | المرحلة | PRs | كود | اختبارات | المجموع | بوابة الخروج |
 | --- | --- | --- | --- | --- | --- |
 | العقود | 1 | 450 | 0 | 450 | اعتماد خالد للعقود |
-| التأسيس | 143 | 34093 | 14591 | 48684 | CI أخضر + DependencyGate يرفض حزمة تجريبية + 0.2 منقول بلا تغيير سلوك |
+| التأسيس | 144 | 34893 | 14591 | 49484 | CI أخضر + DependencyGate يرفض حزمة تجريبية + 0.2 منقول بلا تغيير سلوك |
 | P0 — النموذج والحركة | 59 | 16467 | 4850 | 21317 | Gate 0 (GDD 15.7) |
 | P1 — شريحة القتال | 89 | 25660 | 6995 | 32655 | Gate 1: متعة القتال |
 | P2 — البرج الأول | 103 | 39790 | 9630 | 49420 | Gate 2: البرج الأول |
@@ -21,7 +21,7 @@
 | Claude | 42 | 11835 | 85 | 11920 |
 | Sol 6.2 | 225 | 70072 | 28587 | 98659 |
 | Terra 6.2 | 395 | 121052 | 44449 | 165501 |
-| Controller | 12 | 8746 | 310 | 9056 |
+| Controller | 13 | 9546 | 310 | 9856 |
 | Luna 6 | 144 | 81065 | 2290 | 83355 |
 
 ## 2. تغطية الخطة
@@ -102,6 +102,7 @@
 | PR-005A | CI | فحص الحتمية بـRoslyn وفق CONTRACTS §1 في الوحدات النقية بما فيها Content ومحولات Gameplay.Unity المتصلة بالمحاكاة؛ الرموز والأسماء المستعارة واستثناء GetHashCode وحظر تعداد Dictionary/HashSet إلا في جسم Ordered.CopyKeys؛ اختبارات وتوثيق التغطية والمراجعة اليدوية؛ بعد PR-005 وقبل PR-007 | Sol 6.2 | 510 | 200 | NET, PY | historical | PR-005 | — | — |
 | PR-005B | CI | فحص محلي لتقرير التسليم والمراجعة المستقلة وSHA الرأس ونتيجة P0/P1، ونطاق فرق Git وطرفَي إعادة التسمية، وتطبيع مسارات Windows، واحتساب السقف والأدلة والأصول الثنائية وفق §3؛ توثيق صيغة التقرير وإدراج test_pr_checks.py في run_all.py؛ بعد PR-005 | Terra 6.2 | 300 | 150 | PY | historical | PR-005A | — | — |
 | PR-005C | CI | أضف `.github/workflows/fast-checks.yml` فقط لتشغيل `python tools/ci/run_all.py` على GitHub-hosted عند pull_request وpush إلى main وفق سياسة المتحكم، بلا أسرار. أرفق دليل نجاح التشغيل على رأس مطالبة pull_request من المستودع نفسه. دليل التشغيل من fork مؤجل. بعد PR-005B وPR-004B | Terra 6.2 | 90 | 0 | GHA, PY, NET | pending | PR-005B, PR-004B | .github/workflows/fast-checks.yml | phase.contracts |
+| PR-005AU | CI | Deliver the pinned protected hosted Unity authoring workflow authorized by ADR-0009, with exact-head controller review. | Controller | 800 | 0 | — | pending | PR-005C | .github/workflows/unity-author.yml | phase.contracts |
 | PR-005N | CI | Deliver the hosted reference workflow. | Terra 6.2 | 800 | 0 | — | pending | PR-005C | .github/workflows/unity-reference.yml | phase.contracts |
 | PR-005NB | CI | Deliver the pinned runnable successor for the hosted reference workflow. | Terra 6.2 | 800 | 0 | — | pending | PR-005N | .github/workflows/unity-reference.yml | phase.contracts |
 | PR-005NC | CI | Deliver the corrected hosted reference workflow successor. | Terra 6.2 | 800 | 0 | — | pending | PR-005NB | .github/workflows/unity-reference.yml | phase.contracts |
