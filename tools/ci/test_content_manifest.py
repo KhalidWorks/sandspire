@@ -1,7 +1,6 @@
-import json
+import json, unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import unittest
 import content_manifest as manifest
 from check_content_schemas import DIALECT
 from check_generated import BASELINE, check_baseline, digest
@@ -75,13 +74,14 @@ class ContentManifestTests(unittest.TestCase):
         meta = self.output.with_suffix('.json.meta')
         self.cli('--write')
         meta.write_bytes(b'fixture companion')
-        originals = {p: p.read_bytes() for p in (self.output, meta, self.source)}
+        originals = {p: p.read_bytes() for p in (self.output, meta)}
         files = {path.relative_to(self.root).as_posix(): digest(raw) for path, raw in originals.items()}
         (self.root / BASELINE).write_text(json.dumps({'files': files}), encoding='utf-8')
         for path, original in originals.items():
-            self.assertEqual(check_baseline(self.root), [])
             path.write_bytes(b'drift')
             self.assertEqual(check_baseline(self.root), [f'{path.relative_to(self.root)}: generated content differs'])
             path.write_bytes(original)
+        self.source.write_bytes(BALANCE.replace(b'"movement": 1', b'"movement": 9'))
+        self.cli('--check', 1)
 if __name__ == '__main__':
     unittest.main()
