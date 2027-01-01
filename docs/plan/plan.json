@@ -1090,7 +1090,7 @@
     "PLAN-INTEGRATED.md": "0968098fe5c261ec52627f2e6e6a838c68cc9dbbb5b9ebeb3b6f80e3271f6696",
     "plan-meta.json": "0af59a42ca088344e365a54350d1d336ff185a4c8c78c2a7d05b32cd98f6c6cc"
   },
-  "markdown_sha256": "bf6f4fa27742f0cfe4ff8beadbe374da5bd374d73d571f7d3540d5672b5b8ea5",
+  "markdown_sha256": "8b9529279f2ed39faedf8cc289fed8477f4755c8a4c20a5600331af439e093c0",
   "owner_gates": {
     "android-audit-tools": {
       "decision_stage": "pre_merge_owner",
@@ -2062,6 +2062,33 @@
       "test_lines": 0,
       "visual": false,
       "writer": "Terra 6.2"
+    },
+    {
+      "cap": 800,
+      "category": "tools",
+      "code_lines": 800,
+      "content": "Deliver the pinned protected hosted Unity authoring workflow authorized by ADR-0009, with exact-head controller review.",
+      "deps": [
+        "PR-005C"
+      ],
+      "evidence_for": [],
+      "gate_keys": [
+        "phase.contracts"
+      ],
+      "id": "PR-005AU",
+      "libraries": [],
+      "merge_gate_keys": [],
+      "module": "CI",
+      "paths": [
+        ".github/workflows/unity-author.yml"
+      ],
+      "phase": "foundation",
+      "source_line": null,
+      "spec_allowance": 0,
+      "status": "pending",
+      "test_lines": 0,
+      "visual": false,
+      "writer": "Controller"
     },
     {
       "cap": 800,
