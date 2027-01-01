@@ -175,6 +175,7 @@ Namespaces `Sandspire.<Feature>.<Area>`، أصناف/دوال/خصائص PascalC
 
 - قبول هاتف Gate 0 ومدخلات الدليل في ADR-0007؛ تأجيل Foundation وحدوده في ADR-0006.
 - شرط نشر تصحيح التصويب قبل الإفلات وتجربة ضبطه على الهاتف في [ADR-0008](ADR/0008-aim-correction-publication.md).
+- إنشاء الأصول المتسلسلة بمحرر Unity على GitHub، وحدوده ومحاولاته المرخصة، في [ADR-0009](ADR/0009-hosted-unity-authoring.md).
 
 | المرحلة | الفحوص | الهدف الزمني |
 |---|---|---|
