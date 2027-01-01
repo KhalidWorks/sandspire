@@ -4,6 +4,7 @@ using NUnit.Framework;
 using Sandspire.Contracts;
 using Sandspire.Foundation;
 using Sandspire.Runs;
+using Sandspire.Movement.Core;
 using Unity.PerformanceTesting;
 using Phase = Sandspire.Contracts.ISimulationStepParticipant.Phase;
 namespace Sandspire.Tests.Core
@@ -179,7 +180,55 @@ namespace Sandspire.Tests.Core
             Assert.That(GC.GetAllocatedBytesForCurrentThread() - before, Is.Zero);
             Measure.Method(Work).WarmupCount(1).MeasurementCount(5).IterationsPerMeasurement(1).GC().Run();
         }
-        private sealed class Fixture : ISimulationLog
+        [Test]
+        public void Tick_ConvertsOnlyAdmittedTime()
+        {
+            var policy = new RecordingPolicy();
+            var f = new Fixture(policy, null, false);
+            f.Host.Tick(0.1);
+            Assert.That(policy.Values, Is.EqualTo(new[] { 0.05 }).Within(1e-12));
+            f.Host.RequestHitStop(0.08);
+            f.Host.Tick(0.04);
+            Assert.That(policy.Values.Count, Is.EqualTo(1));
+            f.Host.Tick(0.07);
+            Assert.That(policy.Values[1], Is.EqualTo(0.03).Within(1e-12));
+            f.Host.TrySubmit(SimCommand.Pause());
+            f.Host.Tick(1);
+            Assert.That(policy.Values.Count, Is.EqualTo(2));
+            Assert.That((f.Steps + f.Host.InterpolationFraction) * Step, Is.EqualTo(0.04).Within(1e-12));
+        }
+        [Test]
+        public void TrainingReset_RestoresFullAimBudgetAndKeepsScale()
+        {
+            var dash = new DashModel(new DashConfig(26, (1.5, 6.5), (0.04, 0.35), ((2, 2), (1.2, 1))),
+                new EntityId(Attempt("initial"), 0), new TypedEventBus());
+            var policy = new AimSlowdownPolicy(dash, 0.35, 2, (1, 3));
+            var f = new Fixture(policy, c => dash.ApplyAimCommand(c), true);
+            f.Host.Rooms.RegisterResetParticipant(policy);
+            dash.ApplyAimCommand(SimCommand.AimStart(400, 0));
+            for (int i = 0; i < 40; i++) f.Host.Tick(0.05);
+            var old = f.Run.Attempt;
+            f.Host.Rooms.RequestTrainingReset(ITrainingResetRequester.Reason.Button);
+            f.Host.Tick(0);
+            Assert.That(f.Run.Attempt, Is.Not.EqualTo(old));
+            dash.ResetTraining(f.Run.Attempt);
+            dash.ApplyAimCommand(SimCommand.AimStart(400, 0));
+            double before = f.Steps + f.Host.InterpolationFraction;
+            f.Host.Tick(0.05);
+            Assert.That((f.Steps + f.Host.InterpolationFraction - before) * Step,
+                Is.EqualTo(0.0175).Within(1e-12));
+            for (int i = 0; i < 39; i++) f.Host.Tick(0.05);
+            before = f.Steps + f.Host.InterpolationFraction;
+            f.Host.Tick(0.05);
+            Assert.That((f.Steps + f.Host.InterpolationFraction - before) * Step,
+                Is.EqualTo(0.05).Within(1e-12));
+        }
+        private sealed class RecordingPolicy : IAimTimePolicy
+        {
+            public readonly List<double> Values = new List<double>();
+            public double ConvertAdmittedSeconds(double seconds) { Values.Add(seconds); return seconds / 2; }
+        }
+        private sealed class Fixture : ISimulationLog, IIdGenerator
         {
             public readonly RunManager Run = new RunManager();
             public readonly TypedEventBus Bus = new TypedEventBus();
@@ -194,6 +243,21 @@ namespace Sandspire.Tests.Core
                 Host.SetRoomAttempt(Attempt("initial"));
                 Add(Phase.Movement, _ => Steps++);
             }
+            public Fixture(IAimTimePolicy policy, Action<SimCommand> aim, bool room)
+            {
+                Run = new RunManager(this);
+                var routes = new SimulationHost.CommandRoutes(static _ => { }, aim ?? (static _ => { }),
+                    static () => { });
+                Host = new SimulationHost(Run, Bus, this, new SimulationHost.CommandRoutes(routes, policy));
+                if (room)
+                {
+                    Run.StartRun(new RunStartRequest(42), new RunId("run"));
+                    Host.Rooms.Enter(1, recordedAttemptToken: "initial");
+                }
+                else Host.SetRoomAttempt(Attempt("initial"));
+                Add(Phase.Movement, _ => Steps++);
+            }
+            public string NewId() => "retry";
             public void Add(Phase phase, Action<double> step) => Host.RegisterParticipant(phase, new Participant(step));
             public void RecordCapacityOverflow(in SimulationCapacityOverflow overflow) => Overflow = overflow;
             public void RecordSimulationOverrun(double discardedSeconds) => Overrun += discardedSeconds;

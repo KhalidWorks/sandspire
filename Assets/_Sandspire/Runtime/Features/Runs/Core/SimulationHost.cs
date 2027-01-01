@@ -26,6 +26,7 @@ namespace Sandspire.Runs
             internal readonly Action Recenter;
             internal readonly IMeasurementProbe Probe;
             internal readonly Action ClearWalk;
+            internal readonly IAimTimePolicy AimTimePolicy;
 
             public CommandRoutes(Action<WalkIntent> walk, Action<SimCommand> aim, Action recenter,
                 IMeasurementProbe probe = null)
@@ -35,12 +36,18 @@ namespace Sandspire.Runs
                 Recenter = recenter ?? throw new ArgumentNullException(nameof(recenter));
                 Probe = probe;
                 ClearWalk = null;
+                AimTimePolicy = null;
             }
 
             // Lifecycle cleanup is separate from dispatching submitted walk commands.
             public CommandRoutes(CommandRoutes routes, Action clearWalk)
                 : this(routes.Walk, routes.Aim, routes.Recenter, routes.Probe) =>
-                ClearWalk = clearWalk ?? throw new ArgumentNullException(nameof(clearWalk));
+                (ClearWalk, AimTimePolicy) = (clearWalk ?? throw new ArgumentNullException(nameof(clearWalk)),
+                    routes.AimTimePolicy);
+
+            public CommandRoutes(CommandRoutes routes, IAimTimePolicy policy)
+                : this(routes.Walk, routes.Aim, routes.Recenter, routes.Probe) =>
+                (ClearWalk, AimTimePolicy) = (routes.ClearWalk, policy);
 
             internal bool IsValid => Walk != null && Aim != null && Recenter != null;
         }
@@ -50,7 +57,8 @@ namespace Sandspire.Runs
             _run = run ?? throw new ArgumentNullException(nameof(run));
             _bus = bus ?? throw new ArgumentNullException(nameof(bus));
             if (!routes.IsValid) throw new ArgumentException("Command routes are required.", nameof(routes));
-            _clock = new FixedStepClock(log);
+            _clock = new FixedStepClock(log, convertAdmittedSeconds:
+                routes.AimTimePolicy == null ? null : routes.AimTimePolicy.ConvertAdmittedSeconds);
             _probe = routes.Probe;
             _commands = new SimulationCommandQueue(log, routes);
             Rooms = new RoomAttemptLifecycle(run, this);
