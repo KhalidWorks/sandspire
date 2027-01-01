@@ -114,9 +114,10 @@ namespace Sandspire.Editor.Generators
             IDictionary<string, string> files, string module, string folder, string[] packages)
         {
             string name = Prefix + module;
-            string references = string.Concat(AssemblyReferences(module)
+            bool localization = HasLocalizationReferences(module, packages);
+            string references = string.Concat(AssemblyReferences(module, packages)
                 .OrderBy(reference => reference, StringComparer.Ordinal)
-                .Select((reference, index) => RenderReference(module, reference, index)));
+                .Select((reference, index) => RenderReference(module, reference, index, localization)));
             bool editorOnly = module is "Editor" or "Tests.Core" or "Tests.Editor";
             bool pure = Array.IndexOf(RuntimeModules, module) is >= 0 and < 12;
             string platforms = editorOnly ? "\"Editor\"" : "";
@@ -140,18 +141,29 @@ namespace Sandspire.Editor.Generators
             return ",\n \"precompiledReferences\": [" + string.Join(", ", targets) + "]";
         }
 
-        private static string RenderReference(string module, string reference, int index)
+        private static string RenderReference(string module, string reference, int index, bool localization)
         {
+            if (localization) return (index == 0 ? "\n  " : ",\n  ") + $"\"{reference}\"";
             if (index == 0) return $"\"{reference}\"";
             string separator = module == "Gameplay.Unity" && index % 4 == 2 ? ",\n  " : ", ";
             return $"{separator}\"{reference}\"";
         }
 
-        private static IEnumerable<string> AssemblyReferences(string module)
+        private static IEnumerable<string> AssemblyReferences(
+            string module, string[] packages)
         {
             var targets = Dependencies(module).Select(reference => Prefix + reference);
-            return module == "Gameplay.Unity" ? targets.Append("Unity.InputSystem") : targets;
+            if (module == "Gameplay.Unity") return targets.Append("Unity.InputSystem");
+            if (!HasLocalizationReferences(module, packages)) return targets;
+
+            return targets.Concat(ExternalReferences.Where(entry => entry.Consumer == Prefix + module &&
+                entry.Field == "references" && entry.Target is "Unity.Localization" or "Unity.ResourceManager")
+                .Select(entry => entry.Target));
         }
+
+        private static bool HasLocalizationReferences(string module, string[] packages) =>
+            (module is "UI" or "Editor") &&
+            packages.Contains("com.unity.localization") && packages.Contains("com.unity.addressables");
 
         private static void AddAssemblyInfo(IDictionary<string, string> files, string module, string folder)
         {
@@ -188,7 +200,9 @@ namespace Sandspire.Editor.Generators
                 else if (depth == dependenciesDepth) keys.Add(key);
             }
             return new[] { "com.unity.test-framework", "com.unity.ext.nunit",
-                "com.unity.test-framework.performance", NewtonsoftPackage }
+                "com.unity.test-framework.performance", NewtonsoftPackage,
+                "com.unity.localization",
+                "com.unity.addressables" }
                 .Where(keys.Contains).ToArray();
         }
 

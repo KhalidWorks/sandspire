@@ -28,3 +28,12 @@ Python distributions are supplied from the approved offline wheel inventory `/op
 - `referencing-0.37.0-py3-none-any.whl` — SHA-256 `381329a9f99628c9069361716891d34ad94af76e461dcb0335825aecc7692231`.
 - `rpds_py-2026.9.1-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl` — SHA-256 `addeda51556dac7c1a2f14cda62db8b621cd12afba3091d03a96c72932387eab`.
 - `typing_extensions-4.16.0-py3-none-any.whl` — SHA-256 `481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8`.
+
+## Unity Localization packages
+
+The Unity Package Registry supplies Localization 1.5.14, Addressables 2.11.2 and
+Scriptable Build Pipeline 3.0.3 under the Unity Companion License. See each
+package's LICENSE.md. Localization also bundles SmartFormat (MIT, copyright
+2011–2019 axuno gGmbH, Scott Rippey, Bernhard Millauer and other contributors).
+The MIT notice is supplied in Localization's Third Party Notices.md.
+Addressables and Scriptable Build Pipeline enter the lock as transitive dependencies.

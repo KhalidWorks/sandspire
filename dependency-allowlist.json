@@ -2,8 +2,8 @@
   "defaultRegistry": "https://packages.unity.com",
   "scopedRegistries": [],
   "p0LocalizationResolution": {
-    "manifestSha256": "6370dc405fc17d00111f8f75ffef2186744bbc44c6512b923f2fed0a0c311813",
-    "lockSha256": "692f001523d9753686a471b5c76960c35900e87b09bf4803ff1859fcc511ce01"
+    "manifestSha256": "f0df712df3db317f376739e6bd452d632a85ac04e578189b9f70f28880c6a09b",
+    "lockSha256": "392e839c3086770a3db298fc30e081270cfecd56330c9488d61a2041f54a58b4"
   },
   "notes": "ADR-0005: the pinned Unity editor resolves the direct Cinemachine 3.1.8 request to built-in 6.6.0.",
   "toolchain": {
