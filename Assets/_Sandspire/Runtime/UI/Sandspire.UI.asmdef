@@ -1,2 +1,6 @@
-{"name": "Sandspire.UI", "references": ["Sandspire.Contracts", "Sandspire.Foundation"],
+{"name": "Sandspire.UI", "references": [
+  "Sandspire.Contracts",
+  "Sandspire.Foundation",
+  "Unity.Localization",
+  "Unity.ResourceManager"],
  "includePlatforms": [], "autoReferenced": false, "overrideReferences": true, "noEngineReferences": false}
