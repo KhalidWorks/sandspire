@@ -7,7 +7,6 @@ from check_content_schemas import DIALECT
 from check_generated import BASELINE, check_baseline, digest
 VERSIONS = dict(schema_version=1, content_version=1, balance_version=7, generator_version=1, save_schema_version=2)
 BALANCE = b'{"balance_version": 7, "movement": 1, "walk": 2, "feel": 3}\n'
-
 class ContentManifestTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(self.enterContext(TemporaryDirectory()))
@@ -74,14 +73,15 @@ class ContentManifestTests(unittest.TestCase):
         self.assertEqual(self.output.read_bytes(), b'existing manifest')
     def test_baseline_detects_manifest_and_movement_drift(self):
         meta = self.output.with_suffix('.json.meta')
-        for path in (self.output, meta):
-            path.write_bytes(b'fixture artifact')
-        paths = (self.output, meta, self.source)
-        files = {p.relative_to(self.root).as_posix(): digest(p.read_bytes()) for p in paths}
+        self.cli('--write')
+        meta.write_bytes(b'fixture companion')
+        originals = {p: p.read_bytes() for p in (self.output, meta, self.source)}
+        files = {path.relative_to(self.root).as_posix(): digest(raw) for path, raw in originals.items()}
         (self.root / BASELINE).write_text(json.dumps({'files': files}), encoding='utf-8')
-        self.assertEqual(check_baseline(self.root), [])
-        for path in paths:
+        for path, original in originals.items():
+            self.assertEqual(check_baseline(self.root), [])
             path.write_bytes(b'drift')
-            self.assertIn(f'{path.relative_to(self.root)}: generated content differs', check_baseline(self.root))
+            self.assertEqual(check_baseline(self.root), [f'{path.relative_to(self.root)}: generated content differs'])
+            path.write_bytes(original)
 if __name__ == '__main__':
     unittest.main()
