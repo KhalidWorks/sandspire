@@ -14,9 +14,10 @@ namespace Sandspire.Movement.Core
         private double _rechargeSteps;
         private (double Target, double Travelled, int Steps) _travel;
         private Vec2 _direction;
-        private SimCommand? _buffer;
+        private (SimCommand Command, Vec2 Direction, double Distance)? _buffer;
         private bool? _pendingUnlimited;
 
+        internal RoomAttemptId Attempt => _player.Attempt;
         public bool IsAiming { get; private set; }
         public short AimX { get; private set; }
         public short AimY { get; private set; }
@@ -44,7 +45,9 @@ namespace Sandspire.Movement.Core
         public void RequestUnlimited(bool enabled) => _pendingUnlimited = enabled;
 
         // The host calls this at an executed input boundary, in FIFO order.
-        public void ApplyAimCommand(in SimCommand command)
+        public void ApplyAimCommand(in SimCommand command) => ApplyAimCommand(command, null);
+
+        internal void ApplyAimCommand(in SimCommand command, Vec2? direction)
         {
             switch (command.Kind)
             {
@@ -58,7 +61,7 @@ namespace Sandspire.Movement.Core
                     SetAim(false, command);
                     break;
                 case SimCommandKind.AimRelease when IsAiming:
-                    Release(command);
+                    Release(command, direction ?? new Vec2(command.AimX, command.AimY).Normalized);
                     break;
                 default:
                     Reject(command);
@@ -74,7 +77,7 @@ namespace Sandspire.Movement.Core
             _probe?.MarkApplied(command.SampleId, command.Kind);
         }
 
-        private void Release(in SimCommand command)
+        private void Release(in SimCommand command, Vec2 direction)
         {
             IsAiming = false;
             (AimX, AimY) = ((short)0, (short)0);
@@ -84,13 +87,14 @@ namespace Sandspire.Movement.Core
                 Reject(command);
                 return;
             }
+            double distance = DistanceForSwipe(command.AimX, command.AimY);
             if (!IsDashing && !_buffer.HasValue)
             {
-                StartDash(command);
+                StartDash(command, direction, distance);
                 return;
             }
-            if (_buffer.HasValue) _probe?.MarkReplaced(_buffer.Value.SampleId, command.SampleId);
-            _buffer = command;
+            if (_buffer.HasValue) _probe?.MarkReplaced(_buffer.Value.Command.SampleId, command.SampleId);
+            _buffer = (command, direction, distance);
         }
 
         // Call before ordered input on each executed step.
@@ -102,31 +106,33 @@ namespace Sandspire.Movement.Core
                 _pendingUnlimited = null;
             }
             if (IsDashing || !_buffer.HasValue) return;
-            var command = _buffer.Value;
+            var buffered = _buffer.Value;
             _buffer = null;
-            StartDash(command);
+            StartDash(buffered.Command, buffered.Direction, buffered.Distance);
         }
 
-        private void StartDash(in SimCommand command)
+        private void StartDash(in SimCommand command, Vec2 direction, double distance)
         {
             if (!IsUnlimited && Charges == 0)
             {
                 Reject(command);
                 return;
             }
-            var swipe = new Vec2(command.AimX, command.AimY);
-            double width = Math.Sqrt((double)command.AimX * command.AimX +
-                (double)command.AimY * command.AimY) / 4096;
-            double t = Math.Clamp((width - _config.SwipeFractions.Min) /
-                (_config.SwipeFractions.Max - _config.SwipeFractions.Min), 0, 1);
-            double distance = _config.Distances.Min + t * (_config.Distances.Max - _config.Distances.Min);
-            _direction = swipe.Normalized;
+            _direction = direction;
             _travel = (distance, 0, 0);
             if (!IsUnlimited) Charges--;
             AppliedDashId = new DashId(_player.Attempt, checked(_sequence++));
             AppliedDashSampleId = command.SampleId;
             _probe?.MarkApplied(command.SampleId, command.Kind);
             _events.Enqueue(TypedEventBus.Partition.Combat, new DashStarted(AppliedDashId, _player));
+        }
+
+        internal double DistanceForSwipe(short x, short y)
+        {
+            double width = Math.Sqrt((double)x * x + (double)y * y) / 4096;
+            double t = Math.Clamp((width - _config.SwipeFractions.Min) /
+                (_config.SwipeFractions.Max - _config.SwipeFractions.Min), 0, 1);
+            return _config.Distances.Min + t * (_config.Distances.Max - _config.Distances.Min);
         }
 
         public Vec2 TakeDashMotion(out double dashSeconds)
@@ -166,7 +172,7 @@ namespace Sandspire.Movement.Core
 
         public void ClearPendingInput()
         {
-            if (_buffer.HasValue) Reject(_buffer.Value);
+            if (_buffer.HasValue) Reject(_buffer.Value.Command);
             _buffer = null;
             IsAiming = false;
             (AimX, AimY) = ((short)0, (short)0);

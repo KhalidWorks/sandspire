@@ -91,7 +91,8 @@ namespace Sandspire.Content
                 data.Number("aim_refill_amount", 0, 60), data.Number("aim_refill_interval", 0.001, 60)),
             new AimAssistSettings(data.Number("aim_start_screen_fraction", 0, 1),
                 data.Number("aim_assist_angle", 0, 180),
-                data.Number("aim_assist_range", 0, 100)));
+                data.Number("aim_assist_range", 0, 100),
+                data.Integer("aim_assist_dwell_steps", 1, int.MaxValue)));
 
         private static CombatSettings Combat(ContentMappingInput data) => new CombatSettings(
             new DefenseSettings(data.Integer("initial_hearts", 1, 6), data.Integer("maximum_hearts", 1, 6),

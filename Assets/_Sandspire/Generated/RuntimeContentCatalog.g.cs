@@ -16,7 +16,7 @@ namespace Sandspire.Content
                     new B.WalkingMotion(4d, 32d, 48d),
                     (0.28d, 0d)),
                 new B.AimBudgetSettings(0.5d, 2d, 1d, 3d),
-                new B.AimAssistSettings(0.04d, 10d, 7d)),
+                new B.AimAssistSettings(0.04d, 10d, 7d, 1)),
              new B.CombatSettings(
                 new B.DefenseSettings(3, 6, 0.8d, 0.45d),
                 new B.HitSettings(60, 100, 0.35d, 5d),

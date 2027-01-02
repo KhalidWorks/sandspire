@@ -26,6 +26,7 @@ namespace Sandspire.Tests.Core
             ""enemy_hit_damage"":1,""projectile_damage"":2,""trap_damage"":1,""boss_heavy_damage"":3,""pit_damage"":2,
             ""shield_recoil_distance"":1,""walking_speed"":4,""walking_acceleration"":12,""walking_deceleration"":9,
             ""aim_start_screen_fraction"":0.75,""aim_assist_angle"":10,""aim_assist_range"":11,
+            ""aim_assist_dwell_steps"":2,
             ""chain_reaim_window"":0.25,""chain_air_hold"":0.5,""chain_kill_interval"":1.5,
             ""score_tiers"":[{""minimum_kills"":1,""multiplier"":1},{""minimum_kills"":2,""multiplier"":1.25},
             {""minimum_kills"":3,""multiplier"":1.5},{""minimum_kills"":4,""multiplier"":2},
@@ -128,6 +129,11 @@ namespace Sandspire.Tests.Core
             "dash_max_swipe_fraction", "between")]
         [TestCase(@"""dash_min_swipe_fraction"":0.05", @"""dash_min_swipe_fraction"":0.4",
             "dash_max_swipe_fraction", "minimum")]
+        [TestCase(@"""aim_assist_dwell_steps"":2,", "", "aim_assist_dwell_steps", "required")]
+        [TestCase("steps\":2", "steps\":0", "aim_assist_dwell_steps", "at least")]
+        [TestCase("steps\":2", "steps\":-1", "aim_assist_dwell_steps", "at least")]
+        [TestCase("steps\":2", "steps\":1.5", "aim_assist_dwell_steps", "integer")]
+        [TestCase("steps\":2", "steps\":2147483648", "aim_assist_dwell_steps", "between")]
         public void Load_RejectsInvalidBalanceWithDiagnostic(string from, string to, string path, string clue)
         {
             var result = new ContentLoader().Load<BalanceSettings>(new(Balance.Replace(from, to), Source));

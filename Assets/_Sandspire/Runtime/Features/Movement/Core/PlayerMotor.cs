@@ -7,7 +7,8 @@ namespace Sandspire.Movement.Core
 {
     public sealed class PlayerMotor : ISimulationStepParticipant, ITrainingResetParticipant, IMovementSettingsTarget
     {
-        private readonly DashModel _dash;
+        private readonly (DashModel Dash, AimAssist Assist) _aim;
+        private DashModel _dash => _aim.Dash;
         private readonly CollisionSweep _collision;
         private readonly ITrainingResetRequester _reset;
         private readonly PlayerMotorResetState _entry;
@@ -37,8 +38,15 @@ namespace Sandspire.Movement.Core
         public PlayerMotor(DashModel dash, ICollisionWorld world, ITrainingResetRequester reset,
             (PlayerMotorResetState Entry, float Gravity, float TerminalSpeed, float AirborneCarry,
                 int CandidateCapacity, (double HoldSeconds, float SlideSpeed) Wall) config)
+            : this((dash ?? throw new ArgumentNullException(nameof(dash)), null), world, reset, config) { }
+
+        public PlayerMotor((DashModel Dash, AimAssist Assist) aim, ICollisionWorld world,
+            ITrainingResetRequester reset,
+            (PlayerMotorResetState Entry, float Gravity, float TerminalSpeed, float AirborneCarry,
+                int CandidateCapacity, (double HoldSeconds, float SlideSpeed) Wall) config)
         {
-            _dash = dash ?? throw new ArgumentNullException(nameof(dash));
+            if (aim.Dash == null) throw new ArgumentNullException(nameof(aim));
+            _aim = aim;
             _reset = reset ?? throw new ArgumentNullException(nameof(reset));
             if (!(config.Entry.BoundsMin.X < config.Entry.BoundsMax.X) || config.CandidateCapacity < 0)
                 throw new ArgumentException("Entry state and candidate capacity are required.", nameof(config));
@@ -78,13 +86,19 @@ namespace Sandspire.Movement.Core
             BeginStep();
             if (command.Kind is SimCommandKind.AimCancel or SimCommandKind.AimRelease)
                 _walk.Intent = WalkIntent.Neutral;
-            _dash.ApplyAimCommand(command);
+            var assist = _aim.Assist;
+            bool release = command.Kind == SimCommandKind.AimRelease && _dash.IsAiming;
+            Vec2? direction = release ? assist?.ResolveRelease(_dash, _state.Position, _entry, command) : null;
+            _dash.ApplyAimCommand(command, direction);
+            if (release || command.Kind is SimCommandKind.AimStart or SimCommandKind.AimCancel)
+                assist?.Hide(_dash.AppliedAimSampleId);
         }
 
         public void ClearPendingInput()
         {
             _walk.Intent = WalkIntent.Neutral;
             _dash.ClearPendingInput();
+            _aim.Assist?.Hide(_dash.AppliedAimSampleId);
         }
 
         public void Step(double stepSeconds)
@@ -94,6 +108,7 @@ namespace Sandspire.Movement.Core
             _step.Segments = 0;
             if (_step.FallRequested) return;
             BeginStep();
+            _aim.Assist?.Publish(_dash, _state.Position, _entry);
             var dash = (Id: default(DashId), SampleId: default(InputSampleId));
             double remaining = _dash.IsDashing ? MoveDash(stepSeconds, out dash) : stepSeconds;
             if (remaining > 0) MoveBody(remaining, !dash.Id.IsValid);
@@ -110,6 +125,7 @@ namespace Sandspire.Movement.Core
         public void ResetTraining(RoomAttemptId attempt)
         {
             _dash.ResetTraining(attempt);
+            _aim.Assist?.Hide(default);
             RestoreEntry(attempt);
         }
 

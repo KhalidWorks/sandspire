@@ -125,9 +125,12 @@ namespace Sandspire.Content
             public double AimAssistAngle { get; }
             public double AimAssistRange { get; }
 
-            public AimAssistSettings(double aimStartScreenFraction, double aimAssistAngle, double aimAssistRange) =>
-                (AimStartScreenFraction, AimAssistAngle, AimAssistRange) =
-                    (aimStartScreenFraction, aimAssistAngle, aimAssistRange);
+            public int AimAssistDwellSteps { get; }
+
+            public AimAssistSettings(double aimStartScreenFraction, double aimAssistAngle, double aimAssistRange,
+                int aimAssistDwellSteps) =>
+                (AimStartScreenFraction, AimAssistAngle, AimAssistRange, AimAssistDwellSteps) =
+                    (aimStartScreenFraction, aimAssistAngle, aimAssistRange, aimAssistDwellSteps);
         }
 
         public readonly struct CombatSettings

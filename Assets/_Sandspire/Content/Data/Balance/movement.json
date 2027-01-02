@@ -52,6 +52,7 @@
   "aim_start_screen_fraction": 0.04,
   "aim_assist_angle": 10,
   "aim_assist_range": 7,
+  "aim_assist_dwell_steps": 1,
   "chain_reaim_window": 0.3,
   "chain_air_hold": 0.3,
   "chain_kill_interval": 1.5,
