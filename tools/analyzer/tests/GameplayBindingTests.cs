@@ -24,6 +24,48 @@ static class GameplayBindingTests
             }
         }
         """;
+    const string ColliderSource = """
+        using UnityEngine;
+        using UnityEngine.SceneManagement;
+        class FrozenGeometry
+        {
+            Vector3 Corner(BoxCollider box) =>
+                box.transform.TransformPoint(box.center + box.size * Mathf.Max(0f, 0.5f));
+            void Capture(Collider copy, Collider source)
+            {
+                var pose = source.transform;
+                copy.transform.SetPositionAndRotation(pose.position, pose.rotation);
+                copy.transform.localScale = pose.lossyScale;
+            }
+            void Reset((Vector3 Entry, bool Hit)[] targets)
+            { ref var target = ref targets[0]; target.Entry = Vector3.zero; }
+            int Query(Scene scene, PhysicsScene physics, RaycastHit[] hits) =>
+                scene.rootCount == 0 && physics != Physics.defaultPhysicsScene
+                    ? physics.Raycast(Vector3.zero, Vector3.up, hits, 1f, 1, QueryTriggerInteraction.Ignore) : 0;
+            Collider Copy(Collider source, Scene scene)
+            {
+                if (source is not (BoxCollider or SphereCollider or CapsuleCollider or MeshCollider)) return null;
+                var proxy = new GameObject("probe");
+                SceneManager.MoveGameObjectToScene(proxy, scene);
+                switch (source)
+                {
+                    case BoxCollider box:
+                        var b = proxy.AddComponent<BoxCollider>();
+                        (b.center, b.size) = (box.center, box.size); return b;
+                    case SphereCollider sphere:
+                        var s = proxy.AddComponent<SphereCollider>();
+                        (s.center, s.radius) = (sphere.center, sphere.radius); return s;
+                    case CapsuleCollider capsule:
+                        var c = proxy.AddComponent<CapsuleCollider>();
+                        (c.center, c.radius, c.height, c.direction) =
+                            (capsule.center, capsule.radius, capsule.height, capsule.direction); return c;
+                    default:
+                        var mesh = (MeshCollider)source; var m = proxy.AddComponent<MeshCollider>();
+                        (m.convex, m.sharedMesh) = (mesh.convex, mesh.sharedMesh); return m;
+                }
+            }
+        }
+        """;
     static readonly (string Source, string Rule, string Text)[] Cases =
     [
         (Source.Replace("Vector3 origin", "Vectro3 origin"), "DET901", "Vectro3"),
@@ -65,6 +107,7 @@ static class GameplayBindingTests
             StagedNewtonsoft_BindsBothCompilations(root);
             Environment.SetEnvironmentVariable(Refs, json);
             HostedGameplay_ReportsUnityDeferrals(root);
+            ColliderBinding(root);
             InvalidBinding_RemainsFatal(root, json);
         }
         finally
@@ -88,6 +131,31 @@ static class GameplayBindingTests
             deferred.Any(line => line.StartsWith("Assets/Adapter.cs:10: DET902 CS0019 ")) &&
             output.Split('\n').Any(line => line.TrimEnd() ==
                 $"Analyzer: {deferred.Length} diagnostics require Unity metadata"), output);
+    }
+    static void ColliderBinding(string root)
+    {
+        var (exit, output) = Analyze(root, Gameplay, ColliderSource);
+        Tests.Check(exit == 0 && output.Contains(": DET902 ") && !output.Contains(": DET901 "), output);
+        foreach (var (from, to, reason) in new[]
+        {
+            ("BoxCollider box) =>", "BoxColliderr box) =>", "BoxColliderr"),
+            ("box.center +", "box.centre +", "centre"),
+            ("Copy(Collider source", "Copy(object source", "requires pinned references"),
+            ("ref targets[0]", """ref targets["bad"]""", "CS0029"),
+            ("TransformPoint(", "TransformVector(", "TransformVector"),
+            ("pose.rotation);", "pose.position);", "CS1503"),
+            ("localScale = pose.lossyScale", "lossyScale = pose.localScale", "CS0200"),
+            ("scene.rootCount", "scene.RootCount", "RootCount"),
+            ("1f, 1, QueryTriggerInteraction.Ignore", "1f, 1, true", "CS1503"),
+            ("AddComponent<MeshCollider>()", "AddComponent<Mesh>()", "CS0311"),
+            ("capsule.direction);", "capsule.height);", "CS0029"),
+            ("Mathf.Max(0f, 0.5f)", "Mathf.Max(0f, 0.5f, 1f)", "CS1501"),
+        })
+        {
+            var (invalidExit, invalidOutput) = Analyze(root, Gameplay, ColliderSource.Replace(from, to));
+            Tests.Check(invalidExit == 1 && invalidOutput.Split('\n')
+                .Any(line => line.Contains(": DET901 ") && line.Contains(reason)), invalidOutput);
+        }
     }
     static void InvalidBinding_RemainsFatal(string root, string json)
     {

@@ -12,8 +12,9 @@ internal static class UnityApiNames
 {
     internal static bool HasUncertainBinding(SemanticModel model, SyntaxNode node)
     {
-        if (node is IdentifierNameSyntax { IsVar: true, Parent: VariableDeclarationSyntax declaration } &&
-            declaration.Type == node) return false;
+        if (node is IdentifierNameSyntax { IsVar: true } &&
+            (node.Parent is VariableDeclarationSyntax declaration && declaration.Type == node ||
+             node.Parent is RefTypeSyntax { Parent: VariableDeclarationSyntax })) return false;
         if (node is SimpleNameSyntax name && (IsProbeDetail(model.GetSymbolInfo(name).Symbol) ||
             IsUnqualified(name) && UncertainLookup(model, name))) return true;
         if (node is InvocationExpressionSyntax call && UncertainOverload(model, call)) return true;
@@ -33,6 +34,8 @@ internal static class UnityApiNames
         if (!DependsOnUnity(type) || IsNamePosition(expression.Parent)) return false;
         return expression.Parent switch
         {
+            PatternSyntax pattern when KnownColliderPattern(model, pattern) => false,
+            CastExpressionSyntax cast when KnownColliderCast(model, cast) => false,
             ConstantPatternSyntax => !FromSurface(model.GetSymbolInfo(expression).Symbol) ||
                 type.TypeKind != TypeKind.Enum,
             TupleTypeSyntax or TupleElementSyntax or ArrayTypeSyntax or
@@ -44,6 +47,17 @@ internal static class UnityApiNames
             _ => true
         };
     }
+
+    static bool KnownColliderPattern(SemanticModel model, PatternSyntax pattern) =>
+        model.GetOperation(pattern) is IPatternOperation operation &&
+        IsCollider(operation.InputType) && IsCollider(operation.NarrowedType) &&
+        operation is ITypePatternOperation or IDeclarationPatternOperation;
+
+    static bool KnownColliderCast(SemanticModel model, CastExpressionSyntax cast) =>
+        IsCollider(model.GetTypeInfo(cast.Expression).Type) && IsCollider(model.GetTypeInfo(cast.Type).Type);
+
+    static bool IsCollider(ITypeSymbol type) => FromSurface(type) && type.Name is
+        "Collider" or "BoxCollider" or "SphereCollider" or "CapsuleCollider" or "MeshCollider";
 
     static bool IsNamePosition(SyntaxNode context) => context is
         QualifiedNameSyntax or AliasQualifiedNameSyntax or UsingDirectiveSyntax or AttributeSyntax or
@@ -172,7 +186,8 @@ internal static class UnityApiNames
     {
         if (type is IArrayTypeSymbol array) return GameplayValue(array.ElementType);
         if (type is not INamedTypeSymbol named) return false;
-        if (FromSurface(named) && named.Name is "Vector2" or "Vector3" or "Rect" or "Collider" or "Transform" or
+        if (IsCollider(named)) return true;
+        if (FromSurface(named) && named.Name is "Vector2" or "Vector3" or "Rect" or "Mesh" or "Transform" or
             "Pose" or "Bounds" or "LayerMask" or "Quaternion" or "RaycastHit" or "PhysicsScene" or "Scene" or
             "QueryTriggerInteraction") return true;
         return !named.IsUnboundGenericType && named.TypeArguments.Any(t =>
@@ -241,6 +256,7 @@ internal static class UnityApiNames
     }
 
     static bool KnownArgument(SemanticModel model, InvocationExpressionSyntax call) =>
-        model.GetSymbolInfo(call).Symbol is IMethodSymbol
-            { Name: "DontDestroyOnLoad" or "Destroy" or "FromAsyncOperation" } method && FromSurface(method);
+        model.GetSymbolInfo(call).Symbol is IMethodSymbol method && FromSurface(method) &&
+        (method.Name is "DontDestroyOnLoad" or "Destroy" or "FromAsyncOperation" ||
+         method is { Name: "MoveGameObjectToScene", ContainingType.Name: "SceneManager" });
 }

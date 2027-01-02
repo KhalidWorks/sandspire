@@ -50,6 +50,8 @@ internal static class UnityBindingSurface
                 public static int Abs(int value) => throw null;
                 public static float Clamp01(float value) => throw null;
                 public static float Min(float a, float b) => throw null;
+                public static float Max(float a, float b) => throw null;
+                public static int Max(int a, int b) => throw null;
                 public static bool Approximately(float a, float b) => throw null;
             }
             public static class Time
@@ -202,7 +204,16 @@ internal static class UnityBindingSurface
             public struct Pose { public Vector3 position; public Quaternion rotation; }
             public struct LayerMask { public int value { get; set; } }
             public struct Bounds { public Vector3 size { get; set; } }
-            public class Transform : Component { public Vector3 position { get; set; } }
+            public class Transform : Component
+            {
+                public Vector3 position { get; set; }
+                public Quaternion rotation { get; set; }
+                public Vector3 localScale { get; set; }
+                public Vector3 lossyScale => throw null;
+                public Vector3 TransformPoint(Vector3 position) => throw null;
+                public void SetPositionAndRotation(Vector3 position, Quaternion rotation) => throw null;
+            }
+            public sealed class Mesh : Object { private Mesh() { } }
             public class Collider : Component
             {
                 public bool enabled { get; set; }
@@ -210,6 +221,19 @@ internal static class UnityBindingSurface
                 public Bounds bounds => throw null;
                 public Vector3 ClosestPoint(Vector3 position) => throw null;
             }
+            public class BoxCollider : Collider
+            { public Vector3 center { get; set; } public Vector3 size { get; set; } }
+            public class SphereCollider : Collider
+            { public Vector3 center { get; set; } public float radius { get; set; } }
+            public class CapsuleCollider : Collider
+            {
+                public Vector3 center { get; set; }
+                public float radius { get; set; }
+                public float height { get; set; }
+                public int direction { get; set; }
+            }
+            public class MeshCollider : Collider
+            { public bool convex { get; set; } public Mesh sharedMesh { get; set; } }
             public struct RaycastHit
             {
                 public Collider collider => throw null;
@@ -218,11 +242,19 @@ internal static class UnityBindingSurface
                 public float distance { get; set; }
             }
             public enum QueryTriggerInteraction { UseGlobal, Ignore, Collide }
-            public static class Physics { public static void SyncTransforms() => throw null; }
+            public static class Physics
+            {
+                public static PhysicsScene defaultPhysicsScene => throw null;
+                public static void SyncTransforms() => throw null;
+            }
             public struct PhysicsScene
             {
                 private int storage;
                 public bool IsValid() => throw null;
+                public static bool operator ==(PhysicsScene lhs, PhysicsScene rhs) => throw null;
+                public static bool operator !=(PhysicsScene lhs, PhysicsScene rhs) => throw null;
+                public int Raycast(Vector3 origin, Vector3 direction, RaycastHit[] raycastHits,
+                    float maxDistance, int layerMask, QueryTriggerInteraction queryTriggerInteraction) => throw null;
                 public int OverlapSphere(Vector3 position, float radius, Collider[] results, int layerMask,
                     QueryTriggerInteraction queryTriggerInteraction) => throw null;
                 public int SphereCast(Vector3 origin, float radius, Vector3 direction, RaycastHit[] results,
@@ -235,10 +267,15 @@ internal static class UnityBindingSurface
             {
                 private int storage;
                 public bool IsValid() => throw null;
+                public int rootCount => throw null;
                 public bool isLoaded => throw null;
                 public GameObject[] GetRootGameObjects() => throw null;
                 public static bool operator ==(Scene a, Scene b) => throw null;
                 public static bool operator !=(Scene a, Scene b) => throw null;
+            }
+            public static class SceneManager
+            {
+                public static void MoveGameObjectToScene(GameObject go, Scene scene) => throw null;
             }
             public static class PhysicsSceneExtensions
             {
