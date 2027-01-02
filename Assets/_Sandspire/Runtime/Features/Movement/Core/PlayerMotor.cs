@@ -19,6 +19,8 @@ namespace Sandspire.Movement.Core
         private (Vec2 Position, Vec2 Velocity, Motion Motion, SupportContact Support) _state;
         private (WalkConfig Config, WalkIntent Intent) _walk;
 
+        private WallAttachment _wall;
+
         public MotorSnapshot Current => _snapshots.Current;
         public SupportContact Support => _state.Support;
         // Views are valid until the next movement step or reset.
@@ -29,6 +31,12 @@ namespace Sandspire.Movement.Core
         public PlayerMotor(DashModel dash, ICollisionWorld world, ITrainingResetRequester reset,
             (PlayerMotorResetState Entry, float Gravity, float TerminalSpeed, float AirborneCarry,
                 int CandidateCapacity) config)
+            : this(dash, world, reset, (config.Entry, config.Gravity, config.TerminalSpeed,
+                config.AirborneCarry, config.CandidateCapacity, (1.2, 2f))) { }
+
+        public PlayerMotor(DashModel dash, ICollisionWorld world, ITrainingResetRequester reset,
+            (PlayerMotorResetState Entry, float Gravity, float TerminalSpeed, float AirborneCarry,
+                int CandidateCapacity, (double HoldSeconds, float SlideSpeed) Wall) config)
         {
             _dash = dash ?? throw new ArgumentNullException(nameof(dash));
             _reset = reset ?? throw new ArgumentNullException(nameof(reset));
@@ -38,6 +46,7 @@ namespace Sandspire.Movement.Core
             ValidateRate(config.TerminalSpeed, nameof(config.TerminalSpeed));
             ValidateRate(config.AirborneCarry, nameof(config.AirborneCarry));
             if (config.TerminalSpeed == 0) throw new ArgumentOutOfRangeException(nameof(config.TerminalSpeed));
+            _wall = new WallAttachment(config.Wall.HoldSeconds, config.Wall.SlideSpeed);
             _entry = config.Entry;
             _air = (config.Gravity, config.TerminalSpeed, config.AirborneCarry);
             _collision = new CollisionSweep(new MotorGeometryWorld(world, config.CandidateCapacity));
@@ -67,7 +76,7 @@ namespace Sandspire.Movement.Core
                 return;
             }
             BeginStep();
-            if (command.Kind is SimCommandKind.AimStart or SimCommandKind.AimCancel or SimCommandKind.AimRelease)
+            if (command.Kind is SimCommandKind.AimCancel or SimCommandKind.AimRelease)
                 _walk.Intent = WalkIntent.Neutral;
             _dash.ApplyAimCommand(command);
         }
@@ -87,7 +96,7 @@ namespace Sandspire.Movement.Core
             BeginStep();
             var dash = (Id: default(DashId), SampleId: default(InputSampleId));
             double remaining = _dash.IsDashing ? MoveDash(stepSeconds, out dash) : stepSeconds;
-            if (remaining > 0) MoveBody((float)remaining, !dash.Id.IsValid);
+            if (remaining > 0) MoveBody(remaining, !dash.Id.IsValid);
             _dash.EndStep();
             _step.Begun = false;
             _snapshots = (Current, new MotorSnapshot(_state.Position, _state.Velocity, _state.Motion, dash));
@@ -113,12 +122,14 @@ namespace Sandspire.Movement.Core
 
         private double MoveDash(double stepSeconds, out (DashId Id, InputSampleId SampleId) dash)
         {
+            _wall.Detach();
+            _state.Support = GroundSupport(_state.Support);
             Vec2 requested = _dash.TakeDashMotion(out double used);
             dash = default;
             if (!TrySweep(requested, out var result))
             {
                 _dash.StopDash();
-                _state.Motion = ContactMotion(_state.Support, default);
+                _state.Motion = ContactMotion(_state.Support);
                 _state.Velocity = Vec2.Zero;
                 return 0;
             }
@@ -129,35 +140,79 @@ namespace Sandspire.Movement.Core
                 _dash.StopDash();
                 used *= result.Barrier.TimeOfImpact;
             }
-            _state.Support = _dash.IsDashing ? default : ReachedSupport(result);
-            _state.Motion = _dash.IsDashing ? Motion.Dashing : ContactMotion(_state.Support, result.Barrier);
+            _state.Support = _dash.IsDashing ? default : ReachedSupport(result, requested);
+            _state.Motion = _dash.IsDashing ? Motion.Dashing : ContactMotion(_state.Support);
             _state.Velocity = _dash.DashVelocity;
             return _dash.IsDashing ? 0 : Math.Max(0, stepSeconds - used);
         }
 
-        private void MoveBody(float seconds, bool allowWalk)
+        private void MoveBody(double elapsed, bool allowWalk)
         {
             SupportContact support = _state.Support;
             if (support.HasSupport && !TryProbeSupport(out support)) return;
+            if (WallAttachment.IsWall(support))
+            {
+                MoveAlongWall(support, elapsed);
+                return;
+            }
+
+            ClearLostWall(support);
+            float seconds = (float)elapsed;
             Vec2 velocity = support.HasSupport
                 ? GroundVelocity(support.Normal, seconds, allowWalk)
                 : FallVelocity(seconds);
             Vec2 carry = support.StepDisplacement * (seconds / (float)FixedStepClock.StepSeconds);
-            if (!TrySweep(velocity * seconds + carry, out var result)) return;
-            PublishMotion(result.Displacement, default, default);
-            _state.Support = ReachedSupport(result);
-            _state.Motion = ContactMotion(_state.Support, result.Barrier);
-            velocity = DepartureVelocity(velocity, support);
-            if (result.Barrier.HasHit) velocity = RemoveInward(velocity, result.Barrier.Normal);
-            if (_state.Support.HasSupport) velocity = RemoveInward(velocity, _state.Support.Normal);
-            _state.Velocity = velocity;
+            Vec2 requested = velocity * seconds + carry;
+            if (!TrySweep(requested, out var result)) return;
+            _state.Support = ReachedSupport(result, support.HasSupport ? Vec2.Zero : requested);
+            if (!WallAttachment.IsWall(_state.Support))
+            {
+                CompleteBodyMotion(result, DepartureVelocity(velocity, support));
+                return;
+            }
+
+            CompleteBodyMotion(result, Vec2.Zero);
+            double remaining = elapsed * (1 - (double)result.Barrier.TimeOfImpact);
+            if (remaining > 0 && _step.Segments < _segments.Length) MoveAlongWall(_state.Support, remaining);
         }
 
         private bool TryProbeSupport(out SupportContact support)
         {
             bool complete = TrySweep(Vec2.Zero, out var result);
             support = GroundSupport(result.Support);
+            if (!support.HasSupport && WallAttachment.Matches(_state.Support, result.Support))
+                support = result.Support;
             return complete;
+        }
+
+        private void ClearLostWall(SupportContact support)
+        {
+            if (!WallAttachment.IsWall(_state.Support)) return;
+            if (!support.HasSupport) _state.Velocity += CarryVelocity(_state.Support);
+            _wall.Detach();
+            _state.Support = default;
+            _state.Motion = Motion.Airborne;
+        }
+
+        private void MoveAlongWall(SupportContact support, double seconds)
+        {
+            // Commit the timer only once the sweep and its endpoint query are complete.
+            var wall = _wall;
+            Vec2 requested = wall.Advance(support, seconds, out Vec2 velocity);
+            if (!TrySweep(requested, out var result)) return;
+
+            _state.Support = ReachedSupport(result, requested, support);
+            if (!WallAttachment.Matches(support, _state.Support)) wall.Detach();
+            _wall = wall;
+            CompleteBodyMotion(result, DepartureVelocity(velocity, support));
+        }
+
+        private void CompleteBodyMotion(CollisionSweep.Result result, Vec2 velocity)
+        {
+            PublishMotion(result.Displacement, default, default);
+            _state.Motion = ContactMotion(_state.Support);
+            if (result.Barrier.HasHit) velocity = RemoveInward(velocity, result.Barrier.Normal);
+            _state.Velocity = _state.Support.HasSupport ? RemoveInward(velocity, _state.Support.Normal) : velocity;
         }
 
         private Vec2 DepartureVelocity(Vec2 velocity, SupportContact support)
@@ -205,6 +260,13 @@ namespace Sandspire.Movement.Core
             _segments[_step.Segments++] = new MotorMotionSegment(start, _state.Position, dash, sample);
         }
 
+        private static SupportContact ReachedSupport(CollisionSweep.Result result, Vec2 requested,
+            SupportContact attached = default)
+        {
+            var ground = ReachedSupport(result);
+            return ground.HasSupport ? ground : WallAttachment.Resolve(result, requested, attached);
+        }
+
         private static SupportContact ReachedSupport(CollisionSweep.Result result)
         {
             var support = GroundSupport(result.Support);
@@ -215,10 +277,10 @@ namespace Sandspire.Movement.Core
         private static SupportContact GroundSupport(SupportContact support) =>
             support.HasSupport && support.Normal.Y > 0 ? support : default;
 
-        private static Motion ContactMotion(SupportContact support, CollisionBarrier barrier)
+        private static Motion ContactMotion(SupportContact support)
         {
-            if (support.HasSupport) return Motion.Grounded;
-            return barrier.HasHit && barrier.Normal.X != 0 ? Motion.WallContact : Motion.Airborne;
+            if (WallAttachment.IsWall(support)) return Motion.WallContact;
+            return support.HasSupport ? Motion.Grounded : Motion.Airborne;
         }
 
         private static Vec2 RemoveInward(Vec2 velocity, Vec2 normal) =>
@@ -232,8 +294,9 @@ namespace Sandspire.Movement.Core
 
         private void RestoreEntry(RoomAttemptId attempt)
         {
+            _wall.Detach();
             var support = GroundSupport(_entry.SupportFor(attempt));
-            _state = (_entry.Position, _entry.Velocity, ContactMotion(support, default), support);
+            _state = (_entry.Position, _entry.Velocity, ContactMotion(support), support);
             var snapshot = new MotorSnapshot(_state.Position, _state.Velocity, _state.Motion, default);
             _snapshots = (snapshot, snapshot);
             _walk.Intent = WalkIntent.Neutral;
