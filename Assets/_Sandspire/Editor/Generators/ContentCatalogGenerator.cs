@@ -136,7 +136,8 @@ namespace Sandspire.Editor.Generators
                 "                new B.AimBudgetSettings(" +
                 $"{Numbers(aim.AimTimeScale, aim.AimBudget, aim.AimRefillAmount, aim.AimRefillInterval)}),\n" +
                 "                new B.AimAssistSettings(" +
-                $"{Numbers(assist.AimStartScreenFraction, assist.AimAssistAngle, assist.AimAssistRange)}))";
+                $"{Numbers(assist.AimStartScreenFraction, assist.AimAssistAngle, assist.AimAssistRange)}, " +
+                $"{assist.AimAssistDwellSteps.ToString(CultureInfo.InvariantCulture)}))";
         }
 
         private static string Dash(B.DashSettings settings)

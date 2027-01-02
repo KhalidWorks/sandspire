@@ -46,6 +46,7 @@
     "aim_start_screen_fraction",
     "aim_assist_angle",
     "aim_assist_range",
+    "aim_assist_dwell_steps",
     "chain_reaim_window",
     "chain_air_hold",
     "chain_kill_interval",
@@ -133,6 +134,9 @@
     "aim_start_screen_fraction": {"type": "number", "minimum": 0, "maximum": 1, "description": "Fraction of screen width. Initial 0.04."},
     "aim_assist_angle": {"type": "number", "minimum": 0, "maximum": 180, "description": "Degrees. Initial 10."},
     "aim_assist_range": {"type": "number", "minimum": 0, "maximum": 100, "description": "World units. Initial 7."},
+    "aim_assist_dwell_steps": {
+      "type": "integer", "minimum": 1, "maximum": 2147483647, "description": "Continuous 120 Hz publication steps."
+    },
     "chain_reaim_window": {"type": "number", "minimum": 0, "maximum": 60, "description": "Seconds. Initial 0.30."},
     "chain_air_hold": {"type": "number", "minimum": 0, "maximum": 60, "description": "Seconds. Initial 0.30."},
     "chain_kill_interval": {"type": "number", "minimum": 0, "maximum": 60, "description": "Seconds. Initial 1.5."},

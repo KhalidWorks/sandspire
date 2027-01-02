@@ -26,6 +26,7 @@ namespace Sandspire.Tests.Editor
  ""projectile_damage"":3,""trap_damage"":4,""boss_heavy_damage"":5,""pit_damage"":6,""shield_recoil_distance"":5,
  ""walking_speed"":4.75,""walking_acceleration"":34,""walking_deceleration"":45,""aim_start_screen_fraction"":0.05,
  ""aim_assist_angle"":11,""aim_assist_range"":8,""chain_reaim_window"":0.4,""chain_air_hold"":0.5,
+ ""aim_assist_dwell_steps"":3,
  ""chain_kill_interval"":1.6,""score_tiers"":[{""minimum_kills"":2,""multiplier"":1.1},
  {""minimum_kills"":4,""multiplier"":1.6},{""minimum_kills"":6,""multiplier"":2.1},
  {""minimum_kills"":9,""multiplier"":3.1},{""minimum_kills"":13,""multiplier"":4.1}],
@@ -40,6 +41,7 @@ namespace Sandspire.Tests.Editor
             Assert.That(rendered, Does.Contain("{ 0.15d, 0.12d }, 1").And.Contain("{ 0.6d, 0.35d, 0.5d }, 2"));
             Assert.That(rendered, Does.Contain("{ (52, 89), (71, 99), (51, 92), (83, 98) }, 3"));
             Assert.That(rendered, Does.Contain("ChargeMode.Unlimited, TrainingFeelSettings.ChargeMode.Charged }, 1"));
+            Assert.That(rendered, Does.Contain("AimAssistSettings(0.05d, 11d, 8d, 3)"));
             string path = Path.Combine(FoundationGenerator.ProjectRoot, ContentCatalogGenerator.BalanceSource);
             var read = new ContentLoader().Load<BalanceSettings>(new ContentLoadRequest(File.ReadAllText(path), path));
             Assert.That(read.TryGetValue(out var balance), Is.True, read.Message);
