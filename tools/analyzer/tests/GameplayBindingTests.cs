@@ -141,6 +141,7 @@ static class GameplayBindingTests
             ("BoxCollider box) =>", "BoxColliderr box) =>", "BoxColliderr"),
             ("box.center +", "box.centre +", "centre"),
             ("Copy(Collider source", "Copy(object source", "requires pinned references"),
+            ("ref targets[0]", """ref targets["bad"]""", "CS0029"),
             ("TransformPoint(", "TransformVector(", "TransformVector"),
             ("pose.rotation);", "pose.position);", "CS1503"),
             ("localScale = pose.lossyScale", "lossyScale = pose.localScale", "CS0200"),

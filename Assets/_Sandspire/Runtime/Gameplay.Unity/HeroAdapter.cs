@@ -33,6 +33,7 @@ namespace Sandspire.Gameplay.Unity
                 !(offsets.Min.X < offsets.Max.X) || !(offsets.Min.Y < offsets.Max.Y))
                 throw new ArgumentException("Body bounds must be finite and have positive extent.", nameof(offsets));
             (_root, _plane, _offsets) = (root, plane, offsets);
+            Snapshots = default;
         }
 
         public (Vec2 Min, Vec2 Max) ReadCollisionBounds()
@@ -67,10 +68,15 @@ namespace Sandspire.Gameplay.Unity
                 maxX = Mathf.Max(maxX, offset.x);
                 maxY = Mathf.Max(maxY, offset.y);
             }
+            ValidateBounds(minX, minY, maxX, maxY);
+            return (new Vec2(minX, minY), new Vec2(maxX, maxY));
+        }
+
+        private static void ValidateBounds(float minX, float minY, float maxX, float maxY)
+        {
             if (!float.IsFinite(minX) || !float.IsFinite(minY) || !float.IsFinite(maxX) || !float.IsFinite(maxY) ||
                 !(minX < maxX) || !(minY < maxY))
                 throw new ArgumentException("Body bounds must be finite and have positive extent.");
-            return (new Vec2(minX, minY), new Vec2(maxX, maxY));
         }
 
         private void EnsureInitialized()
