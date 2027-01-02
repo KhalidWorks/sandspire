@@ -29,10 +29,9 @@ namespace Sandspire.Tests.Core {
                 Assert.That(bounds.Max, Is.EqualTo(new Vec2(4.5f, 6.5f)));
                 Assert.That(go.transform.position, Is.EqualTo(new Vector3(13, 24, 30)));
             } finally { Object.DestroyImmediate(go); } }
-        [Test] public void CompletedSnapshots_PreserveDashAttributionUntilReset() {
-            var go = new GameObject("Hero");
+        [Test] public void CompletedSnapshots_PreserveDashAttributionUntilReset() { var go = new GameObject("Hero");
             try { var adapter = go.AddComponent<HeroAdapter>();
-                adapter.Initialize(go.transform, go.AddComponent<BoxCollider>(), Pose.identity);
+                adapter.Initialize(go.transform, Pose.identity, (new Vec2(-1, -2), new Vec2(1, 2)));
                 var id = new DashId(new RoomAttemptId(new RoomInstanceId(new RunId("run"), 1), "entry"), 1);
                 var first = new MotorSnapshot(default, default, MotorSnapshot.Motion.Dashing,
                     (id, new InputSampleId(7)));
@@ -43,11 +42,12 @@ namespace Sandspire.Tests.Core {
                 adapter.ApplySnapshots(new MotorRenderSnapshots(first, terminal, 0));
                 Assert.That(adapter.Snapshots.Previous.DashId, Is.EqualTo(id));
                 Assert.That(adapter.Snapshots.Current.DashId, Is.EqualTo(id));
-                Assert.That(adapter.Snapshots.Current.DashSampleId.Value, Is.EqualTo(8UL));
+                Assert.That((adapter.Snapshots.Previous.DashSampleId.Value,
+                    adapter.Snapshots.Current.DashSampleId.Value), Is.EqualTo((7UL, 8UL)));
                 var reset = new MotorSnapshot(default, default, MotorSnapshot.Motion.Grounded, default);
                 adapter.ApplySnapshots(new MotorRenderSnapshots(reset, reset, 0));
-                Assert.That(adapter.Snapshots.Previous.DashId.IsValid, Is.False);
-                Assert.That(adapter.Snapshots.Current.DashSampleId.IsValid, Is.False);
+                Assert.That((adapter.Snapshots.Previous.DashId.IsValid, adapter.Snapshots.Current.DashSampleId.IsValid),
+                    Is.EqualTo((false, false)));
             } finally { Object.DestroyImmediate(go); }
         } }
 }

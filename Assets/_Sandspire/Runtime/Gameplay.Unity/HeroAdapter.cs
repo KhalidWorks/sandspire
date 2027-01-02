@@ -19,8 +19,20 @@ namespace Sandspire.Gameplay.Unity
             if (!float.IsFinite(plane.position.sqrMagnitude) ||
                 !Mathf.Approximately(Quaternion.Dot(plane.rotation, plane.rotation), 1f))
                 throw new ArgumentException("Supply a finite plane with unit rotation.", nameof(plane));
-            _offsets = CalculateOffsets(root, body, plane);
-            (_root, _plane) = (root, plane);
+            Initialize(root, plane, CalculateOffsets(root, body, plane));
+        }
+
+        public void Initialize(Transform root, Pose plane, (Vec2 Min, Vec2 Max) offsets)
+        {
+            if (!root) throw new ArgumentNullException(nameof(root));
+            if (!float.IsFinite(plane.position.sqrMagnitude) ||
+                !Mathf.Approximately(Quaternion.Dot(plane.rotation, plane.rotation), 1f))
+                throw new ArgumentException("Supply a finite plane with unit rotation.", nameof(plane));
+            if (!float.IsFinite(offsets.Min.X) || !float.IsFinite(offsets.Min.Y) ||
+                !float.IsFinite(offsets.Max.X) || !float.IsFinite(offsets.Max.Y) ||
+                !(offsets.Min.X < offsets.Max.X) || !(offsets.Min.Y < offsets.Max.Y))
+                throw new ArgumentException("Body bounds must be finite and have positive extent.", nameof(offsets));
+            (_root, _plane, _offsets) = (root, plane, offsets);
         }
 
         public (Vec2 Min, Vec2 Max) ReadCollisionBounds()
