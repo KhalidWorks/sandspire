@@ -156,7 +156,7 @@ namespace Sandspire.Movement.Core
                 return;
             }
 
-            ClearLostWall();
+            ClearLostWall(support);
             float seconds = (float)elapsed;
             Vec2 velocity = support.HasSupport
                 ? GroundVelocity(support.Normal, seconds, allowWalk)
@@ -185,9 +185,10 @@ namespace Sandspire.Movement.Core
             return complete;
         }
 
-        private void ClearLostWall()
+        private void ClearLostWall(SupportContact support)
         {
             if (!WallAttachment.IsWall(_state.Support)) return;
+            if (!support.HasSupport) _state.Velocity += CarryVelocity(_state.Support);
             _wall.Detach();
             _state.Support = default;
             _state.Motion = Motion.Airborne;
@@ -203,7 +204,7 @@ namespace Sandspire.Movement.Core
             _state.Support = ReachedSupport(result, requested, support);
             if (!WallAttachment.Matches(support, _state.Support)) wall.Detach();
             _wall = wall;
-            CompleteBodyMotion(result, velocity);
+            CompleteBodyMotion(result, DepartureVelocity(velocity, support));
         }
 
         private void CompleteBodyMotion(CollisionSweep.Result result, Vec2 velocity)

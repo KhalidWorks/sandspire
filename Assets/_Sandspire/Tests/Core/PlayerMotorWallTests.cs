@@ -16,19 +16,22 @@ namespace Sandspire.Tests.Core
             Assert.That(rig.Motor.Current.State, Is.EqualTo(Motion.WallContact));
             Assert.That(rig.Motor.Current.Position.Y, Is.EqualTo(1));
             Assert.That(rig.Dash.Charges, Is.EqualTo(1));
-            rig.Step();
-            Assert.That(rig.Motor.Current.Position.Y, Is.EqualTo(1 - 3 * Dt / 2).Within(1e-6));
+            rig.Step(); Assert.That(rig.Motor.Current.Position.Y, Is.EqualTo(1 - 3 * Dt / 2).Within(1e-6));
             for (int i = 97; i < 192; i++) rig.Step();
             Assert.That(rig.Dash.Charges, Is.EqualTo(2));
         }
-        [Test] public void WallContact_DetachesOnContactLossOrLanding()
+        [TestCase(false)]
+        [TestCase(true)] public void WallContact_DetachesOnContactLossOrLanding(bool loseDuringSlide)
         {
             var rig = new Rig(3 * Dt); rig.Step(1); rig.Step(); rig.Step();
-            rig.Wall = false; rig.Step();
+            rig.WallTravel = -0.025f; rig.WallBottom = loseDuringSlide ? 1 : -10; rig.Step();
+            if (!loseDuringSlide) { rig.Wall = false; rig.Step(); }
             Assert.That(rig.Motor.Current.State, Is.EqualTo(Motion.Airborne));
-            rig.Wall = true; rig.Step(2);
-            float y = rig.Motor.Current.Position.Y;
-            rig.Step(); rig.Step();
+            Assert.That(rig.Motor.Current.Velocity.X, Is.EqualTo(-1.5f).Within(1e-6));
+            rig.Wall = false; rig.Step();
+            Assert.That(rig.Motor.Current.Velocity.X, Is.EqualTo(-1.5f).Within(1e-6));
+            rig.Wall = true; rig.WallTravel = 0; rig.WallBottom = -10; rig.Step(2);
+            float y = rig.Motor.Current.Position.Y; rig.Step(); rig.Step();
             Assert.That(rig.Motor.Current.Position.Y, Is.EqualTo(y));
             rig.Floor = y; rig.Step();
             Assert.That(rig.Motor.Current.State, Is.EqualTo(Motion.Grounded));
@@ -37,8 +40,7 @@ namespace Sandspire.Tests.Core
         {
             var rig = new Rig(); rig.Step(1); rig.Step(2, 0);
             Assert.That(rig.Motor.Current.State, Is.EqualTo(Motion.WallContact));
-            rig.Step(3, -4096);
-            Assert.That(rig.Dash.Charges, Is.Zero);
+            rig.Step(3, -4096); Assert.That(rig.Dash.Charges, Is.Zero);
             Assert.That(rig.Motor.Current.State, Is.EqualTo(Motion.Dashing));
             var segment = rig.Motor.Segments[0]; Assert.That(segment.End, Is.EqualTo(rig.Motor.Current.Position));
             Assert.That(segment.SampleId.Value, Is.EqualTo(3UL));
@@ -56,16 +58,13 @@ namespace Sandspire.Tests.Core
             rig.Step();
             if (clear) rig.Motor.ApplyWalkIntent(WalkIntent.Neutral);
             rig.Floor = rig.Motor.Current.Position.Y; rig.Step();
-            rig.Incomplete = true; rig.Step();
-            Assert.That(rig.Motor.Segments.Length, Is.Zero);
-            rig.Incomplete = false; rig.Step();
-            Assert.That(rig.Dash.Charges, Is.Zero);
+            rig.Incomplete = true; rig.Step(); Assert.That(rig.Motor.Segments.Length, Is.Zero);
+            rig.Incomplete = false; rig.Step(); Assert.That(rig.Dash.Charges, Is.Zero);
             Assert.That(rig.Motor.Current.Velocity.X, Is.EqualTo(clear ? 0 : -32 * Dt).Within(1e-6));
             rig.Motor.ApplyCommand(SimCommand.AimStart(4096, 0)); rig.Step();
             Assert.That(rig.Motor.Current.Velocity.X, Is.Zero);
         }
-        [Test]
-        public void WallReset_ClearsAttachmentAndPendingWalk()
+        [Test] public void WallReset_ClearsAttachmentAndPendingWalk()
         {
             var rig = new Rig(3 * Dt); rig.Step(1); rig.Step(); rig.Step();
             rig.Motor.ApplyWalkIntent(WalkIntent.Left); rig.Motor.ResetTraining(PlayerMotorTests.Attempt("entry"));
@@ -85,13 +84,13 @@ namespace Sandspire.Tests.Core
             internal readonly DashModel Dash;
             internal readonly PlayerMotor Motor;
             internal bool Wall = true, Incomplete;
-            internal float Floor = -10;
+            internal float Floor = -10, WallBottom = -10, WallTravel;
             internal Rig(double hold = 1, double recharge = 1.2, int charges = 2)
             {
                 Dash = new(new DashConfig(12, (0.25, 0.25), (0.1, 0.9), ((charges, 2), (recharge, 1))),
                     new EntityId(_wall.Attempt, 0), _bus);
                 Motor = new(Dash, this, this, (new PlayerMotorResetState(new Vec2(0, 1), Vec2.Zero,
-                    default, (new Vec2(-0.5f, 0), new Vec2(0.5f, 1), -20)), 30, 2, 0, 0, (hold, 3)));
+                    default, (new Vec2(-0.5f, 0), new Vec2(0.5f, 1), -20)), 30, 2, 0.5f, 0, (hold, 3)));
                 Motor.ApplyWalkConfig(new WalkConfig(4, 32, 48));
             }
             internal void Step(ulong sample = 0, short x = 4096)
@@ -112,8 +111,9 @@ namespace Sandspire.Tests.Core
                 CollisionBarrier hit = floorTime <= 1 && floorTime <= wallTime ? new(_floor, end, up, floorTime) :
                     wallTime <= 1 ? new(_wall, end, side, wallTime) : default;
                 if (Math.Abs(end.Y - Floor) < 1e-6f) return new(hit, new(_floor, up, Vec2.Zero), 0, Incomplete);
-                var support = Wall && Math.Abs(end.X - 0.05f) < 1e-6f ?
-                    new SupportContact(_wall, side, Vec2.Zero) : default;
+                float wallX = motion.LengthSquared == 0 ? 0.05f : 0.05f + WallTravel;
+                var support = Wall && end.Y >= WallBottom && Math.Abs(end.X - wallX) < 1e-6f ?
+                    new SupportContact(_wall, side, new Vec2(WallTravel, 0)) : default;
                 return new(hit, support, 0, Incomplete);
             }
             private static float ImpactTime(float start, float delta, float boundary) =>
