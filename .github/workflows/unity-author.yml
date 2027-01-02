@@ -22,6 +22,7 @@ on:
         required: true
 permissions:
   contents: read
+  actions: read
 jobs:
   author:
     if: >-
@@ -33,7 +34,7 @@ jobs:
       vars.UNITY_REMOTE_ACTIVATION_AUDITED == 'direct-client-v1' &&
       vars.UNITY_REMOTE_EMPTY_SEAT_SHA256 != ''
     runs-on: windows-2022
-    timeout-minutes: 55
+    timeout-minutes: 65
     environment: 'Unity ID'
     concurrency:
       group: sandspire-unity-editmode-seat
@@ -47,6 +48,9 @@ jobs:
       QUEUE_DEADLINE: ${{ inputs.not_after }}
     steps:
       - name: Validate author dispatch
+        timeout-minutes: 1
+        env:
+          AUTHOR_JOB_TOKEN: ${{ github.token }}
         run: |
           if ($env:RUNNER_DEBUG -eq '1') { throw 'Disable Actions debug logging' }
           if ($env:ATTEMPT -cnotmatch '\A[0-9a-f]{32}\z' -or
@@ -57,7 +61,19 @@ jobs:
           }
           $now = [DateTimeOffset]::UtcNow
           if ($now -ge [DateTimeOffset]::Parse($env:QUEUE_DEADLINE)) { throw 'Queue deadline expired' }
-          Add-Content $env:GITHUB_ENV "DEADLINE=$($now.AddMinutes(55).ToString('yyyy-MM-ddTHH:mm:ssZ'))"
+          $run = $env:GITHUB_RUN_ID
+          if ($run -cnotmatch '\A[1-9][0-9]{0,17}\z') { throw 'Invalid author run identity' }
+          $url = "https://api.github.com/repos/KhalidWorks/sandspire/actions/runs/$run/attempts/1/jobs"
+          $headers = @{ Authorization = "Bearer $env:AUTHOR_JOB_TOKEN" }
+          $response = Invoke-RestMethod -Uri $url -Headers $headers -TimeoutSec 10 -MaximumRedirection 0
+          $jobs = @($response.jobs)
+          if ($response.total_count -ne 1 -or $jobs.Count -ne 1 -or
+              $jobs[0].name -cne 'author' -or $jobs[0].run_id -ne [long]$run -or
+              $jobs[0].head_sha -cne $env:GITHUB_SHA -or $jobs[0].status -cne 'in_progress' -or
+              !$jobs[0].started_at) { throw 'Unexpected author Jobs API response' }
+          $started = ([DateTimeOffset]$jobs[0].started_at).ToUniversalTime()
+          if ($started -gt [DateTimeOffset]::UtcNow) { throw 'Author job timestamp is in the future' }
+          Add-Content $env:GITHUB_ENV "DEADLINE=$($started.AddMinutes(65).ToString('yyyy-MM-ddTHH:mm:ssZ'))"
       - name: Checkout exact author staging commit
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         env:
@@ -100,12 +116,23 @@ jobs:
           $expectedDelta = @(
             "${attributeDelta}`t.gitattributes"
             "A`tAuthoringInput/.gitattributes", "A`tAuthoringInput/Recipe.bundle", "A`tAuthoringInput/request.json"
-          ) -join '|'
-          if (($delta -join '|') -cne $expectedDelta -or
+            "A`tAuthoringInput/run.ps1"
+            "A`tAuthoringInput/seal.ps1"
+            "A`tAuthoringInput/raw.ps1"
+          )
+          $actual = ($delta | Sort-Object -CaseSensitive) -join '|'
+          $expected = ($expectedDelta | Sort-Object -CaseSensitive) -join '|'
+          if ($actual -cne $expected -or
               (git ls-tree $parents[1] -- AuthoringInput)) { throw 'Wrong staging delta' }
           if (git ls-tree -r HEAD | Select-String '^(?!10064[4] |100755 )') { throw 'Unsafe Git object mode' }
           git lfs fsck --objects --pointers HEAD
           if (git lfs ls-files | Select-String '^[0-9a-f]+ - ') { throw 'Unmaterialized LFS objects' }
+          if ((Get-FileHash -LiteralPath 'AuthoringInput/run.ps1').Hash -ine
+              '6c1b94ba4bc45b5bfc6e68ab16eebfac97be6cf363eabaacbd5b5d869ac2b625') { throw 'Wrong staged runner script' }
+          if ((Get-FileHash -LiteralPath 'AuthoringInput/seal.ps1').Hash -ine
+              '387d985cfbbbf75a6ab8e5bec77086bb17379fd950e8d4bd3703aaec487e7767') { throw 'Wrong staged runner script' }
+          if ((Get-FileHash -LiteralPath 'AuthoringInput/raw.ps1').Hash -ine
+              '5b82b4ea41c04935e3816ca0433e82d275dd360742e70b76058b3e6a912789c1') { throw 'Wrong staged runner script' }
           $requestPath = 'AuthoringInput/request.json'
           if ((Get-Item -LiteralPath $requestPath).Length -gt 32768 -or
               (Get-FileHash -LiteralPath $requestPath).Hash -ine $env:REQUEST) { throw 'Wrong request bytes' }
@@ -204,9 +231,25 @@ jobs:
       - name: Start author Editor budget after installation
         shell: pwsh
         run: |
+          function Assert-AuthorDisk($Editor, $Isolation, $Temp, $Checkout) {
+            $volumes = @{}
+            foreach ($entry in @(@($Editor, 0), @($Isolation, 10GB), @($Temp, 128MB), @($Checkout, 0))) {
+              $root = [IO.Path]::GetPathRoot([IO.Path]::GetFullPath($entry[0]))
+              $volumes[$root] += $entry[1]
+            }
+            $enough = $true
+            foreach ($root in ($volumes.Keys | Sort-Object)) {
+              $free = [IO.DriveInfo]::new($root).AvailableFreeSpace
+              Write-Host "Author volume $root free bytes: $free, reserved bytes: $($volumes[$root])"
+              if ($free -lt $volumes[$root]) { $enough = $false }
+            }
+            if (!$enough) { throw 'Insufficient post-install author disk space' }
+          }
+          Assert-AuthorDisk `
+            $env:UNITY_EDITOR_PATH $env:ISOLATION $env:RUNNER_TEMP $env:GITHUB_WORKSPACE
           $deadline = [DateTimeOffset]::Parse($env:DEADLINE)
           $editorDeadline = [DateTimeOffset]::UtcNow.AddMinutes(24)
-          if ($editorDeadline -gt $deadline.AddMinutes(-6)) { throw 'Insufficient time for Editor and licence return' }
+          if ($editorDeadline -gt $deadline.AddMinutes(-20)) { throw 'Insufficient time for author delivery' }
           Add-Content $env:GITHUB_ENV "EDITOR_DEADLINE=$($editorDeadline.ToUnixTimeSeconds())"
       - name: Establish author isolation
         shell: >-
@@ -320,363 +363,9 @@ jobs:
           -Command "& ([scriptblock]::Create([IO.File]::ReadAllText('{0}')))"
         run: |
           $ErrorActionPreference = 'Stop'
-          function Grant-Directory($Path, $Account) {
-            & icacls $Path /grant:r "${Account}:(OI)(CI)M" /Q | Out-Null
-            if ($LASTEXITCODE) { throw 'Unable to restrict Unity workspace' }
-          }
-          . (Join-Path $env:RUNNER_TEMP 'stop-candidate.ps1')
-          function Invoke-CandidateProcess($Executable, $Directory, [string[]]$Arguments, [int]$Seconds) {
-            $start = [Diagnostics.ProcessStartInfo]::new($Executable)
-            $start.UseShellExecute = $false
-            $start.UserName = $name
-            $start.Domain = '.'
-            $start.Password = $password
-            $start.LoadUserProfile = $true
-            $start.RedirectStandardInput = $true
-            $start.RedirectStandardOutput = $true
-            $start.RedirectStandardError = $true
-            $start.WorkingDirectory = $Directory
-            $start.Environment.Clear()
-            $systemVariables = @('SystemRoot','SystemDrive','ProgramFiles','ProgramData','ALLUSERSPROFILE','ComSpec')
-            foreach ($key in $systemVariables) {
-              $start.Environment[$key] = [Environment]::GetEnvironmentVariable($key)
-            }
-            $start.Environment['PATH'] = ("$env:SystemRoot\System32;$env:SystemRoot")
-            $start.Environment['USERPROFILE'] = $profile
-            $start.Environment['APPDATA'] = $roaming
-            $start.Environment['LOCALAPPDATA'] = $local
-            $start.Environment['UPM_CACHE_ROOT'] = $packageCache
-            $start.Environment['TEMP'] = $temp
-            $start.Environment['TMP'] = $temp
-            foreach ($arg in $Arguments) {
-              $start.ArgumentList.Add($arg)
-            }
-            $child = [Diagnostics.Process]::Start($start)
-            try {
-              $child.StandardInput.Close()
-              $null = $child.StandardOutput.BaseStream.CopyToAsync([IO.Stream]::Null)
-              $null = $child.StandardError.BaseStream.CopyToAsync([IO.Stream]::Null)
-              if (!$child.WaitForExit($Seconds * 1000)) { throw 'Isolated process timed out' }
-              return $child.ExitCode
-            } finally { $child.Dispose() }
-          }
-          function Invoke-Editor($Directory, [string[]]$Arguments) {
-            $budget = [long]$env:EDITOR_DEADLINE - [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
-            if ($budget -le 0) { throw 'No Editor time remains' }
-            $editorArgs = @('-batchmode','-nographics','-projectPath',$Directory) + $Arguments
-            return (Invoke-CandidateProcess $env:UNITY_EDITOR_PATH $Directory $editorArgs $budget)
-          }
-          function Protect-Directory($Path, $Rights, $Mask) {
-            $directoryInfo = Get-Item -LiteralPath $Path -Force
-            if (!$directoryInfo.PSIsContainer -or ($directoryInfo.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
-              throw 'Unexpected path at candidate ACL boundary'
-            }
-            & "$env:SystemRoot/System32/icacls.exe" $Path /deny "${identity}:(OI)(CI)$Rights" /Q | Out-Null
-            if ($LASTEXITCODE) { throw 'Unable to apply candidate deny ACL' }
-            $rules = (Get-Acl -LiteralPath $Path).GetAccessRules($true, $false, [Security.Principal.SecurityIdentifier])
-            if (!($rules | Where-Object {
-              $_.IdentityReference -eq $user.SID -and $_.AccessControlType -eq 'Deny' -and
-              $_.InheritanceFlags -eq [Security.AccessControl.InheritanceFlags]'ContainerInherit, ObjectInherit' -and
-              $_.PropagationFlags -eq 'None' -and
-              ($_.FileSystemRights -band $Mask) -eq $Mask
-            })) { throw 'Candidate deny ACL readback failed' }
-          }
-          function Read-ProjectInventory($Directory, [switch]$UnityCaches) {
-            $inventory = [Collections.Generic.Dictionary[string,string]]::new([StringComparer]::OrdinalIgnoreCase)
-            $pending = [Collections.Generic.Stack[string]]::new()
-            $pending.Push($Directory)
-            while ($pending.Count) {
-              foreach ($item in Get-ChildItem -LiteralPath ($pending.Pop()) -Force) {
-                $path = [IO.Path]::GetRelativePath($Directory, $item.FullName).Replace('\','/')
-                if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint -or $item.LinkType) {
-                  throw 'Project contains a link'
-                }
-                if (Get-Item -LiteralPath $item.FullName -Stream * |
-                    Where-Object { $_.Stream -cnotin @(':$DATA', '$DATA') }) {
-                  throw 'Project contains alternate streams'
-                }
-                if ($item.PSIsContainer) {
-                  if ($UnityCaches -and $path -cin @('Library','Logs','Temp','obj')) { continue }
-                  $inventory.Add("$path/", '')
-                  $pending.Push($item.FullName)
-                } else {
-                  $inventory.Add($path, (Get-FileHash -LiteralPath $item.FullName).Hash.ToLowerInvariant())
-                }
-              }
-            }
-            return ,$inventory
-          }
-
-          function Read-InstalledPackages($Project) {
-            $lockFile = Join-Path $Project 'Packages/packages-lock.json'
-            $lock = (Get-Content -Raw -LiteralPath $lockFile | ConvertFrom-Json -AsHashtable).dependencies
-            $expected = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
-            foreach ($package in $lock.GetEnumerator()) {
-              if ($package.Value.source -ceq 'builtin') { continue }
-              if ($package.Value.source -cne 'registry' -or $package.Value.url -cne 'https://packages.unity.com') {
-                throw 'Unreviewed package source'
-              }
-              $null = $expected.Add($package.Key)
-            }
-            $installed = [Collections.Generic.Dictionary[string,object]]::new([StringComparer]::Ordinal)
-            $root = Join-Path $Project 'Library/PackageCache'
-            $rootInfo = Get-Item -LiteralPath $root -Force
-            if (!$rootInfo.PSIsContainer -or $rootInfo.Attributes -band [IO.FileAttributes]::ReparsePoint) {
-              throw 'Unsafe installed package root'
-            }
-            foreach ($entry in Get-ChildItem -LiteralPath $root -Force) {
-              if (!$entry.PSIsContainer -or $entry.Attributes -band [IO.FileAttributes]::ReparsePoint) {
-                throw 'Unsafe installed package entry'
-              }
-              $files = Read-ProjectInventory $entry.FullName
-              $manifest = Join-Path $entry.FullName 'package.json'
-              $info = Get-Content -Raw -LiteralPath $manifest | ConvertFrom-Json -AsHashtable
-              if (!$expected.Remove($info.name) -or $info.version -cne $lock[$info.name].version) {
-                throw 'Installed package identity differs from the approved lock'
-              }
-              $installed.Add($info.name, $files)
-            }
-            if ($expected.Count) { throw 'Installed package inventory is incomplete' }
-            return ,$installed
-          }
-
-          function Assert-AuditedPackages($Installed) {
-            $pins = @{
-              'com.unity.localization' = 'd2e3ecda4933bc6d953788c7ffaa96dd99999d016263a993fa005b22c9d7c031'
-              'com.unity.addressables' = '3469fc7d297aa2060d9f97168c82e7872a0ca23d977fae88de490c0ae1c4b9de'
-              'com.unity.scriptablebuildpipeline' = '2c3e30a3c4c931f7dae3e29800b48daf628d43b5fa63d1899a44db1e3c338a37'
-            }
-            foreach ($name in $pins.Keys) {
-              if (!$Installed.ContainsKey($name)) { throw 'Audited package is missing' }
-              $files = $Installed[$name]
-              [string[]]$paths = @($files.Keys | Where-Object { !$_.EndsWith('/') })
-              [Array]::Sort($paths, [StringComparer]::Ordinal)
-              $inventory = ($paths | ForEach-Object { "$_`t$($files[$_])`n" }) -join ''
-              $hash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData(
-                [Text.Encoding]::UTF8.GetBytes($inventory)))
-              if ($hash -ine $pins[$name]) { throw 'Installed package differs from its audited archive' }
-            }
-          }
-
-          function Assert-InstalledPackages($Before, $After) {
-            if ($Before.Count -ne $After.Count) { throw 'Installed package inventory changed' }
-            foreach ($name in $Before.Keys) {
-              if (!$After.ContainsKey($name) -or $Before[$name].Count -ne $After[$name].Count) {
-                throw 'Installed package inventory changed'
-              }
-              foreach ($path in $Before[$name].Keys) {
-                if (!$After[$name].ContainsKey($path) -or $Before[$name][$path] -cne $After[$name][$path]) {
-                  throw 'Installed package files changed'
-                }
-              }
-            }
-          }
-
-          function Write-AuthorArchive($Project, $Before, $After, $Request) {
-            $rows = [Collections.Generic.List[object]]::new()
-            $expected = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
-            $dirs = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
-            if ($Request.outputs.Count -lt 1 -or $Request.outputs.Count -gt 64) { throw 'Invalid output count' }
-            foreach ($output in $Request.outputs) {
-              $path = $output.path
-              $safePath = '\A(?:Assets|ProjectSettings)/(?:[A-Za-z0-9_][A-Za-z0-9_. +()-]*/)*[A-Za-z0-9_. +()-]+\z'
-              $unsafePart = '(^\.{1,2}$|[ .]$|^(CON|PRN|AUX|NUL|COM\d|LPT\d)(\.|$))'
-              if ($path -cnotmatch $safePath -or
-                  !$expected.Add($path) -or $path.Length -gt 240 -or
-                  ($path.Split('/') | Where-Object { $_ -match $unsafePart })) {
-                throw 'Invalid output path'
-              }
-              if (!$After.ContainsKey($path) -or $path -cnotin $After.Keys -or $Before[$path] -ceq $After[$path] -or
-                  $output.operation -cnotin @('add','modify') -or
-                  $Before.ContainsKey($path) -ne ($output.operation -ceq 'modify')) { throw 'Wrong output delta' }
-              $parent = $path
-              while ($parent.Contains('/')) {
-                $parent = $parent.Substring(0, $parent.LastIndexOf('/'))
-                $null = $dirs.Add("$parent/")
-              }
-            }
-            foreach ($path in $Before.Keys) {
-              if (!$After.ContainsKey($path) -or $path -cnotin $After.Keys -or
-                  (!$expected.Contains($path) -and $Before[$path] -cne $After[$path])) { throw 'Project input changed' }
-            }
-            foreach ($path in $After.Keys) {
-              if (!$Before.ContainsKey($path) -and !$expected.Contains($path) -and !$dirs.Contains($path)) {
-                throw 'Unexpected project output'
-              }
-            }
-            Save-AuthorArchive $Project $After $Request $rows
-          }
-
-          function Save-AuthorArchive($Project, $After, $Request, $Rows) {
-            $archive = [IO.Compression.ZipFile]::Open("$env:RUNNER_TEMP/authoring.zip", 'Create')
-            try {
-              Add-AuthorPayloads $archive $Project $Request $After $Rows
-              $manifest = @{
-                schema = 1; repo = $env:GITHUB_REPOSITORY; run_id = [long]$env:GITHUB_RUN_ID
-                run_attempt = 1; attempt = $env:ATTEMPT; staging = $env:STAGING; workflow_blob = $env:WORKFLOW_BLOB
-                base = $env:BASE; source = $Request.source; tree = $Request.tree; recipe = $Request.recipe
-                request = $env:REQUEST; editor = '6000.6.10f1'; outputs = $Rows.ToArray()
-              } | ConvertTo-Json -Depth 5 -Compress
-              $bytes = [Text.Encoding]::UTF8.GetBytes($manifest)
-              if ($bytes.Length -gt 65536) { throw 'Manifest is oversized' }
-              $stream = $archive.CreateEntry('manifest.json').Open()
-              try { $stream.Write($bytes, 0, $bytes.Length) } finally { $stream.Dispose() }
-            } finally { $archive.Dispose() }
-          }
-
-          function Add-AuthorPayloads($Archive, $Project, $Request, $After, $Rows) {
-            $total = 0L
-            foreach ($output in $Request.outputs) {
-              $path = $output.path
-              $file = Get-Item -LiteralPath (Join-Path $Project $path)
-              $length = $file.Length
-              $total += $length
-              if ($length -le 0 -or $length -gt [Math]::Min(1048576, $output.max_bytes) -or $total -gt 8388608) {
-                throw 'Output is oversized or empty'
-              }
-              $compression = [IO.Compression.CompressionLevel]::NoCompression
-              $null = [IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
-                $Archive, $file.FullName, "files/$path", $compression)
-              $Rows.Add(@{
-                path = $path; operation = $output.operation; prior = $output.prior
-                bytes = $length; sha256 = $After[$path]
-              })
-            }
-          }
-
-          function Set-AuthorEgress {
-          Set-NetFirewallProfile -Profile Domain,Private,Public -Enabled True
-          $profiles = @(Get-NetFirewallProfile -PolicyStore ActiveStore)
-          if ($profiles.Count -ne 3 -or ($profiles | Where-Object { $_.Enabled -ne 'True' })) {
-            throw 'Windows Firewall is inactive in the effective policy'
-          }
-          $probeIP = [Net.Dns]::GetHostAddresses('github.com') | Where-Object AddressFamily -EQ InterNetwork |
-            Select-Object -First 1
-          if (!$probeIP) { throw 'No public firewall probe address' }
-          $probe = @'
-          $socket = [Net.Sockets.TcpClient]::new()
-          try {
-            $pending = $socket.ConnectAsync([Net.IPAddress]::Parse('PROBE_IP'), 443)
-            if (!$pending.Wait(5000)) { exit 74 }
-            exit 0
-          } catch {
-            $errorCause = $_.Exception.GetBaseException()
-            if ($errorCause -is [Net.Sockets.SocketException] -and $errorCause.NativeErrorCode -eq 10013) { exit 73 }
-            exit 74
-          } finally { $socket.Dispose() }
-          '@
-          $probe = $probe.Replace('PROBE_IP', $probeIP.IPAddressToString)
-          $probePath = Join-Path $probeDirectory 'probe.ps1'
-          Set-Content -LiteralPath $probePath -Value $probe -Encoding utf8
-          $probeArgs = @('-NoLogo','-NoProfile','-NonInteractive','-File',$probePath)
-          $shell = Join-Path $PSHOME 'pwsh.exe'
-          if ((Invoke-CandidateProcess $shell $probeDirectory $probeArgs 15) -ne 0) {
-            throw 'Firewall probe destination was unreachable before applying the block'
-          }
-            Confirm-AuthorEgress $probeIP $probeDirectory $probeArgs $shell
-          }
-          function Confirm-AuthorEgress($probeIP, $probeDirectory, $probeArgs, $shell) {
-          $localUser = "D:(A;;CC;;;$($user.SID.Value))"
-          New-NetFirewallRule -Name $name -DisplayName $name -Direction Outbound -Action Block `
-            -Profile Any -LocalUser $localUser | Out-Null
-            $effectiveRule = Get-NetFirewallRule -Name $name -PolicyStore ActiveStore
-            if ($effectiveRule.Enabled -ne 'True' -or $effectiveRule.Action -ne 'Block' -or
-                $effectiveRule.Direction -ne 'Outbound' -or $effectiveRule.Profile -ne 'Any' -or
-                ($effectiveRule | Get-NetFirewallSecurityFilter).LocalUser -ne $localUser) {
-              throw 'Outbound block is absent from the active firewall policy'
-            }
-            if ((Invoke-CandidateProcess $shell $probeDirectory $probeArgs 15) -ne 73) {
-              throw 'Candidate account did not demonstrate denied egress'
-            }
-            $control = [Net.Sockets.TcpClient]::new()
-            try {
-              if (!$control.ConnectAsync($probeIP, 443).Wait(5000)) { throw 'Firewall control probe timed out' }
-            } finally { $control.Dispose() }
-          }
-
-          $isolation = $env:ISOLATION
-          $name = Split-Path $isolation -Leaf
-          $password = Get-Content -LiteralPath "$env:RUNNER_TEMP/author-account.secret" | ConvertTo-SecureString
-          $user = Get-LocalUser -Name $name
-          $identity = "*$($user.SID.Value)"
-          $project = Join-Path $isolation 'project'
-          $profile = Join-Path $isolation 'profile'
-          $roaming = Join-Path $profile 'AppData/Roaming'
-          $local = Join-Path $profile 'AppData/Local'
-          $temp = Join-Path $isolation 'temp'
-          $packageCache = Join-Path $isolation 'upm'
-          try {
-            $writeRights = 'Write, Delete, DeleteSubdirectoriesAndFiles, ChangePermissions, TakeOwnership'
-            Protect-Directory "$env:ProgramData/Unity" '(WD,AD,WEA,WA,DE,DC,WDAC,WO)' (
-              [Security.AccessControl.FileSystemRights]$writeRights)
-            $candidate = Join-Path $env:GITHUB_WORKSPACE 'candidate'
-            $null = Read-ProjectInventory $candidate
-            if ([DateTimeOffset]::UtcNow.AddSeconds(30).ToUnixTimeSeconds() -ge [long]$env:EDITOR_DEADLINE) {
-              throw 'Insufficient Editor time remains'
-            }
-            foreach ($item in Get-ChildItem -LiteralPath $candidate -Force) {
-              if ($item.Name -cin @('.git','AuthoringInput')) { continue }
-              if ($item.Name -iin @('Library','Logs','Temp','obj')) { throw 'Reserved project cache path' }
-              Copy-Item -LiteralPath $item.FullName -Destination $project -Recurse -Force
-            }
-            $recipeDir = Join-Path $project 'Assets/SandspireAuthoringRecipe/Editor'
-            if (Test-Path -LiteralPath (Split-Path $recipeDir)) { throw 'Recipe staging path already exists' }
-            New-Item -ItemType Directory -Path $recipeDir,$roaming,$local,$temp,$packageCache | Out-Null
-            $recipe = [IO.File]::ReadAllText("$candidate/AuthoringInput/Recipe.bundle")
-            $sources = $recipe.Split("`n// SANDSPIRE RECIPE SOURCE BOUNDARY`n", [StringSplitOptions]::None)
-            if ($sources.Length -ne 2) { throw 'Wrong reviewed recipe source inventory' }
-            [IO.File]::WriteAllText("$recipeDir/Recipe.cs", $sources[0])
-            [IO.File]::WriteAllText("$recipeDir/RecipeScene.cs", $sources[1])
-            $before = Read-ProjectInventory $project
-            $warmup = Join-Path $isolation 'warmup'
-            $probeDirectory = Join-Path $isolation 'probe'
-            New-Item -ItemType Directory -Path "$warmup/Assets",$probeDirectory | Out-Null
-            Copy-Item -LiteralPath "$project/Packages","$project/ProjectSettings" -Destination $warmup -Recurse
-            Protect-Directory $probeDirectory '(WD,AD,WEA,WA,DE,DC,WDAC,WO)' (
-              [Security.AccessControl.FileSystemRights]$writeRights)
-            & icacls $probeDirectory /grant:r "${identity}:(OI)(CI)RX" /Q | Out-Null
-            if ($LASTEXITCODE) { throw 'Unable to grant probe access' }
-            foreach ($directory in @($project, $profile, $temp, $packageCache, $warmup)) {
-              Grant-Directory $directory $identity
-            }
-            $warmupArgs = @('-quit','-logFile',"$temp/setup.log")
-            if ((Invoke-Editor $warmup $warmupArgs) -ne 0) { throw 'Package warmup failed' }
-            Stop-Candidate $user.SID.Value
-            foreach ($file in @('manifest.json','packages-lock.json')) {
-              $warmupDigest = (Get-FileHash -LiteralPath "$warmup/Packages/$file").Hash
-              if ($warmupDigest -ine (Get-FileHash -LiteralPath "$project/Packages/$file").Hash) {
-                throw 'Package resolution drifted during warmup'
-              }
-            }
-            $packages = Read-InstalledPackages $warmup
-            Assert-AuditedPackages $packages
-            Set-AuthorEgress
-            $editorArgs = @('-quit','-executeMethod','Sandspire.HostedAuthoring.Run','-logFile',"$temp/editor.log")
-            $exit = Invoke-Editor $project $editorArgs
-            if ($exit -ne 0) { throw 'Author recipe failed' }
-          } finally {
-            Disable-LocalUser -SID $user.SID
-            Stop-Candidate $user.SID.Value
-            if (Get-NetFirewallRule -Name $name -ErrorAction SilentlyContinue) {
-              Remove-NetFirewallRule -Name $name
-            }
-          }
-          $installed = Read-InstalledPackages $project
-          Assert-AuditedPackages $installed
-          Assert-InstalledPackages $packages $installed
-          $after = Read-ProjectInventory $project -UnityCaches
-          foreach ($path in @('Assets/SandspireAuthoringRecipe.meta','Assets/SandspireAuthoringRecipe/Editor.meta',
-              'Assets/SandspireAuthoringRecipe/Editor/Recipe.cs.meta',
-              'Assets/SandspireAuthoringRecipe/Editor/RecipeScene.cs.meta')) {
-            if ($before.ContainsKey($path)) { throw 'Unexpected recipe scaffold' }
-            $null = $after.Remove($path)
-          }
-          $requestFile = Join-Path $candidate "AuthoringInput/request.json"
-          $request = Get-Content -Raw -LiteralPath $requestFile | ConvertFrom-Json -AsHashtable
-          Write-AuthorArchive $project $before $after $request
-          Remove-LocalUser -SID $user.SID
-          Remove-Item -LiteralPath $isolation -Recurse -Force
+          & "$env:GITHUB_WORKSPACE/candidate/AuthoringInput/run.ps1"
       - name: Return Personal license
+        timeout-minutes: 4
         id: license-return
         if: >-
           always() && steps.qualify-shell.outcome == 'success' && env.LICENSE_RETURN_REQUIRED == 'true'
@@ -688,15 +377,19 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $systemModules = "$env:SystemRoot/System32/WindowsPowerShell/v1.0/Modules"
           $env:PSModulePath = "$PSHOME/Modules;$systemModules"
-          if ($env:ISOLATION) {
-            $name = Split-Path $env:ISOLATION -Leaf
-            $account = Get-LocalUser | Where-Object Name -CEQ $name
-            if ($account) {
-              Disable-LocalUser -SID $account.SID
-              . (Join-Path $env:RUNNER_TEMP 'stop-candidate.ps1')
-              Stop-Candidate $account.SID.Value
+          $cleanupFailed = $false
+          try {
+            if ($env:ISOLATION) {
+              $name = Split-Path $env:ISOLATION -Leaf
+              $account = Get-LocalUser | Where-Object Name -CEQ $name
+              if ($account) {
+                . (Join-Path $env:RUNNER_TEMP 'stop-candidate.ps1')
+                try { Disable-LocalUser -SID $account.SID }
+                finally { Stop-Candidate $account.SID.Value }
+              }
             }
-          }
+            Add-Content $env:GITHUB_ENV 'AUTHOR_RETURN_STOPPED=true'
+          } catch { $cleanupFailed = $true }
           if ((Get-FileHash -LiteralPath $env:UNITY_LICENSING_CLIENT_PATH).Hash -ne $env:LICENSE_CLIENT_SHA256) {
             throw 'Licensing client digest mismatch before return'
           }
@@ -721,7 +414,9 @@ jobs:
             if (!$_.WaitForExit(5000)) { throw 'Licensing client still running after return' }
           }
           if ($returnCode) { throw 'Unity license return command failed' }
+          if ($cleanupFailed) { throw 'Unable to prove isolated account cleanup' }
       - name: Verify released seat
+        timeout-minutes: 1
         id: verify-seat
         if: >-
           always() && steps.activate-license.outcome == 'success' && steps.license-return.outcome == 'success'
@@ -778,6 +473,8 @@ jobs:
           $receipt | ConvertTo-Json -Compress |
             Set-Content -LiteralPath (Join-Path $target.FullName 'license-receipt.json') -Encoding utf8NoBOM
       - name: Upload seat receipt
+        timeout-minutes: 3
+        id: seat-receipt
         if: always() && steps.verify-seat.outcome == 'success'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
@@ -785,11 +482,69 @@ jobs:
           path: ${{ runner.temp }}/unity-license-${{ inputs.attempt_id }}/license-receipt.json
           if-no-files-found: error
           retention-days: 7
+      - name: Retry seat receipt upload
+        timeout-minutes: 2
+        if: >-
+          always() && steps.verify-seat.outcome == 'success' &&
+          steps.seat-receipt.outcome != 'success'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: unity-license-${{ inputs.attempt_id }}
+          path: ${{ runner.temp }}/unity-license-${{ inputs.attempt_id }}/license-receipt.json
+          if-no-files-found: error
+          retention-days: 7
+          overwrite: true
+      - name: Prepare raw author files
+        timeout-minutes: 3
+        id: raw
+        if: always() && steps.activate-license.outcome == 'success'
+        shell: >-
+          C:\PROGRA~1\PowerShell\7\pwsh.exe -NoLogo -NoProfile -NonInteractive
+          -Command "& ([scriptblock]::Create([IO.File]::ReadAllText('{0}')))"
+        run: |
+          & "$env:GITHUB_WORKSPACE/candidate/AuthoringInput/raw.ps1" files
+      - name: Prepare safe author log extracts
+        timeout-minutes: 1
+        if: always() && steps.raw.outcome != 'skipped'
+        continue-on-error: true
+        shell: >-
+          C:\PROGRA~1\PowerShell\7\pwsh.exe -NoLogo -NoProfile -NonInteractive
+          -Command "& ([scriptblock]::Create([IO.File]::ReadAllText('{0}')))"
+        run: |
+          & "$env:GITHUB_WORKSPACE/candidate/AuthoringInput/raw.ps1" logs
+      - name: Upload raw author output
+        timeout-minutes: 2
+        id: raw-upload
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: unity-author-raw-${{ inputs.attempt_id }}
+          path: ${{ runner.temp }}/author-raw/
+          if-no-files-found: ignore
+          compression-level: 0
+          retention-days: 7
+      - name: Seal author evidence
+        timeout-minutes: 2
+        if: >-
+          always() && steps.author.outcome != 'skipped' &&
+          (env.AUTHOR_STOPPED == 'true' || env.AUTHOR_RETURN_STOPPED == 'true')
+        shell: >-
+          C:\PROGRA~1\PowerShell\7\pwsh.exe -NoLogo -NoProfile -NonInteractive
+          -Command "& ([scriptblock]::Create([IO.File]::ReadAllText('{0}')))"
+        run: |
+          & "$env:GITHUB_WORKSPACE/candidate/AuthoringInput/seal.ps1"
       - name: Upload authoring output
-        if: success() && steps.author.outcome == 'success' && steps.verify-seat.outcome == 'success'
+        timeout-minutes: 2
+        id: sealed-upload
+        if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: unity-author-${{ inputs.attempt_id }}
           path: ${{ runner.temp }}/authoring.zip
-          if-no-files-found: error
+          if-no-files-found: ignore
+          compression-level: 0
           retention-days: 7
+      - name: Check author evidence delivery
+        if: >-
+          always() && !steps.raw-upload.outputs.artifact-id && !steps.sealed-upload.outputs.artifact-id
+        run: throw 'Neither raw nor sealed author evidence was uploaded'
